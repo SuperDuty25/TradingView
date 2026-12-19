@@ -27,7 +27,7 @@ from .service import ServiceError, TradingService, iso_utc
 from .storage import Storage, now_ms
 from .testnet import TestnetError
 from .testnet_service import TestnetTradingService
-from .vault import VaultError
+from .vault import VaultError, vault_info
 
 APP_DIR = Path(__file__).resolve().parent.parent
 STATIC_DIR = APP_DIR / "static"
@@ -105,7 +105,8 @@ def create_app(
     ws_connect=None,
 ) -> FastAPI:
     if data_dir is None:
-        data_dir = os.environ.get("SMC_DATA_DIR") or (APP_DIR / "var")
+        # En Railway, si hay un Volume montado, Railway expone su ruta en esta variable.
+        data_dir = os.environ.get("SMC_DATA_DIR") or os.environ.get("RAILWAY_VOLUME_MOUNT_PATH") or (APP_DIR / "var")
     db_path = Path(data_dir) / "smc_control.sqlite3"
     store = Storage(db_path)
     service = TradingService(store, auto_market=auto_market, fetch=fetch, ws_connect=ws_connect)
@@ -117,6 +118,14 @@ def create_app(
         store.set_meta("execution_provider", "okx")
         if store.get_meta("testnet_enabled") == "1":
             testnet.stop_bot()
+    # Primera puesta en marcha en la nube: no se puede exigir que el primer setup venga de localhost.
+    # El secreto se toma del entorno, se cifra con scrypt y se elimina de este proceso cuanto antes.
+    bootstrap_password = os.environ.get("DESDIBOT_ADMIN_PASSWORD")
+    if bootstrap_password and store.user_count() == 0:
+        auth.validate_password(bootstrap_password, bootstrap_password)
+        uid = store.create_user("admin", auth.hash_password(bootstrap_password))
+        store.add_log("info", "auth.bootstrap", "Acceso inicial creado desde variable de entorno segura; la contraseña se guarda con scrypt.")
+        os.environ.pop("DESDIBOT_ADMIN_PASSWORD", None)
     attempts: dict[str, list[float]] = {}
 
     @asynccontextmanager
@@ -207,7 +216,9 @@ def create_app(
     # ------------------------------------------------------------ public/auth
     @app.get("/api/health")
     async def health() -> dict[str, Any]:
-        return {"ok": True, "app": APP_NAME, "version": __version__, "mode": "PAPER", "time": iso_utc(now_ms())}
+        vi = vault_info(); persistent = bool(os.environ.get("SMC_DATA_DIR") or os.environ.get("RAILWAY_VOLUME_MOUNT_PATH"))
+        return {"ok": True, "app": APP_NAME, "version": __version__, "mode": "PAPER", "time": iso_utc(now_ms()),
+                "vault": vi["backend"], "persistent_volume": persistent, "cloud_ready": vi["backend"] != "unavailable" and persistent}
 
     @app.get("/api/auth/status")
     async def auth_status(request: Request) -> dict[str, Any]:

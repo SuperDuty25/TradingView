@@ -1,6 +1,6 @@
 # DesDiBot · MVP de trading y análisis local
 
-**Versión 0.8.0 · OKX BT y Binance BT (backtesting con dinero ficticio) · Cuenta real OKX y Binance en SOLO LECTURA en Parámetros · Cuenta real en SOLO LECTURA · ejecución con dinero real bloqueada**
+**Versión 0.9.0 · preparación para Railway (cifrado portable Fernet, volumen y arranque web) · OKX BT y Binance BT (backtesting con dinero ficticio) · Cuenta real OKX y Binance en SOLO LECTURA en Parámetros · Cuenta real en SOLO LECTURA · ejecución con dinero real bloqueada**
 
 DesDiBot es una PWA instalable para configurar, iniciar, detener y observar el bot desde escritorio o móvil, con un gráfico de velas profesional, indicadores y herramientas de dibujo. El backend vive en tu computadora; los precios del gráfico y del feed son públicos de **Binance USDⓈ-M perpetuos**, pero las órdenes, comisiones, saldo y resultado son **simulados en Demo**.
 
@@ -28,7 +28,7 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -B run.py
 ```
 
-La primera vez abre `http://127.0.0.1:8765` y pide crear una contraseña local. Las credenciales y `app/var/` no se clonan: vuelve a conectar tus API en la PC nueva. La guía detalla requisitos, actualización, pruebas y datasets incluidos.
+La primera vez abre `http://127.0.0.1:8765` y pide crear una contraseña local. Para la nube, consulta la [preparación para Railway](docs/RAILWAY.md) (aún no publicada). Las credenciales y `app/var/` no se clonan: vuelve a conectar tus API en la PC nueva. La guía detalla requisitos, actualización, pruebas y datasets incluidos.
 Para las pruebas de desarrollo: instala `requirements-dev.txt`. No descargues navegadores de Playwright si ya tienes Microsoft Edge; se usó el Edge instalado.
 
 ## Qué ya funciona

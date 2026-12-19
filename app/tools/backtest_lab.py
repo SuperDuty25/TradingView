@@ -21,7 +21,9 @@ def _load_csv(path: str | Path) -> tuple[Any, ...]:
 _CACHE: dict[str, tuple[Any, ...]] = {}
 def load(path: str | Path) -> tuple[Any, ...]:
     key = str(Path(path).resolve())
-    if key not in _CACHE: _CACHE[key] = _load_csv(path)
+    if key not in _CACHE:
+        _CACHE.clear()  # nube: conservar solo el dataset activo para no agotar memoria
+        _CACHE[key] = _load_csv(path)
     return _CACHE[key]
 
 def run(data, changes: dict[str, Any] | None = None, *, base: dict[str, Any] | None = None, since_ms: int = 0, until_ms: int = 1 << 62):
