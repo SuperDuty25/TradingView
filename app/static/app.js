@@ -152,8 +152,8 @@ function showAuth(setup, message = '') {
 async function submitAuth(event) {
   event.preventDefault();
   const setup = state.authMode === 'setup';
-  const password = $('auth-password').value;
-  const confirmation = $('auth-confirmation').value;
+  const password = $('auth-password').value.trim();
+  const confirmation = $('auth-confirmation').value.trim();
   $('auth-error').hidden = true;
   if (setup && password !== confirmation) {
     $('auth-error').textContent = 'Las contraseñas no coinciden.'; $('auth-error').hidden = false; return;

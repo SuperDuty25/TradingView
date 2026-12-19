@@ -55,7 +55,7 @@
         <form id="auth-form" novalidate>
           <label for="auth-password">Contraseña</label>
           <div class="password-wrap">
-            <input id="auth-password" name="password" type="password" autocomplete="new-password" placeholder="Mínimo 10 caracteres" required>
+            <input id="auth-password" name="password" type="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Escribe tu contraseña" required>
             <button class="password-eye" type="button" data-password-target="auth-password" aria-label="Mostrar contraseña" aria-pressed="false" title="Mostrar contraseña">
               <svg class="icon eye-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.8"/></svg>
               <svg class="icon eye-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 9.5C2.8 10.5 2.5 12 2.5 12s3.5 6 9.5 6c1.5 0 2.8-.3 4-1M8 5.4c1.2-.9 2.6-1.4 4-1.4 6 0 9.5 6 9.5 6s-.7 1.2-1.9 2.4M4 4l16 16"/></svg>
@@ -64,7 +64,7 @@
           <div id="confirm-wrap">
             <label for="auth-confirmation">Repite la contraseña</label>
             <div class="password-wrap">
-              <input id="auth-confirmation" name="confirmation" type="password" autocomplete="new-password" placeholder="Vuelve a escribirla">
+              <input id="auth-confirmation" name="confirmation" type="password" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Vuelve a escribirla">
               <button class="password-eye" type="button" data-password-target="auth-confirmation" aria-label="Mostrar confirmación de contraseña" aria-pressed="false" title="Mostrar contraseña">
                 <svg class="icon eye-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.8"/></svg>
                 <svg class="icon eye-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 9.5C2.8 10.5 2.5 12 2.5 12s3.5 6 9.5 6c1.5 0 2.8-.3 4-1M8 5.4c1.2-.9 2.6-1.4 4-1.4 6 0 9.5 6 9.5 6s-.7 1.2-1.9 2.4M4 4l16 16"/></svg>
@@ -116,7 +116,7 @@
         <div class="local-status"><span class="pulse-dot" id="sidebar-feed-dot"></span><div><strong id="sidebar-feed-label">Conectando…</strong><span>Binance USDⓈ-M · público</span></div></div>
         <button id="btn-install" class="text-btn accent" type="button" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M8 11l4 4 4-4M5 19h14"/></svg> Instalar como app</button>
         <button id="btn-logout" class="text-btn" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"/></svg> Cerrar sesión</button>
-        <span class="version-line" id="sidebar-version">DesDiBot · v0.9.0</span>
+        <span class="version-line" id="sidebar-version">DesDiBot · v0.9.1</span>
       </div>
     </aside>
 

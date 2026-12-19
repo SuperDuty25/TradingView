@@ -369,6 +369,9 @@ class Storage:
         with self.lock:
             return int(self.conn.execute("SELECT COUNT(*) AS n FROM users").fetchone()["n"])
 
+    def set_user_password(self, username: str, password_hash: str) -> bool:
+        with self.lock, self.conn:
+            return self.conn.execute("UPDATE users SET password_hash=? WHERE username=?", (password_hash, username)).rowcount > 0
     def create_user(self, username: str, password_hash: str) -> int:
         with self.lock, self.conn:
             cur = self.conn.execute("INSERT INTO users(username,password_hash,created_at) VALUES (?,?,?)", (username, password_hash, now_ms()))

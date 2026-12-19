@@ -121,10 +121,17 @@ def create_app(
     # Primera puesta en marcha en la nube: no se puede exigir que el primer setup venga de localhost.
     # El secreto se toma del entorno, se cifra con scrypt y se elimina de este proceso cuanto antes.
     bootstrap_password = os.environ.get("DESDIBOT_ADMIN_PASSWORD")
-    if bootstrap_password and store.user_count() == 0:
+    if bootstrap_password:
+        # La variable de entorno es la fuente autoritativa para el acceso administrador.
+        # Railway la inyecta en cada arranque; así un cambio de secreto restablece el acceso sin tocar el volumen.
         auth.validate_password(bootstrap_password, bootstrap_password)
-        uid = store.create_user("admin", auth.hash_password(bootstrap_password))
-        store.add_log("info", "auth.bootstrap", "Acceso inicial creado desde variable de entorno segura; la contraseña se guarda con scrypt.")
+        admin_user = store.get_user("admin")
+        if admin_user is None and store.user_count() == 0:
+            uid = store.create_user("admin", auth.hash_password(bootstrap_password))
+            store.add_log("info", "auth.bootstrap", "Acceso inicial creado desde variable de entorno segura; la contraseña se guarda con scrypt.")
+        elif admin_user is not None and not auth.verify_password(bootstrap_password, admin_user["password_hash"]):
+            store.set_user_password("admin", auth.hash_password(bootstrap_password))
+            store.add_log("info", "auth.password_env_reset", "Contraseña del administrador sincronizada desde variable de entorno segura de Railway.")
         os.environ.pop("DESDIBOT_ADMIN_PASSWORD", None)
     attempts: dict[str, list[float]] = {}
 
