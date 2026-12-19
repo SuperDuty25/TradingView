@@ -16,14 +16,19 @@ El entorno ya está instalado en `app/.venv`. Desde esta carpeta:
 
 También puedes hacer doble clic en [`iniciar.bat`](iniciar.bat). Se abrirá `http://127.0.0.1:8765` en el navegador. La primera vez te pedirá **crear una contraseña local de al menos 10 caracteres con letras y números**; no existe una contraseña por defecto. Esa pantalla es la que verás en la cuenta real de tu equipo.
 
-En otra PC con Python 3.12+:
+Guía completa para otra PC: [`docs/INSTALACION_OTRA_PC.md`](docs/INSTALACION_OTRA_PC.md).
+
+Resumen en PowerShell (Windows con Python 3.12+):
 
 ```powershell
+git clone https://github.com/SuperDuty25/TradingView.git
+cd TradingView\app
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe -B run.py
 ```
 
+La primera vez abre `http://127.0.0.1:8765` y pide crear una contraseña local. Las credenciales y `app/var/` no se clonan: vuelve a conectar tus API en la PC nueva. La guía detalla requisitos, actualización, pruebas y datasets incluidos.
 Para las pruebas de desarrollo: instala `requirements-dev.txt`. No descargues navegadores de Playwright si ya tienes Microsoft Edge; se usó el Edge instalado.
 
 ## Qué ya funciona
