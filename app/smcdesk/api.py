@@ -18,7 +18,7 @@ from pydantic import BaseModel, ConfigDict
 from . import APP_NAME, __version__
 from . import auth
 from .config import ConfigError, public_schema
-from .market import MarketError, fetch_chart, fetch_klines
+from .market import MarketError, chart_source_label, fetch_chart, fetch_klines
 from .okx_service import OkxTradingService
 from .okx_real import OkxRealAccountService
 from .backtest_service import datasets as backtest_datasets, run_backtest
@@ -480,7 +480,7 @@ def create_app(
             raise HTTPException(status_code=502, detail={"code": "chart_unavailable", "message": str(exc)})
         return {
             "symbol": symbol, "interval": interval, "candles": candles,
-            "source": "Binance USDⓈ-M · futuros perpetuos", "fetched_at": iso_utc(now_ms()),
+            "source": chart_source_label(), "fetched_at": iso_utc(now_ms()),
         }
 
     # ---------------------------------------------------------------- control

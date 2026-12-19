@@ -56,3 +56,14 @@ def test_run_py_cloud_defaults(monkeypatch):
     assert run._default_port() == 9099 and run._default_host() == "0.0.0.0"
     monkeypatch.delenv("PORT", raising=False); monkeypatch.delenv("RAILWAY_ENVIRONMENT", raising=False)
     assert run._default_port() == 8765 and run._default_host() == "127.0.0.1"
+
+def test_chart_fallback_okx_when_binance_geo_blocked(monkeypatch):
+    from smcdesk import market
+    sample = [{"time": 1700000000, "open": 1.0, "high": 2.0, "low": 0.5, "close": 1.5, "volume": 10.0, "closed": True}]
+    monkeypatch.setattr(market, "_chart_from_binance", lambda *a, **k: (_ for _ in ()).throw(market.MarketError("Binance: HTTP Error 451")))
+    monkeypatch.setattr(market, "_chart_from_okx", lambda *a, **k: sample)
+    monkeypatch.setenv("SMC_CHART_PROVIDER", "auto")
+    assert market.fetch_chart("BTCUSDT", "15m", 100) == sample
+    monkeypatch.setenv("SMC_CHART_PROVIDER", "okx")
+    monkeypatch.setattr(market, "_chart_from_okx", lambda *a, **k: (market._CHART_SOURCE.update(label="OKX SWAP · USDT lineal · velas públicas") or sample))
+    assert market.fetch_chart("BTCUSDT", "15m", 100) == sample and market.chart_source_label().startswith("OKX")
