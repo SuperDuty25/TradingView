@@ -81,8 +81,17 @@ Puedes desactivar las condiciones 2 y 3 desde los inputs para comparar resultado
 7. **Filtros:**
    - Se descarta la operación si el R:B no llega al mínimo.
    - Se descarta si el stop queda más allá del 80% de la distancia aproximada de liquidación (100 % / apalancamiento).
-8. **Un solo trade por OB.** Después de operar un OB, no se vuelve a usar.
+8. **Un solo trade por OB.** Después de operar un OB, no se vuelve a usar. Se puede cambiar con *Operaciones máximas por OB* (1–3).
 9. **Cierre forzado** a las 48 h si no se tocó ni el SL ni el TP.
+
+**Nota medida (backtest de 8 años, ver sección 8):** con los modos de TP actuales, el filtro de R:B mínimo nunca descarta nada, porque el TP siempre queda a ≥ 2R por construcción. El filtro de liquidación con x5 tampoco se activó ni una vez. No son errores, pero en la práctica no filtran.
+
+### Opciones nuevas del modelo (por defecto = tus reglas originales)
+
+| Opción | Valor por defecto | Alternativa |
+|---|---|---|
+| *Operaciones máximas por OB* | 1 | 2 o 3: si el OB sigue sin mitigar, se puede volver a operar. |
+| *Nivel de toque para armar el setup* | 50% del OB | *Borde del OB*: basta con que el precio entre en el OB. El stop sigue detrás del OB. |
 
 ---
 
@@ -136,6 +145,12 @@ No hay un valor "correcto" universal. **Pruébalo en el backtest** (3, 5 y 8) po
 2. Pon el gráfico en **15m**. El panel avisa si la temporalidad del gráfico no es menor que la superior.
 3. **Alertas:** crea una alerta con la condición *"SMC Pro → Cualquier llamada de alert()"*. Así recibes el mensaje con entrada, SL y TP. También están las alertas individuales de CHoCH, toque del 50% y barridos.
 4. **Backtest:** abre el *Probador de estrategias*. Revisa el número de operaciones, el factor de beneficio, el drawdown máximo y la duración media.
+5. **Panel de diagnóstico** (abajo a la izquierda, solo en la estrategia). Cuenta desde *Backtest desde*:
+   - cuántos OB nuevos aparecieron en 4H;
+   - cuántos setups se armaron, cuántos caducaron y cuántos se invalidaron;
+   - cuántas confirmaciones hubo y **en qué filtro se descartó cada una** (sesgo, operación abierta, killzone, R:B o stop);
+   - el **resultado medio por operación en R**, con su error estándar y su valor *t*.
+   El resultado de cada operación es el beneficio que reporta TradingView dividido entre el riesgo en $ al abrirla. Con menos de 100 operaciones, el panel lo marca como muestra insuficiente.
 
 ### Cómo validar en serio
 - Separa **en muestra** (por ejemplo 2024) y **fuera de muestra** (por ejemplo 2025). Optimiza solo con el primer periodo.
@@ -153,7 +168,7 @@ No hay un valor "correcto" universal. **Pruébalo en el backtest** (3, 5 y 8) po
 - Los swings se confirman con retraso (*N* velas). Es inevitable si no se quiere repintar.
 - Los datos 4H se leen de la **vela 4H ya cerrada** (`[1]` + `lookahead_on`), así que **no repinta**. A cambio, el OB 4H aparece en 15m cuando cierra la vela 4H que lo confirma.
 - La entrada del backtest se llena en la apertura de la vela siguiente a la señal, por lo que el R:B real puede diferir un poco del calculado.
-- La cantidad de historial en 15m depende de tu plan de TradingView.
+- La cantidad de historial en 15m depende de tu plan de TradingView. Con el plan **Basic** son unas 5.000 velas (≈ 52 días de BTC). Con las reglas por defecto, la estrategia hace **unas 4 operaciones al año** (medido en la sección 8), así que en TradingView Basic **nunca** se llega a una muestra útil. Para validarla usa el backtest en Python.
 - El código **no se ha compilado fuera de TradingView**. Si el editor marca algún error, copia el mensaje exacto y lo corrijo.
 
 ## 7. Cómo pegar el código desde un iPhone
@@ -171,3 +186,61 @@ La app de TradingView para iPhone **no** tiene editor de Pine. El código se peg
 9. En la **app**: abre un gráfico, entra en **Indicadores**, busca la sección **Mis scripts** y añádelos. Pon el gráfico en **15m**.
 
 Si el editor marca un error en rojo, toca la línea para ver el mensaje y mándamelo tal cual.
+
+---
+
+## 8. Backtest largo en Python y resultados medidos (2019-01 → 2026-10)
+
+TradingView Basic no da historial suficiente. Por eso la carpeta [`../backtest/`](../backtest/) contiene una **réplica en Python de `SMC_Pro_Estrategia.pine`**, que se ejecuta con datos públicos de Binance (spot, 15m, 4H construido desde 15m). Reproduce:
+- el motor de estructura, liquidez y OB;
+- el uso de la vela 4H **cerrada**;
+- el modelo de entrada;
+- la ejecución del Probador: entrada en la apertura siguiente, recorrido intrabarra de stop/limit, comisión del 0,05% por lado, 2 ticks de slippage y cierre a las 48 h.
+
+Es una **aproximación**. Los datos y algunos detalles internos de TradingView, como el desempate de `ta.pivothigh` con máximos iguales, pueden hacer que las operaciones no coincidan una a una.
+
+Configuración común: 200 $, riesgo del 1%, apalancamiento máximo x5. "R" = beneficio neto / riesgo en $ de la operación. *t* = media de R dividida entre su error estándar. Con |t| < 2 no se puede distinguir el resultado del azar.
+
+### Reglas por defecto (las tuyas)
+
+| Mercado | Operaciones | Aciertos | PF | Neto | DD máx | Media por operación |
+|---|---|---|---|---|---|---|
+| BTCUSDT | 31 (≈ 4/año) | 41,9% | 0,62 | −5,7% | 8,8% | −0,19R ± 0,17 (t = −1,1) |
+| ETHUSDT | 30 | 43,3% | 1,00 | +0,1% | 5,1% | +0,01R ± 0,22 (t = 0,0) |
+
+Embudo en BTC: de **192 confirmaciones CHoCH dentro de un OB 4H, 160 (83%) se descartaron por el sesgo 4H**. 17 de las 31 operaciones se cerraron **por tiempo (48 h)** y solo 1 llegó al TP.
+
+### Variantes (BTCUSDT, en muestra 2019–2022 / fuera de muestra 2023–2026)
+
+| Variante | Ops IS | Media R IS | Ops OOS | Media R OOS |
+|---|---|---|---|---|
+| Por defecto | 15 | −0,03 | 16 | −0,33 |
+| Sin filtro de sesgo 4H | 52 | −0,17 | 48 | −0,26 |
+| Sin exigir barrido | 57 | −0,15 | 68 | +0,07 |
+| Toque en el borde del OB | 30 | −0,04 | 29 | −0,24 |
+| CHoCH o BOS + borde + 2 por OB | 41 | +0,06 | 40 | −0,12 |
+| **"#14": CHoCH o BOS + borde + 2 por OB + sin barrido ni FVG** | **209** | **+0,07** (t = 0,8) | **214** | **+0,07** (t = 0,8) |
+| #14 con killzones Londres/NY | 116 | −0,04 | 104 | −0,00 |
+| #14 sin sesgo 4H | 355 | −0,04 | 345 | −0,04 |
+
+La tabla completa está en `backtest/resultados_barrido.csv` (`python barrido.py`).
+
+**Prueba de control en otro mercado (ETHUSDT, mismas reglas):** la variante #14 **pierde** (−0,12R en muestra, −0,05R fuera de muestra; −31% neto y 41% de DD en el periodo completo).
+
+### Conclusión honesta
+
+1. **Con tus reglas, la estrategia no tiene una ventaja demostrable.** Además opera tan poco (~4 veces al año) que reunir 100 operaciones llevaría unos 25 años.
+2. La única forma de conseguir cientos de operaciones es relajar reglas, como en la variante #14. En BTC da +0,07R por operación, pero con t < 1 eso es indistinguible del azar, y **en ETH la misma variante pierde dinero**. No hay base para decir que sea rentable.
+3. Lo único consistente en los dos mercados: **quitar el filtro de sesgo 4H empeora el resultado**. Mantenlo activado.
+4. Las variantes se probaron después de ver los datos (unas 30 combinaciones entre BTC y ETH). Eso aumenta el riesgo de sobreajuste: cualquier mejora pequeña debe tomarse con mucha cautela.
+
+### Cómo repetirlo
+
+```
+cd backtest
+python descargar_datos.py BTCUSDT 15m 2019-01      # descarga los datos (una vez)
+python smc_backtest.py --desde 2019-01-01          # reglas por defecto
+python smc_backtest.py --desde 2023-01-01 --soloChoch 0 --toque Borde --maxUsos 2 --reqSweep 0 --reqFvg 0
+python barrido.py                                  # todas las variantes, en muestra y fuera de muestra
+```
+Cualquier entrada de la estrategia se puede cambiar con `--nombre valor` (los nombres son los de `DEF` en `smc_backtest.py`). Con `--csv archivo.csv` se guarda la lista de operaciones.

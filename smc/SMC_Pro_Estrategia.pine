@@ -30,6 +30,7 @@ const string G_OPP = "Panel ¿Hay oportunidad?"
 showOpp    = input.bool(true, "Mostrar panel ¿Hay oportunidad?", group = G_OPP)
 oppPosTxt  = input.string("Arriba derecha", "Posición del panel", options = ["Arriba derecha", "Arriba izquierda", "Abajo derecha", "Abajo izquierda"], group = G_OPP)
 oppTamTxt  = input.string("Normal", "Tamaño del texto", options = ["Pequeño", "Normal", "Grande"], group = G_OPP)
+showDiag   = input.bool(true, "Mostrar panel de diagnóstico (embudo y resultado en R)", group = G_OPP, tooltip = "Cuenta, desde 'Backtest desde', cuántos setups hubo y en qué filtro se descartó cada uno. Sirve para saber por qué hay pocas operaciones.")
 
 htfTf      = input.timeframe("240", "Temporalidad superior", group = G_HTF)
 htfLen     = input.int(5, "Longitud de pivote TF superior", minval = 2, maxval = 50, group = G_HTF, tooltip = "Velas a cada lado para confirmar un swing en la TF superior. En 4H, 5 = el swing se confirma 20 horas después.")
@@ -56,6 +57,9 @@ kzAsia     = input.session("2000-2359", "", inline = "as", group = G_KZ)
 usarSesgo  = input.bool(true, "Operar solo a favor del sesgo de la TF superior", group = G_SET)
 soloChoch  = input.bool(true, "Confirmación solo con CHoCH (si no, también BOS)", group = G_SET)
 maxEspera  = input.int(48, "Velas máximas entre toque del 50% y confirmación", minval = 1, group = G_SET, tooltip = "En 15m, 48 velas = 12 horas.")
+maxUsos    = input.int(1, "Operaciones máximas por OB", minval = 1, maxval = 3, group = G_SET, tooltip = "1 = regla original (un solo trade por OB).\n2–3 = si el OB sigue válido (no mitigado), se puede volver a operar.")
+toqueTxt   = input.string("50% del OB", "Nivel de toque para armar el setup", options = ["50% del OB", "Borde del OB"], group = G_SET, tooltip = "50% del OB: el precio debe llegar a la mitad del OB (regla original).\nBorde del OB: basta con que entre en el OB (techo del OB alcista, base del bajista). El stop sigue detrás del OB.")
+bool toqueBorde = toqueTxt == "Borde del OB"
 
 slBuf      = input.float(0.2, "Margen del stop detrás del OB (× ATR 14)", minval = 0.0, step = 0.05, group = G_RSK)
 rr         = input.float(3.0, "Relación R:B objetivo", minval = 1.0, step = 0.5, group = G_RSK)
@@ -321,7 +325,13 @@ f_htf(simple int len, bool needSweep, bool needFvg, simple int maxScan, float to
     float s3T = f_getF(st, 2)
     float s3B = f_getF(sb, 2)
     int   s3M = f_getI(sm, 2)
-    [t[1], tt[1], tb[1], b1T[1], b1B[1], b1M[1], b2T[1], b2B[1], b2M[1], b3T[1], b3B[1], b3M[1], s1T[1], s1B[1], s1M[1], s2T[1], s2B[1], s2M[1], s3T[1], s3B[1], s3M[1]]
+    var int cntB = 0
+    var int cntS = 0
+    if e4
+        cntB += 1
+    if e8
+        cntS += 1
+    [cntB[1], cntS[1], t[1], tt[1], tb[1], b1T[1], b1B[1], b1M[1], b2T[1], b2B[1], b2M[1], b3T[1], b3B[1], b3M[1], s1T[1], s1B[1], s1M[1], s2T[1], s2B[1], s2M[1], s3T[1], s3B[1], s3M[1]]
 
 // Liquidez objetivo: swing no tomado más cercano más allá de un umbral
 f_liq(array<float> pool, float thr, bool up) =>
@@ -346,8 +356,16 @@ f_zonaOk(float m, bool up, string modo, float top, float bot) =>
         ok := not na(rng) and rng > 0 and (up ? (m <= top - rng * 0.62 and m >= top - rng * 0.79) : (m >= bot + rng * 0.62 and m <= bot + rng * 0.79))
     ok
 
-// Elige el OB más reciente cuyo 50% se toca en esta vela (sin cerrar al otro lado)
-f_pick(array<float> tops, array<float> bots, array<int> tms, array<int> used, bool up, int nS, string modo, float top, float bot) =>
+// Veces que ya se operó un OB (identificado por la hora de su vela)
+f_usos(array<int> a, int v) =>
+    int n = 0
+    for x in a
+        if x == v
+            n += 1
+    n
+
+// Elige el OB más reciente que se toca en esta vela (50% o borde) sin cerrar al otro lado
+f_pick(array<float> tops, array<float> bots, array<int> tms, array<int> used, bool up, int nS, string modo, float top, float bot, int maxU, bool borde) =>
     float rt  = na
     float rb  = na
     int   rtm = na
@@ -355,9 +373,10 @@ f_pick(array<float> tops, array<float> bots, array<int> tms, array<int> used, bo
         float t  = array.get(tops, k)
         float b  = array.get(bots, k)
         int   tm = array.get(tms, k)
-        if na(rtm) and not na(tm) and not array.includes(used, tm)
-            float m = (t + b) / 2
-            bool touch = up ? (low <= m and close >= b) : (high >= m and close <= t)
+        if na(rtm) and not na(tm) and f_usos(used, tm) < maxU
+            float m   = (t + b) / 2
+            float niv = borde ? (up ? t : b) : m
+            bool touch = up ? (low <= niv and close >= b) : (high >= niv and close <= t)
             if touch and f_zonaOk(m, up, modo, top, bot)
                 rt  := t
                 rb  := b
@@ -371,6 +390,44 @@ f_trendTxt(int t) =>
     t == 1 ? "Alcista ▲" : t == -1 ? "Bajista ▼" : "Neutral"
 
 bool plano = strategy.position_size == 0
+bool enRango = time >= desde
+
+// Contadores del embudo de diagnóstico (solo desde 'Backtest desde')
+var int dObL  = 0
+var int dObS  = 0
+var int dArmL = 0
+var int dArmS = 0
+var int dExpL = 0
+var int dExpS = 0
+var int dInvL = 0
+var int dInvS = 0
+var int dConL = 0
+var int dConS = 0
+var int dSesL = 0
+var int dSesS = 0
+var int dPosL = 0
+var int dPosS = 0
+var int dKzL  = 0
+var int dKzS  = 0
+var int dRrL  = 0
+var int dRrS  = 0
+var int dSenL = 0
+var int dSenS = 0
+
+// Resultado de cada operación cerrada en múltiplos del riesgo inicial (R)
+var float riesgoUsd = na
+var int   nCerr = 0
+var int   nR    = 0
+var float sumR  = 0.0
+var float sumR2 = 0.0
+if strategy.closedtrades > nCerr
+    for k = nCerr to strategy.closedtrades - 1
+        if not na(riesgoUsd) and riesgoUsd > 0
+            float r = strategy.closedtrades.profit(k) / riesgoUsd
+            nR    += 1
+            sumR  += r
+            sumR2 += r * r
+    nCerr := strategy.closedtrades
 
 // ---------------------------------------------------------------------
 // 3. CÁLCULOS (idénticos en indicador y estrategia)
@@ -388,7 +445,7 @@ var array<int>   loSTm = array.new<int>()
 
 [trend, evt, evtLvl, evtFrom, nBull, nBT, nBB, nBIdx, nBear, nST, nSB, nSIdx, bslSw, bslLvl, bslFrom, sslSw, sslLvl, sslFrom, eqhLvl, eqhFrom, eqlLvl, eqlFrom, atrL, trTopL, trBotL] = f_smc(intLen, reqSweep, reqFvg, scanMax, eqTol, lqHiP, lqHiI, lqLoP, lqLoI, loBT, loBB, loBTm, loST, loSB, loSTm)
 
-[hTrend, hTop, hBot, hB1T, hB1B, hB1M, hB2T, hB2B, hB2M, hB3T, hB3B, hB3M, hS1T, hS1B, hS1M, hS2T, hS2B, hS2M, hS3T, hS3B, hS3M] = request.security(syminfo.tickerid, htfTf, f_htf(htfLen, reqSweep, reqFvg, scanMax, eqTol), lookahead = barmerge.lookahead_on)
+[hCntB, hCntS, hTrend, hTop, hBot, hB1T, hB1B, hB1M, hB2T, hB2B, hB2M, hB3T, hB3B, hB3M, hS1T, hS1B, hS1M, hS2T, hS2B, hS2M, hS3T, hS3B, hS3M] = request.security(syminfo.tickerid, htfTf, f_htf(htfLen, reqSweep, reqFvg, scanMax, eqTol), lookahead = barmerge.lookahead_on)
 
 array<float> hBTs = array.from(hB1T, hB2T, hB3T)
 array<float> hBBs = array.from(hB1B, hB2B, hB3B)
@@ -398,6 +455,12 @@ array<float> hSBs = array.from(hS1B, hS2B, hS3B)
 array<int>   hSMs = array.from(hS1M, hS2M, hS3M)
 
 bool tfOk = timeframe.in_seconds() < timeframe.in_seconds(htfTf)
+
+// OB nuevos en la TF superior (contador que llega de la vela 4H cerrada)
+if enRango and not na(hCntB[1]) and hCntB > hCntB[1]
+    dObL += hCntB - hCntB[1]
+if enRango and not na(hCntS[1]) and hCntS > hCntS[1]
+    dObS += hCntS - hCntS[1]
 
 // Killzones
 bool inLon  = f_inSes(kzLon, kzTz)
@@ -426,22 +489,36 @@ var array<int> usadosL = array.new<int>()
 var array<int> usadosS = array.new<int>()
 
 if armL and (close < armLB or bar_index - armLBar > maxEspera)
+    if enRango
+        if close < armLB
+            dInvL += 1
+        else
+            dExpL += 1
     armL := false
 if armS and (close > armST or bar_index - armSBar > maxEspera)
+    if enRango
+        if close > armST
+            dInvS += 1
+        else
+            dExpS += 1
     armS := false
 
-[pLT, pLB, pLM] = f_pick(hBTs, hBBs, hBMs, usadosL, true, nSlots, modoZona, hTop, hBot)
-[pST, pSB, pSM] = f_pick(hSTs, hSBs, hSMs, usadosS, false, nSlots, modoZona, hTop, hBot)
+[pLT, pLB, pLM] = f_pick(hBTs, hBBs, hBMs, usadosL, true, nSlots, modoZona, hTop, hBot, maxUsos, toqueBorde)
+[pST, pSB, pSM] = f_pick(hSTs, hSBs, hSMs, usadosS, false, nSlots, modoZona, hTop, hBot, maxUsos, toqueBorde)
 bool toqueL = not na(pLM)
 bool toqueS = not na(pSM)
 
 if not armL and toqueL
+    if enRango
+        dArmL += 1
     armL    := true
     armLBar := bar_index
     armLT   := pLT
     armLB   := pLB
     armLM   := pLM
 if not armS and toqueS
+    if enRango
+        dArmS += 1
     armS    := true
     armSBar := bar_index
     armST   := pST
@@ -456,13 +533,13 @@ bool sesgoS = not usarSesgo or hTrend == -1
 float slL   = armLB - atrL * slBuf
 float riskL = close - slL
 float tpL3  = close + rr * riskL
-float liqL  = f_liq(lqHiP, close + minRR * riskL, true)
+float liqL  = armL and confL ? f_liq(lqHiP, close + minRR * riskL, true) : na
 float tpL   = modoTP == "3R fijo" ? tpL3 : na(liqL) ? tpL3 : modoTP == "Siguiente liquidez" ? liqL : math.min(tpL3, liqL)
 
 float slS   = armST + atrL * slBuf
 float riskS = slS - close
 float tpS3  = close - rr * riskS
-float liqS  = f_liq(lqLoP, close - minRR * riskS, false)
+float liqS  = armS and confS ? f_liq(lqLoP, close - minRR * riskS, false) : na
 float tpS   = modoTP == "3R fijo" ? tpS3 : na(liqS) ? tpS3 : modoTP == "Siguiente liquidez" ? liqS : math.max(tpS3, liqS)
 
 // Filtro de liquidación (aproximado): el stop debe quedar antes del 80% de la distancia de liquidación
@@ -472,6 +549,32 @@ bool okS = riskS > 0 and (close - tpS) / riskS >= minRR and riskS / close * 100 
 
 bool senalL = tfOk and plano and armL and confL and sesgoL and okL and kzOk
 bool senalS = tfOk and plano and armS and confS and sesgoS and okS and kzOk and not senalL
+
+// Embudo: confirmaciones dentro de zona y motivo del descarte
+if enRango and tfOk and armL and confL
+    dConL += 1
+    if not sesgoL
+        dSesL += 1
+    else if not plano
+        dPosL += 1
+    else if not kzOk
+        dKzL += 1
+    else if not okL
+        dRrL += 1
+if enRango and tfOk and armS and confS
+    dConS += 1
+    if not sesgoS
+        dSesS += 1
+    else if not plano
+        dPosS += 1
+    else if not kzOk
+        dKzS += 1
+    else if not okS
+        dRrS += 1
+if enRango and senalL
+    dSenL += 1
+if enRango and senalS
+    dSenS += 1
 
 if senalL
     array.push(usadosL, armLM)
@@ -487,8 +590,6 @@ if senalS
 // ---------------------------------------------------------------------
 // 5. ÓRDENES
 // ---------------------------------------------------------------------
-bool enRango = time >= desde
-
 f_qty(float risk) =>
     float q = strategy.equity * riesgoPct / 100 / risk
     q := math.min(q, strategy.equity * apal / close)
@@ -507,6 +608,7 @@ if enRango and senalL and dirOp != "Solo cortos"
         pSL   := slL
         pTP   := tpL
         pRisk := riskL
+        riesgoUsd := q * riskL
         pBE   := false
 
 if enRango and senalS and dirOp != "Solo largos"
@@ -517,6 +619,7 @@ if enRango and senalS and dirOp != "Solo largos"
         pSL   := slS
         pTP   := tpS
         pRisk := riskS
+        riesgoUsd := q * riskS
         pBE   := false
 
 // Break-even: al alcanzar beR × riesgo, el stop pasa a la entrada (+ colchón)
@@ -690,3 +793,44 @@ if showOpp and barstate.islast
     table.cell(opp, 1, 8, f_px(vT) + (rb == "—" ? "" : "   (riesgo : beneficio " + rb + ")"), text_color = cOppVerde, text_size = oppTam, text_halign = text.align_left)
     table.cell(opp, 0, 9, "Aviso", text_color = cOppTexto, text_size = oppTam, text_halign = text.align_left)
     table.cell(opp, 1, 9, av, text_color = cOppTexto, text_size = oppTam, text_halign = text.align_left)
+
+// ---------------------------------------------------------------------
+// 12. PANEL DE DIAGNÓSTICO: embudo de setups y resultado medio en R
+// ---------------------------------------------------------------------
+var table dg = table.new(position.bottom_left, 3, 14, bgcolor = cOppFondo, border_color = cOppGris, border_width = 1, frame_color = cOppGris, frame_width = 1)
+
+f_fila(table tb, int r, string txt, int vL, int vS) =>
+    table.cell(tb, 0, r, txt, text_color = #D1D4DC, text_size = size.small, text_halign = text.align_left)
+    table.cell(tb, 1, r, str.tostring(vL), text_color = #1F7A63, text_size = size.small)
+    table.cell(tb, 2, r, str.tostring(vS), text_color = #8E2F3C, text_size = size.small)
+
+if showDiag and barstate.islast
+    float mR  = nR > 0 ? sumR / nR : na
+    float sdR = nR > 1 ? math.sqrt(math.max(sumR2 - nR * mR * mR, 0) / (nR - 1)) : na
+    float eeR = nR > 1 ? sdR / math.sqrt(nR) : na
+    float tR  = not na(eeR) and eeR > 0 ? mR / eeR : na
+    string ver = nR < 100 ? "Muestra insuficiente (< 100 operaciones): el resultado aún es ruido." : na(tR) or tR < 2 ? "Sin ventaja demostrada (t < 2)." : "Media positiva con t ≥ 2: indicio a confirmar fuera de muestra."
+    if not na(mR) and mR <= 0 and nR >= 100
+        ver := "Resultado medio negativo o nulo: no rentable con estos ajustes."
+    table.cell(dg, 0, 0, "DIAGNÓSTICO desde " + str.format_time(desde, "yyyy-MM-dd", "UTC"), text_color = cOppTexto, text_size = size.small, text_halign = text.align_left)
+    table.cell(dg, 1, 0, "LONG", text_color = cOppVerde, text_size = size.small)
+    table.cell(dg, 2, 0, "SHORT", text_color = cOppRojo, text_size = size.small)
+    f_fila(dg, 1, "OB nuevos en TF superior", dObL, dObS)
+    f_fila(dg, 2, "Setups armados (toque del OB)", dArmL, dArmS)
+    f_fila(dg, 3, "Caducados sin confirmación", dExpL, dExpS)
+    f_fila(dg, 4, "Invalidados (cierre al otro lado)", dInvL, dInvS)
+    f_fila(dg, 5, "Confirmaciones dentro de zona", dConL, dConS)
+    f_fila(dg, 6, "  descartadas por sesgo TF superior", dSesL, dSesS)
+    f_fila(dg, 7, "  descartadas por operación abierta", dPosL, dPosS)
+    f_fila(dg, 8, "  descartadas por killzone", dKzL, dKzS)
+    f_fila(dg, 9, "  descartadas por R:B o stop lejano", dRrL, dRrS)
+    f_fila(dg, 10, "Señales", dSenL, dSenS)
+    table.cell(dg, 0, 11, "Operaciones cerradas", text_color = cOppTexto, text_size = size.small, text_halign = text.align_left)
+    table.cell(dg, 1, 11, str.tostring(nR), text_color = cOppTexto, text_size = size.small)
+    table.cell(dg, 2, 11, "", text_size = size.small)
+    table.cell(dg, 0, 12, "Resultado medio por operación", text_color = cOppTexto, text_size = size.small, text_halign = text.align_left)
+    table.cell(dg, 1, 12, na(mR) ? "—" : (mR >= 0 ? "+" : "") + str.tostring(mR, "0.000") + " R" + (na(eeR) ? "" : " ± " + str.tostring(eeR, "0.000") + "  (t = " + str.tostring(tR, "0.00") + ")"), text_color = na(mR) ? cOppTexto : mR > 0 ? cOppVerde : cOppRojo, text_size = size.small)
+    table.cell(dg, 2, 12, "", text_size = size.small)
+    table.cell(dg, 0, 13, "Veredicto", text_color = cOppTexto, text_size = size.small, text_halign = text.align_left)
+    table.cell(dg, 1, 13, ver, text_color = cOppTexto, text_size = size.small, text_halign = text.align_left)
+    table.cell(dg, 2, 13, "", text_size = size.small)

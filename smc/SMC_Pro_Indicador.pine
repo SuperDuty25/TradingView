@@ -54,6 +54,9 @@ kzAsia     = input.session("2000-2359", "", inline = "as", group = G_KZ)
 usarSesgo  = input.bool(true, "Operar solo a favor del sesgo de la TF superior", group = G_SET)
 soloChoch  = input.bool(true, "Confirmación solo con CHoCH (si no, también BOS)", group = G_SET)
 maxEspera  = input.int(48, "Velas máximas entre toque del 50% y confirmación", minval = 1, group = G_SET, tooltip = "En 15m, 48 velas = 12 horas.")
+maxUsos    = input.int(1, "Operaciones máximas por OB", minval = 1, maxval = 3, group = G_SET, tooltip = "1 = regla original (un solo trade por OB).\n2–3 = si el OB sigue válido (no mitigado), se puede volver a operar.")
+toqueTxt   = input.string("50% del OB", "Nivel de toque para armar el setup", options = ["50% del OB", "Borde del OB"], group = G_SET, tooltip = "50% del OB: el precio debe llegar a la mitad del OB (regla original).\nBorde del OB: basta con que entre en el OB (techo del OB alcista, base del bajista). El stop sigue detrás del OB.")
+bool toqueBorde = toqueTxt == "Borde del OB"
 
 slBuf      = input.float(0.2, "Margen del stop detrás del OB (× ATR 14)", minval = 0.0, step = 0.05, group = G_RSK)
 rr         = input.float(3.0, "Relación R:B objetivo", minval = 1.0, step = 0.5, group = G_RSK)
@@ -355,7 +358,13 @@ f_htf(simple int len, bool needSweep, bool needFvg, simple int maxScan, float to
     float s3T = f_getF(st, 2)
     float s3B = f_getF(sb, 2)
     int   s3M = f_getI(sm, 2)
-    [t[1], tt[1], tb[1], b1T[1], b1B[1], b1M[1], b2T[1], b2B[1], b2M[1], b3T[1], b3B[1], b3M[1], s1T[1], s1B[1], s1M[1], s2T[1], s2B[1], s2M[1], s3T[1], s3B[1], s3M[1]]
+    var int cntB = 0
+    var int cntS = 0
+    if e4
+        cntB += 1
+    if e8
+        cntS += 1
+    [cntB[1], cntS[1], t[1], tt[1], tb[1], b1T[1], b1B[1], b1M[1], b2T[1], b2B[1], b2M[1], b3T[1], b3B[1], b3M[1], s1T[1], s1B[1], s1M[1], s2T[1], s2B[1], s2M[1], s3T[1], s3B[1], s3M[1]]
 
 // Liquidez objetivo: swing no tomado más cercano más allá de un umbral
 f_liq(array<float> pool, float thr, bool up) =>
@@ -380,8 +389,16 @@ f_zonaOk(float m, bool up, string modo, float top, float bot) =>
         ok := not na(rng) and rng > 0 and (up ? (m <= top - rng * 0.62 and m >= top - rng * 0.79) : (m >= bot + rng * 0.62 and m <= bot + rng * 0.79))
     ok
 
-// Elige el OB más reciente cuyo 50% se toca en esta vela (sin cerrar al otro lado)
-f_pick(array<float> tops, array<float> bots, array<int> tms, array<int> used, bool up, int nS, string modo, float top, float bot) =>
+// Veces que ya se operó un OB (identificado por la hora de su vela)
+f_usos(array<int> a, int v) =>
+    int n = 0
+    for x in a
+        if x == v
+            n += 1
+    n
+
+// Elige el OB más reciente que se toca en esta vela (50% o borde) sin cerrar al otro lado
+f_pick(array<float> tops, array<float> bots, array<int> tms, array<int> used, bool up, int nS, string modo, float top, float bot, int maxU, bool borde) =>
     float rt  = na
     float rb  = na
     int   rtm = na
@@ -389,9 +406,10 @@ f_pick(array<float> tops, array<float> bots, array<int> tms, array<int> used, bo
         float t  = array.get(tops, k)
         float b  = array.get(bots, k)
         int   tm = array.get(tms, k)
-        if na(rtm) and not na(tm) and not array.includes(used, tm)
-            float m = (t + b) / 2
-            bool touch = up ? (low <= m and close >= b) : (high >= m and close <= t)
+        if na(rtm) and not na(tm) and f_usos(used, tm) < maxU
+            float m   = (t + b) / 2
+            float niv = borde ? (up ? t : b) : m
+            bool touch = up ? (low <= niv and close >= b) : (high >= niv and close <= t)
             if touch and f_zonaOk(m, up, modo, top, bot)
                 rt  := t
                 rb  := b
@@ -460,7 +478,7 @@ var array<int>   loSTm = array.new<int>()
 
 [trend, evt, evtLvl, evtFrom, nBull, nBT, nBB, nBIdx, nBear, nST, nSB, nSIdx, bslSw, bslLvl, bslFrom, sslSw, sslLvl, sslFrom, eqhLvl, eqhFrom, eqlLvl, eqlFrom, atrL, trTopL, trBotL] = f_smc(intLen, reqSweep, reqFvg, scanMax, eqTol, lqHiP, lqHiI, lqLoP, lqLoI, loBT, loBB, loBTm, loST, loSB, loSTm)
 
-[hTrend, hTop, hBot, hB1T, hB1B, hB1M, hB2T, hB2B, hB2M, hB3T, hB3B, hB3M, hS1T, hS1B, hS1M, hS2T, hS2B, hS2M, hS3T, hS3B, hS3M] = request.security(syminfo.tickerid, htfTf, f_htf(htfLen, reqSweep, reqFvg, scanMax, eqTol), lookahead = barmerge.lookahead_on)
+[hCntB, hCntS, hTrend, hTop, hBot, hB1T, hB1B, hB1M, hB2T, hB2B, hB2M, hB3T, hB3B, hB3M, hS1T, hS1B, hS1M, hS2T, hS2B, hS2M, hS3T, hS3B, hS3M] = request.security(syminfo.tickerid, htfTf, f_htf(htfLen, reqSweep, reqFvg, scanMax, eqTol), lookahead = barmerge.lookahead_on)
 
 array<float> hBTs = array.from(hB1T, hB2T, hB3T)
 array<float> hBBs = array.from(hB1B, hB2B, hB3B)
@@ -502,8 +520,8 @@ if armL and (close < armLB or bar_index - armLBar > maxEspera)
 if armS and (close > armST or bar_index - armSBar > maxEspera)
     armS := false
 
-[pLT, pLB, pLM] = f_pick(hBTs, hBBs, hBMs, usadosL, true, nSlots, modoZona, hTop, hBot)
-[pST, pSB, pSM] = f_pick(hSTs, hSBs, hSMs, usadosS, false, nSlots, modoZona, hTop, hBot)
+[pLT, pLB, pLM] = f_pick(hBTs, hBBs, hBMs, usadosL, true, nSlots, modoZona, hTop, hBot, maxUsos, toqueBorde)
+[pST, pSB, pSM] = f_pick(hSTs, hSBs, hSMs, usadosS, false, nSlots, modoZona, hTop, hBot, maxUsos, toqueBorde)
 bool toqueL = not na(pLM)
 bool toqueS = not na(pSM)
 
@@ -528,13 +546,13 @@ bool sesgoS = not usarSesgo or hTrend == -1
 float slL   = armLB - atrL * slBuf
 float riskL = close - slL
 float tpL3  = close + rr * riskL
-float liqL  = f_liq(lqHiP, close + minRR * riskL, true)
+float liqL  = armL and confL ? f_liq(lqHiP, close + minRR * riskL, true) : na
 float tpL   = modoTP == "3R fijo" ? tpL3 : na(liqL) ? tpL3 : modoTP == "Siguiente liquidez" ? liqL : math.min(tpL3, liqL)
 
 float slS   = armST + atrL * slBuf
 float riskS = slS - close
 float tpS3  = close - rr * riskS
-float liqS  = f_liq(lqLoP, close - minRR * riskS, false)
+float liqS  = armS and confS ? f_liq(lqLoP, close - minRR * riskS, false) : na
 float tpS   = modoTP == "3R fijo" ? tpS3 : na(liqS) ? tpS3 : modoTP == "Siguiente liquidez" ? liqS : math.max(tpS3, liqS)
 
 // Filtro de liquidación (aproximado): el stop debe quedar antes del 80% de la distancia de liquidación

@@ -1,0 +1,1284 @@
+'use strict';
+
+/* DesDiBot — cliente PWA sin frameworks. Toda cifra mostrada es DEMO/PAPER. */
+
+const $ = (id) => document.getElementById(id);
+const clone = (value) => JSON.parse(JSON.stringify(value));
+const nf2 = new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const state = {
+  meta: null, schema: null, defaults: null, current: null, savedConfig: null, draft: null,
+  savedVersion: null, csrf: null, view: 'dashboard', sse: null, pollTimer: null,
+  saveBusy: false, controlBusy: false, deferredPrompt: null, confirmResolver: null,
+  fieldSpecs: new Map(), activitySeq: 0, authMode: 'login', booted: false, authReady: false, realAccount: null, realBusy: false, okxReal: null, okxRealBusy: false,
+  testnet: null, testnetBusy: false, testnetLoading: false, testnetTimer: null, backtestBusy: false, backtestDatasets: null,
+  okx: null, okxBusy: false, okxLoading: false, provider: 'okx',
+};
+
+class ApiError extends Error {
+  constructor(message, status = 0, code = 'network', field = null) {
+    super(message); this.name = 'ApiError'; this.status = status; this.code = code; this.field = field;
+  }
+}
+
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[char]));
+}
+
+function normalizeSearch(value) {
+  return String(value || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+
+function signed(value, formatter = nf2) {
+  if (!Number.isFinite(Number(value))) return '—';
+  return `${Number(value) > 0 ? '+' : ''}${formatter.format(Number(value))}`;
+}
+
+function fmtPrice(value) {
+  if (value === null || value === undefined || !Number.isFinite(Number(value))) return '—';
+  const n = Number(value);
+  const decimals = Math.abs(n) >= 1000 ? 2 : Math.abs(n) >= 1 ? 4 : 6;
+  return new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: decimals }).format(n);
+}
+
+function fmtQty(value) {
+  if (!Number.isFinite(Number(value))) return '—';
+  return new Intl.NumberFormat('es-ES', { minimumFractionDigits: 0, maximumFractionDigits: 6 }).format(Number(value));
+}
+
+function fmtUsdt(value) { return nf2.format(Number(value) || 0); }
+
+function fmtTime(value) {
+  if (value === null || value === undefined || value === '') return '—';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '—';
+  return new Intl.DateTimeFormat('es-VE', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(date);
+}
+
+function setTone(element, value) {
+  element.classList.remove('pos', 'neg', 'neutral');
+  element.classList.add(value > 0 ? 'pos' : value < 0 ? 'neg' : 'neutral');
+}
+
+function toast(message, type = 'info') {
+  const iconMap = { success: '✓', error: '!', warning: '△', info: 'i' };
+  const node = document.createElement('div');
+  node.className = `toast ${type}`;
+  const icon = document.createElement('span'); icon.className = 'toast-symbol'; icon.textContent = iconMap[type] || 'i'; icon.setAttribute('aria-hidden', 'true');
+  const text = document.createElement('span'); text.textContent = message;
+  node.append(icon, text);
+  $('toasts').appendChild(node);
+  window.setTimeout(() => node.remove(), type === 'error' ? 6500 : 4300);
+  $('sr-status').textContent = message;
+}
+
+function setBackendWarning(unavailable) {
+  $('connection-warning').hidden = !unavailable;
+}
+
+async function api(path, options = {}) {
+  const method = options.method || 'GET';
+  const headers = { Accept: 'application/json' };
+  if (options.body !== undefined) headers['Content-Type'] = 'application/json';
+  if (method !== 'GET' && state.csrf) headers['X-CSRF-Token'] = state.csrf;
+  let response;
+  try {
+    response = await fetch(path, {
+      method, headers, credentials: 'same-origin', cache: 'no-store',
+      body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+    });
+  } catch (_) {
+    setBackendWarning(true);
+    throw new ApiError('No se puede conectar con el backend local. Comprueba que DesDiBot siga iniciado.', 0);
+  }
+  let data = {};
+  const raw = await response.text();
+  if (raw) { try { data = JSON.parse(raw); } catch (_) { data = {}; } }
+  const errorCode = (data.error && data.error.code) || (data.detail && data.detail.code);
+  if (response.status === 401 && errorCode === 'unauthorized' && !path.startsWith('/api/auth/')) {
+    state.csrf = null;
+    closeLive();
+    if (window.DesDiChart && typeof window.DesDiChart.pause === 'function') window.DesDiChart.pause();
+    // Varias consultas pueden vencer a la vez. Solo la primera muestra el acceso;
+    // las respuestas tardías no deben borrar lo que el usuario ya está escribiendo.
+    if (!state.authReady) showAuth(false, 'Tu sesión expiró. Vuelve a iniciar sesión.');
+    throw new ApiError('Sesión expirada.', 401, 'unauthorized');
+  }
+  if (!response.ok) {
+    let detail = data.error || data.detail;
+    if (Array.isArray(detail)) detail = detail[0] || {};
+    if (typeof detail === 'string') detail = { message: detail };
+    throw new ApiError((detail && detail.message) || `Error ${response.status}`, response.status, (detail && detail.code) || 'error', (detail && detail.field) || null);
+  }
+  setBackendWarning(false);
+  return data;
+}
+
+/* ---------------------------------------------------------------- acceso */
+function showAuth(setup, message = '') {
+  const alreadyAsking = state.authReady && !$('auth-screen').hidden;
+  closeLive();
+  if (window.DesDiChart && typeof window.DesDiChart.pause === 'function') window.DesDiChart.pause();
+  $('app-shell').hidden = true;
+  $('auth-screen').hidden = false;
+  state.authMode = setup ? 'setup' : 'login';
+  $('auth-eyebrow').textContent = setup ? 'PRIMER ACCESO' : 'ACCESO LOCAL';
+  $('auth-title').textContent = setup ? 'Crea tu acceso local' : 'Hola de nuevo';
+  $('auth-copy').textContent = setup
+    ? 'Esta contraseña protege tu panel. Se guarda cifrada con scrypt y nunca se envía a Binance.'
+    : 'Introduce tu contraseña para abrir el centro de control. Tus sesiones y el estado del bot viven en esta computadora.';
+  $('confirm-wrap').hidden = !setup;
+  $('auth-confirmation').required = setup;
+  $('auth-password').autocomplete = setup ? 'new-password' : 'current-password';
+  if (!alreadyAsking) {
+    $('auth-password').value = ''; $('auth-confirmation').value = '';
+    for (const button of document.querySelectorAll('.password-eye')) {
+      const input = $(button.dataset.passwordTarget);
+      if (input) input.type = 'password';
+      button.setAttribute('aria-pressed', 'false');
+      button.title = 'Mostrar contraseña';
+    }
+  }
+  $('auth-submit-label').textContent = setup ? 'Crear acceso y entrar' : 'Entrar al panel';
+  $('auth-hint').textContent = setup
+    ? 'Usa al menos 10 caracteres, con letras y números. No reutilices la contraseña de tu exchange.'
+    : 'La contraseña nunca se guarda en el navegador ni se muestra en el panel.';
+  $('auth-error').hidden = !message;
+  $('auth-error').textContent = message;
+  $('auth-submit').disabled = false;
+  state.authReady = true;
+  window.setTimeout(() => { if (!message && !alreadyAsking) $('auth-password').focus(); }, 40);
+}
+
+async function submitAuth(event) {
+  event.preventDefault();
+  const setup = state.authMode === 'setup';
+  const password = $('auth-password').value;
+  const confirmation = $('auth-confirmation').value;
+  $('auth-error').hidden = true;
+  if (setup && password !== confirmation) {
+    $('auth-error').textContent = 'Las contraseñas no coinciden.'; $('auth-error').hidden = false; return;
+  }
+  $('auth-submit').disabled = true;
+  $('auth-submit-label').textContent = setup ? 'Creando acceso…' : 'Comprobando…';
+  try {
+    const data = await api(setup ? '/api/auth/setup' : '/api/auth/login', {
+      method: 'POST', body: setup ? { password, confirmation } : { password },
+    });
+    state.csrf = data.csrf_token;
+    $('auth-password').value = ''; $('auth-confirmation').value = '';
+    await enterApp();
+  } catch (error) {
+    $('auth-error').textContent = error.message;
+    $('auth-error').hidden = false;
+    $('auth-submit').disabled = false;
+    $('auth-submit-label').textContent = setup ? 'Crear acceso y entrar' : 'Entrar al panel';
+  }
+}
+
+async function enterApp() {
+  const [meta, data] = await Promise.all([api('/api/meta'), api('/api/state')]);
+  state.authReady = false;
+  state.meta = meta; state.schema = meta.schema; state.defaults = clone(meta.schema.defaults);
+  state.fieldSpecs = new Map();
+  $('auth-screen').hidden = true; $('app-shell').hidden = false;
+  renderParamGroups();
+  state.savedConfig = clone(data.config.config); state.draft = clone(data.config.config);
+  state.savedVersion = data.config.version;
+  $('sidebar-version').textContent = `${meta.app.name} · v${meta.app.version}`;
+  applyState(data);
+  renderParamValues();
+  refreshDraftUI();
+  const requested = (location.hash || '').replace('#', '');
+  setView(['dashboard', 'config', 'activity', 'backtest', 'okx', 'testnet'].includes(requested) ? requested : 'dashboard', false);
+  if (window.DesDiChart) window.DesDiChart.init();
+  loadRealAccount();
+  loadOkxRealAccount();
+  loadTestnetStatus();
+  loadOkxStatus();
+  loadProviders();
+  startLive();
+  state.testnetTimer = window.setInterval(() => { if (state.schema && !document.hidden) { loadTestnetStatus(); loadOkxStatus(); } }, 3000);
+}
+
+async function logout() {
+  try { await api('/api/auth/logout', { method: 'POST' }); } catch (_) { /* la sesión local pudo expirar */ }
+  state.csrf = null; state.schema = null; state.current = null; state.draft = null; state.savedConfig = null;
+  $('params-groups').replaceChildren();
+  showAuth(false, 'Sesión cerrada en este dispositivo.');
+}
+
+/* ---------------------------------------------------------------- SSE/poll */
+function startLive() {
+  closeLive();
+  try {
+    const source = new EventSource('/api/stream', { withCredentials: true });
+    state.sse = source;
+    source.addEventListener('state', (event) => {
+      try { applyState(JSON.parse(event.data)); } catch (error) { console.error('Estado SSE inválido', error); }
+    });
+    source.onopen = () => setBackendWarning(false);
+    source.onerror = () => { if (state.current) setBackendWarning(true); };
+  } catch (_) { /* polling queda como respaldo */ }
+  state.pollTimer = window.setInterval(pollState, 5000);
+}
+
+function closeLive() {
+  if (state.sse) { try { state.sse.close(); } catch (_) { /* nada */ } state.sse = null; }
+  if (state.pollTimer) { window.clearInterval(state.pollTimer); state.pollTimer = null; }
+  if (state.testnetTimer) { window.clearInterval(state.testnetTimer); state.testnetTimer = null; }
+}
+
+async function pollState() {
+  if (!state.schema || document.hidden) return;
+  try { applyState(await api('/api/state')); } catch (_) { /* api ya marca el aviso */ }
+}
+
+/* ---------------------------------------------------------------- estado */
+function changedKeys() {
+  if (!state.schema || !state.draft || !state.savedConfig) return [];
+  const keys = [];
+  for (const group of state.schema.groups) for (const spec of group.fields) {
+    if (state.draft[spec.name] !== state.savedConfig[spec.name]) keys.push(spec.name);
+  }
+  return keys;
+}
+
+function applyState(data) {
+  state.current = data;
+  if (state.schema) {
+    const dirtyBefore = changedKeys().length > 0;
+    state.savedConfig = clone(data.config.config);
+    state.savedVersion = data.config.version;
+    if (!dirtyBefore && !state.saveBusy) {
+      state.draft = clone(state.savedConfig);
+      renderParamValues();
+    }
+    refreshDraftUI();
+  }
+  renderChrome(data);
+  renderDashboard(data);
+  renderConfigMeta(data);
+  if (state.view === 'activity') scheduleActivityReload();
+}
+
+function renderChrome(data) {
+  const titles = {
+    dashboard: ['CENTRO DE CONTROL', 'Resumen'], config: ['ESTRATEGIA Y RIESGO', 'Parámetros'], activity: ['REGISTRO Y OPERACIONES', 'Actividad'],
+  };
+  $('page-eyebrow').textContent = titles[state.view][0]; $('page-title').textContent = titles[state.view][1];
+  const market = data.market;
+  const live = !!market.connected;
+  const label = live ? 'Datos en vivo' : market.connecting ? 'Conectando…' : 'Sin conexión';
+  $('feed-label').textContent = label; $('market-feed-label').textContent = label; $('sidebar-feed-label').textContent = live ? 'Datos en vivo' : market.connecting ? 'Conectando…' : 'Mercado sin conexión';
+  for (const id of ['feed-chip', 'market-feed-chip']) {
+    const chip = $(id); chip.classList.toggle('offline', !live && !market.connecting); chip.classList.toggle('connecting', !live && !!market.connecting);
+    const dot = chip.querySelector('.pulse-dot'); dot.classList.toggle('warn', !live && !!market.connecting); dot.classList.toggle('off', !live && !market.connecting);
+  }
+  const sideDot = $('sidebar-feed-dot'); sideDot.classList.toggle('warn', !live && !!market.connecting); sideDot.classList.toggle('off', !live && !market.connecting);
+  $('top-symbol').textContent = market.symbol; $('top-price').textContent = fmtPrice(market.price);
+  const mode = data.app.account_mode === 'real' ? 'REAL' : 'DEMO';
+  $('top-mode-label').textContent = mode;
+  $('sidebar-mode-label').textContent = data.app.account_mode === 'real' ? 'CUENTA REAL' : 'DEMO · PAPER';
+}
+
+function renderDashboard(data) {
+  const bot = data.bot, pos = data.position, acct = data.account, cfg = data.config.config, market = data.market;
+  const orb = $('hero-orb');
+  const orbIcon = {
+    running: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg>',
+    position: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M8 8h8v8H8z"/></svg>',
+    stopped: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>',
+  };
+  let orbMode = 'stopped', title = 'Listo para empezar', caption = 'EN ESPERA';
+  let description = 'El bot está detenido. Cuando lo actives, evaluará únicamente velas cerradas y buscará oportunidades con tus reglas.';
+  if (bot.status === 'running_flat') {
+    orbMode = 'running'; title = 'Buscando una oportunidad'; caption = 'ESCANEANDO';
+    description = `El bot está activo y evalúa cada cierre de vela de ${market.chart_tf}. Esperará una señal válida que cumpla todos tus filtros antes de abrir una posición paper.`;
+  } else if (bot.status === 'running_in_position') {
+    orbMode = 'position'; title = 'Operación paper en curso'; caption = 'EN POSICIÓN';
+    description = 'El bot sigue activo, pero solo hay una posición a la vez. La operación actual conserva su configuración original y se gestiona por su SL/TP o tiempo máximo.';
+  } else if (bot.status === 'stopped_in_position') {
+    orbMode = 'position'; title = 'Posición protegida, entradas detenidas'; caption = 'GESTIONANDO';
+    description = 'No se abrirán nuevas operaciones. La posición actual sigue vigilada por su SL/TP y su cierre por tiempo; «Cerrar todo» continúa disponible como acción separada.';
+  }
+  orb.className = `orb orb-${orbMode}`;
+  orb.querySelector('.orb-core').innerHTML = orbIcon[orbMode];
+  $('hero-title').textContent = title; $('hero-description').textContent = description; $('hero-status-caption').textContent = caption;
+  $('hero-version').textContent = `Config v${data.config.version}`;
+  $('toggle-label').textContent = bot.enabled ? 'Detener entradas' : 'Iniciar bot';
+  $('btn-toggle').querySelector('.btn-glyph').textContent = bot.enabled ? '■' : '▶';
+  $('btn-toggle').disabled = state.controlBusy;
+  $('btn-close-all').disabled = !pos || state.controlBusy;
+  $('metric-equity').innerHTML = `${nf2.format(acct.equity)} <small>USDT</small>`;
+  const ret = $('metric-return'); ret.textContent = `${signed(acct.return_pct)} %`; ret.className = `delta ${acct.return_pct > 0 ? '' : acct.return_pct < 0 ? 'negative' : 'neutral'}`;
+  $('metric-open').innerHTML = `${signed(acct.unrealized_pnl)} <small>USDT</small>`; setTone($('metric-open'), acct.unrealized_pnl);
+  $('metric-open-sub').textContent = pos ? `${pos.side_label} abierto · ${fmtQty(pos.qty)} ${pos.symbol.replace('USDT', '')}` : 'Sin posición abierta';
+  $('metric-realized').innerHTML = `${signed(acct.realized_pnl)} <small>USDT</small>`; setTone($('metric-realized'), acct.realized_pnl);
+  $('metric-fees').textContent = `Comisiones pagadas: ${nf2.format(acct.fees_paid)} USDT`;
+  $('metric-risk').innerHTML = `${nf2.format(acct.planned_risk_usdt)} <small>USDT</small>`;
+  $('metric-risk-sub').textContent = `${nf2.format(cfg.riesgoPct)} % del capital · máximo ${cfg.apal}x`;
+
+  // Mercado
+  $('market-symbol').textContent = market.symbol; $('market-price').textContent = fmtPrice(market.price);
+  $('market-source').textContent = market.source; $('market-tf').textContent = market.chart_tf; $('market-htf').textContent = market.htf_tf;
+  $('market-updated').textContent = market.last_update ? `Actualizado ${fmtTime(market.last_update)}` : 'Esperando primer precio';
+  renderSparkline(market.sparkline || []);
+
+  // Posición
+  $('position-empty').hidden = !!pos; $('position-details').hidden = !pos;
+  const posPill = $('pos-status-pill');
+  if (!pos) {
+    posPill.className = 'status-pill neutral-pill'; posPill.textContent = 'SIN POSICIÓN';
+    $('position-empty-copy').textContent = bot.enabled
+      ? 'El bot está activo y esperando una señal válida. Solo puede haber una posición paper a la vez.'
+      : 'El bot está detenido. Inícialo para que evalúe las próximas velas cerradas.';
+  } else {
+    posPill.className = `status-pill ${pos.side === 1 ? 'long-pill' : 'short-pill'}`; posPill.textContent = pos.side_label;
+    const side = $('pos-side'); side.className = `side-badge ${pos.side === 1 ? 'long' : 'short'}`; side.textContent = pos.side_label;
+    $('pos-symbol').textContent = pos.symbol; $('pos-entry').textContent = fmtPrice(pos.entry_price); $('pos-sl').textContent = fmtPrice(pos.stop_price); $('pos-tp').textContent = fmtPrice(pos.take_price);
+    $('pos-qty').textContent = fmtQty(pos.qty); $('pos-notional').textContent = `${nf2.format(pos.notional)} USDT`; $('pos-risk').textContent = `${nf2.format(pos.risk_usd)} USDT`;
+    $('pos-pnl').textContent = signed(pos.unrealized_pnl); setTone($('pos-pnl'), pos.unrealized_pnl);
+    $('pos-pnl-pct').textContent = `${signed(pos.unrealized_pct)} %`; setTone($('pos-pnl-pct'), pos.unrealized_pct);
+    $('pos-leverage').textContent = `Apalancamiento efectivo ${nf2.format(pos.effective_leverage)}x · máximo ${pos.leverage_cap}x`;
+    $('pos-version').textContent = `Config v${pos.config_version}`;
+    $('position-snapshot-note').textContent = data.config.pending_for_next_trade
+      ? `Hay una versión más nueva guardada (v${data.config.version}) para la próxima operación. Esta posición conserva su configuración original v${pos.config_version}.`
+      : `Configuración v${pos.config_version} congelada: los cambios futuros no moverán por sí solos este stop ni este objetivo.`;
+  }
+
+  // Configuración y señal
+  $('sum-risk').textContent = `${nf2.format(cfg.riesgoPct)} %`; $('sum-apal').textContent = `${cfg.apal}x`; $('sum-hours').textContent = `${cfg.maxHoras} h`; $('sum-tp').textContent = cfg.modoTP;
+  $('sum-confirm').textContent = cfg.soloChoch ? 'Solo CHoCH' : 'CHoCH o BOS'; $('sum-be').textContent = cfg.usarBE ? `Break-even ${cfg.beR}R` : 'Break-even apagado';
+  $('sum-version').textContent = `v${data.config.version}`; $('sum-market').textContent = `${cfg.symbol} · ${cfg.chartTf} → ${cfg.htfTf}`;
+  $('pending-notice').hidden = !data.config.pending_for_next_trade;
+  const sig = data.last_signal;
+  $('last-signal-empty').hidden = !!sig; $('last-signal-info').hidden = !sig;
+  if (sig) {
+    const mark = $('signal-mark'); mark.textContent = sig.side === 1 ? 'LONG' : 'SHORT'; mark.className = `signal-mark ${sig.side === 1 ? 'long' : 'short'}`;
+    $('signal-side').textContent = sig.side === 1 ? 'Largo' : 'Corto'; setTone($('signal-side'), sig.side); $('signal-price').textContent = fmtPrice(sig.entry_ref); $('signal-sl').textContent = fmtPrice(sig.sl); $('signal-tp').textContent = fmtPrice(sig.tp);
+    $('signal-time').textContent = `Vela ${sig.chart_tf || market.chart_tf} cerrada · ${fmtTime(sig.time)} · ${sig.symbol || market.symbol}`;
+  } else { const mark = $('signal-mark'); mark.textContent = '—'; mark.className = 'signal-mark'; }
+
+  // Tablas y registro reciente
+  const recent = data.recent_trades || [];
+  $('recent-trades-body').innerHTML = recent.map((t) => recentTradeRow(t)).join('');
+  $('recent-trades-empty').hidden = recent.length > 0;
+  $('recent-trades-body').parentElement.parentElement.hidden = recent.length === 0;
+  renderLogs(data.logs || [], $('recent-logs'));
+}
+
+function renderSparkline(values) {
+  const line = $('spark-line'), area = $('spark-area');
+  if (!values || values.length < 2) { line.setAttribute('d', ''); area.setAttribute('d', ''); return; }
+  const lo = Math.min(...values), hi = Math.max(...values), span = hi - lo || 1;
+  const points = values.map((value, index) => [index / (values.length - 1) * 440, 85 - ((value - lo) / span) * 70]);
+  const d = points.map(([x, y], index) => `${index ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join(' ');
+  line.setAttribute('d', d);
+  area.setAttribute('d', `${d} L440 100 L0 100 Z`);
+}
+
+function recentTradeRow(t) {
+  const tone = t.pnl > 0 ? 'pos' : t.pnl < 0 ? 'neg' : '';
+  return `<tr><td><span class="trade-pair"><span class="trade-side ${t.side === 1 ? 'long' : 'short'}">${escapeHtml(t.side_label)}</span>${escapeHtml(t.symbol)}</span></td><td>${fmtPrice(t.entry_price)}</td><td>${fmtPrice(t.exit_price)}</td><td><span class="trade-result ${tone}">${signed(t.pnl)} USDT</span> <span class="muted">· ${signed(t.r_multiple)}R</span></td></tr>`;
+}
+
+function renderLogs(logs, container) {
+  if (!logs.length) { container.innerHTML = '<p class="log-empty">Todavía no hay eventos registrados.</p>'; return; }
+  const icons = { 'trade.open': '↗', 'trade.close': '✓', 'control.start': '▶', 'control.stop': '■', 'control.close_all': '■', 'config.updated': '⚙', 'market.connected': '↗', 'market.error': '!', 'auth.setup': '◇', 'auth.login': '◇', 'account.reset': '↺', 'app.started': '●' };
+  container.innerHTML = logs.map((entry) => {
+    const level = ['success', 'warning', 'error', 'info'].includes(entry.level) ? entry.level : 'info';
+    return `<div class="log-item ${level}"><span class="log-dot" aria-hidden="true">${icons[entry.event] || (level === 'error' ? '!' : '·')}</span><div class="log-copy"><p>${escapeHtml(entry.message)}</p><time datetime="${escapeHtml(new Date(entry.ts).toISOString())}">${fmtTime(entry.ts)}</time></div></div>`;
+  }).join('');
+}
+
+/* ---------------------------------------------------------------- parámetros */
+const GROUP_META = {
+  'Mercado y temporalidad': ['01', 'Qué se negocia y qué velas se evalúan.'],
+  'Estructura': ['02', 'Pivotes y Order Blocks de la temporalidad superior.'],
+  'Order Blocks e ineficiencias': ['03', 'Requisitos para validar un OB.'],
+  'Zona y sesiones': ['04', 'Premium, descuento, OTE y horarios.'],
+  'Sesgo y confirmación': ['05', 'Cuándo un toque se convierte en señal.'],
+  'Objetivo y protección': ['06', 'Stop, take profit, break-even y duración.'],
+  'Riesgo y ejecución': ['07', 'Tamaño, apalancamiento máximo y costes paper.'],
+};
+
+function renderParamGroups() {
+  const host = $('params-groups'); host.replaceChildren(); state.fieldSpecs = new Map();
+  state.schema.groups.forEach((group, groupIndex) => {
+    const meta = GROUP_META[group.name] || ['·', 'Parámetros del motor.'];
+    const details = document.createElement('details'); details.className = 'param-group'; details.dataset.group = group.name; details.open = groupIndex < 2;
+    const summary = document.createElement('summary');
+    const left = document.createElement('div'); left.className = 'param-group-title';
+    const icon = document.createElement('span'); icon.className = 'param-group-icon'; icon.textContent = meta[0];
+    const text = document.createElement('div'); const h = document.createElement('h3'); h.textContent = group.name; const sub = document.createElement('span'); sub.textContent = meta[1];
+    text.append(h, sub); left.append(icon, text);
+    const chevron = document.createElement('span'); chevron.className = 'param-group-chevron'; chevron.textContent = '⌄'; chevron.setAttribute('aria-hidden', 'true');
+    summary.append(left, chevron); details.appendChild(summary);
+    const body = document.createElement('div'); body.className = 'param-body';
+    for (const spec of group.fields) {
+      const field = document.createElement('div'); field.className = `param-field${spec.type === 'bool' ? ' toggle-field' : ''}`; field.dataset.field = spec.name;
+      const inputId = `param-${spec.name}`;
+      let input;
+      if (spec.type === 'bool') {
+        const copy = document.createElement('div'); copy.className = 'toggle-copy';
+        const label = document.createElement('label'); label.htmlFor = inputId; label.textContent = spec.label;
+        const key = document.createElement('span'); key.className = 'param-key'; key.textContent = spec.name;
+        const help = document.createElement('p'); help.className = 'param-help'; help.textContent = spec.help || '';
+        copy.append(label, key, help);
+        const sw = document.createElement('label'); sw.className = 'switch';
+        input = document.createElement('input'); input.type = 'checkbox'; input.id = inputId; input.setAttribute('role', 'switch');
+        const track = document.createElement('span'); track.className = 'switch-track';
+        sw.append(input, track); field.append(copy, sw);
+      } else {
+        const labelRow = document.createElement('div'); labelRow.className = 'param-label';
+        const label = document.createElement('label'); label.htmlFor = inputId; label.textContent = spec.label;
+        if (spec.reset_required) { const flag = document.createElement('span'); flag.className = 'param-reset-flag'; flag.textContent = 'Se define al reiniciar'; label.appendChild(flag); }
+        const key = document.createElement('span'); key.className = 'param-key'; key.textContent = spec.name; labelRow.append(label, key);
+        if (spec.type === 'select') {
+          input = document.createElement('select'); input.className = 'param-control'; input.id = inputId;
+          for (const option of spec.options || []) { const opt = document.createElement('option'); opt.value = option.value; opt.textContent = option.label; input.appendChild(opt); }
+        } else {
+          input = document.createElement('input'); input.className = 'param-control'; input.id = inputId;
+          if (spec.type === 'int' || spec.type === 'float') {
+            input.type = 'number'; input.inputMode = spec.type === 'int' ? 'numeric' : 'decimal'; input.step = String(spec.step ?? (spec.type === 'int' ? 1 : 0.01));
+            if (spec.min !== undefined) input.min = String(spec.min); if (spec.max !== undefined) input.max = String(spec.max);
+          } else { input.type = 'text'; input.inputMode = 'numeric'; input.maxLength = 9; input.placeholder = 'HHMM-HHMM'; input.spellcheck = false; }
+        }
+        const help = document.createElement('p'); help.className = 'param-help'; help.textContent = spec.help || '';
+        field.append(labelRow, input, help);
+        input.addEventListener(spec.type === 'select' ? 'change' : 'input', () => onFieldInput(spec));
+      }
+      if (spec.type === 'bool') input.addEventListener('change', () => onFieldInput(spec));
+      input.autocomplete = 'off';
+      field.dataset.specType = spec.type;
+      body.appendChild(field); state.fieldSpecs.set(spec.name, { spec, field, input });
+      details.appendChild(body);
+    }
+    host.appendChild(details);
+  });
+  const empty = document.createElement('p'); empty.className = 'empty-search'; empty.id = 'params-empty-search'; empty.textContent = 'No hay parámetros que coincidan con esa búsqueda.'; empty.hidden = true; host.appendChild(empty);
+}
+
+function onFieldInput(spec) {
+  const record = state.fieldSpecs.get(spec.name); const input = record.input;
+  let value;
+  if (spec.type === 'bool') value = input.checked;
+  else if (spec.type === 'int' || spec.type === 'float') value = input.value.trim() === '' ? '' : Number(input.value);
+  else value = spec.type === 'session' ? input.value.trim().toUpperCase() : input.value;
+  state.draft[spec.name] = value; record.field.classList.remove('invalid');
+  refreshDraftUI();
+}
+
+function renderParamValues() {
+  if (!state.schema || !state.draft) return;
+  const locked = new Set((state.current && state.current.config.locked_fields) || []);
+  for (const [name, record] of state.fieldSpecs) {
+    const { spec, input } = record; const value = state.draft[name];
+    if (spec.type === 'bool') input.checked = !!value; else input.value = value === null || value === undefined ? '' : String(value);
+    const isLocked = Boolean(spec.reset_required || locked.has(name) || state.saveBusy);
+    input.disabled = isLocked;
+    record.field.classList.remove('invalid');
+    if (locked.has(name)) input.title = 'Detén el bot y cierra la posición para cambiar este parámetro.';
+    else if (spec.reset_required) input.title = 'Se cambia únicamente desde «Reiniciar cuenta paper».';
+    else input.removeAttribute('title');
+  }
+}
+
+function refreshDraftUI() {
+  if (!state.schema || !state.draft || !state.savedConfig) return;
+  const keys = changedKeys(); const count = keys.length;
+  for (const [name, { field }] of state.fieldSpecs) field.classList.toggle('dirty', keys.includes(name));
+  $('nav-unsaved').hidden = count === 0;
+  const title = $('changed-title'), copy = $('changed-copy'), list = $('changed-list');
+  if (count === 0) {
+    title.textContent = 'Sin cambios pendientes'; copy.textContent = 'Ajusta los valores que quieras. Aún no se ha guardado nada nuevo.';
+  } else {
+    title.textContent = count === 1 ? '1 cambio por guardar' : `${count} cambios por guardar`;
+    copy.textContent = state.current && state.current.position ? 'Se guardarán para la próxima operación. La posición abierta conserva su versión original.' : 'Se validarán en el backend y se aplicarán a la próxima señal que abra una operación.';
+  }
+  list.replaceChildren();
+  for (const name of keys) { const chip = document.createElement('span'); chip.className = 'changed-chip'; chip.textContent = state.fieldSpecs.get(name)?.spec.label || name; list.appendChild(chip); }
+  const save = $('btn-save-config');
+  save.disabled = count === 0 || state.saveBusy;
+  $('save-label').textContent = state.saveBusy ? 'Validando y guardando…' : count ? `Guardar cambios (${count})` : 'Guardar cambios';
+  $('btn-discard-config').disabled = count === 0 || state.saveBusy;
+  $('btn-defaults-config').disabled = state.saveBusy;
+}
+
+function renderConfigMeta(data) {
+  $('params-version').textContent = `v${data.config.version}`;
+  $('params-pending-banner').hidden = !data.config.pending_for_next_trade;
+  const reset = $('btn-reset-account');
+  reset.disabled = !!(data.bot.enabled || data.position);
+  reset.title = reset.disabled ? 'Detén el bot y cierra la posición para reiniciar la cuenta.' : 'Vacía las operaciones paper y reinicia el saldo.';
+  if (state.fieldSpecs.size) renderParamValues();
+}
+
+function filterParams() {
+  const query = normalizeSearch($('params-search').value); let matches = 0;
+  for (const details of document.querySelectorAll('.param-group')) {
+    let groupMatches = 0;
+    for (const field of details.querySelectorAll('.param-field')) {
+      const spec = state.fieldSpecs.get(field.dataset.field)?.spec;
+      const haystack = normalizeSearch(`${spec?.label || ''} ${spec?.name || ''} ${spec?.help || ''}`);
+      const show = !query || haystack.includes(query); field.classList.toggle('search-hidden', !show);
+      if (show) { groupMatches += 1; matches += 1; }
+    }
+    details.classList.toggle('all-hidden', groupMatches === 0); if (query && groupMatches > 0) details.open = true;
+  }
+  $('params-empty-search').hidden = matches > 0;
+  $('params-search-count').textContent = query ? `${matches} ${matches === 1 ? 'parámetro' : 'parámetros'}` : '';
+}
+
+function markInvalid(name, message) {
+  const record = state.fieldSpecs.get(name); if (!record) return;
+  record.field.classList.add('invalid'); record.input.setAttribute('aria-invalid', 'true'); record.input.focus();
+  const details = record.field.closest('details'); if (details) details.open = true;
+  record.field.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  toast(message, 'error');
+}
+
+function validateDraftForSave(keys) {
+  for (const name of keys) {
+    const spec = state.fieldSpecs.get(name).spec; const value = state.draft[name];
+    if (spec.type === 'int' || spec.type === 'float') {
+      if (value === '' || !Number.isFinite(value)) { markInvalid(name, `«${spec.label}» debe ser un número.`); return false; }
+      if (spec.min !== undefined && value < spec.min || spec.max !== undefined && value > spec.max) { markInvalid(name, `«${spec.label}» debe estar entre ${spec.min} y ${spec.max}.`); return false; }
+      if (spec.type === 'int' && !Number.isInteger(value)) { markInvalid(name, `«${spec.label}» debe ser entero.`); return false; }
+    }
+    if (spec.type === 'session' && !/^([01]\d|2[0-3])[0-5]\d-([01]\d|2[0-3])[0-5]\d$/.test(value)) { markInvalid(name, 'Usa el formato HHMM-HHMM, por ejemplo 0200-0500.'); return false; }
+  }
+  return true;
+}
+
+async function saveConfig() {
+  if (state.saveBusy) return;
+  const keys = changedKeys(); if (!keys.length) return;
+  for (const { field, input } of state.fieldSpecs.values()) { field.classList.remove('invalid'); input.removeAttribute('aria-invalid'); }
+  if (!validateDraftForSave(keys)) return;
+  const changes = {}; for (const key of keys) changes[key] = state.draft[key];
+  state.saveBusy = true; refreshDraftUI(); renderParamValues();
+  try {
+    const response = await api('/api/config', { method: 'PATCH', body: { changes } });
+    state.savedConfig = clone(response.config); state.draft = clone(response.config); state.savedVersion = response.version;
+    state.saveBusy = false; renderParamValues(); refreshDraftUI();
+    toast(`Configuración v${response.version} guardada.`, 'success');
+    if (response.pending_for_next_trade) toast('Hay una posición abierta: los cambios rigen desde la próxima operación.', 'info');
+    applyState(await api('/api/state'));
+  } catch (error) {
+    state.saveBusy = false; renderParamValues(); refreshDraftUI();
+    if (error.field) markInvalid(error.field, error.message); else toast(error.message, 'error');
+  }
+}
+
+function discardChanges() { state.draft = clone(state.savedConfig); renderParamValues(); refreshDraftUI(); toast('Cambios descartados.', 'info'); }
+
+function loadBaseline() {
+  const locked = new Set(state.current?.config.locked_fields || []);
+  const resetOnly = new Set([...state.fieldSpecs.values()].filter(({ spec }) => spec.reset_required).map(({ spec }) => spec.name));
+  for (const [name, record] of state.fieldSpecs) {
+    if (locked.has(name) || resetOnly.has(name)) continue;
+    state.draft[name] = clone(state.defaults[name]);
+  }
+  renderParamValues(); refreshDraftUI();
+  toast(changedKeys().length ? 'Valores baseline cargados en el formulario. Revisa y guarda.' : 'Ya estabas usando los valores baseline.', 'info');
+}
+
+/* ---------------------------------------------------------------- controles */
+async function toggleBot() {
+  if (state.controlBusy || !state.current) return;
+  const wasEnabled = state.current.bot.enabled;
+  state.controlBusy = true; renderDashboard(state.current);
+  try {
+    const result = await api(wasEnabled ? '/api/control/stop' : '/api/control/start', { method: 'POST' });
+    applyState(result);
+    toast(wasEnabled ? 'Entradas detenidas. La posición abierta, si existe, sigue gestionándose.' : 'Bot activado en modo paper. Evaluará las próximas velas cerradas.', wasEnabled ? 'info' : 'success');
+  } catch (error) { toast(error.message, 'error'); }
+  finally { state.controlBusy = false; if (state.current) renderDashboard(state.current); }
+}
+
+function askConfirm({ title, message, confirmLabel = 'Confirmar', eyebrow = 'CONFIRMAR ACCIÓN', showCapital = false, capital = 200 }) {
+  const dialog = $('confirm-dialog'); if (dialog.open) dialog.close();
+  $('confirm-eyebrow').textContent = eyebrow; $('confirm-title').textContent = title; $('confirm-message').textContent = message; $('confirm-ok').textContent = confirmLabel;
+  $('reset-fields').hidden = !showCapital; $('reset-capital').value = String(capital);
+  return new Promise((resolve) => {
+    state.confirmResolver = resolve; dialog.showModal();
+    if (showCapital) window.setTimeout(() => $('reset-capital').focus(), 50); else $('confirm-ok').focus();
+  });
+}
+
+function settleConfirm(confirmed) {
+  const dialog = $('confirm-dialog'); let payload = null;
+  if (confirmed) {
+    if (!$('reset-fields').hidden) {
+      const capital = Number($('reset-capital').value);
+      if (!Number.isFinite(capital) || capital < 10 || capital > 1000000) { toast('El capital debe estar entre 10 y 1.000.000 USDT.', 'error'); $('reset-capital').focus(); return; }
+      payload = { confirmed: true, capital };
+    } else payload = { confirmed: true };
+  }
+  const resolver = state.confirmResolver; state.confirmResolver = null; if (dialog.open) dialog.close(); if (resolver) resolver(payload);
+}
+
+async function closeAll() {
+  if (!state.current?.position || state.controlBusy) return;
+  const pos = state.current.position;
+  const answer = await askConfirm({
+    eyebrow: 'CERRAR TODO · PAPER', title: '¿Cerrar la posición a mercado?', confirmLabel: 'Sí, cerrar todo',
+    message: `Se cerrará el ${pos.side_label.toLowerCase()} paper de ${fmtQty(pos.qty)} ${pos.symbol.replace('USDT', '')} al precio disponible, con deslizamiento adverso. Es una orden simulada; no afecta a Binance. El bot seguirá activo si estaba activo.`,
+  });
+  if (!answer) return;
+  state.controlBusy = true; renderDashboard(state.current);
+  try {
+    const result = await api('/api/control/close-all', { method: 'POST' }); applyState(result);
+    toast('Posición paper cerrada a mercado.', 'success'); loadActivitySoon();
+  } catch (error) { toast(error.message, 'error'); }
+  finally { state.controlBusy = false; if (state.current) renderDashboard(state.current); }
+}
+
+async function resetAccount() {
+  if (!state.current || state.controlBusy) return;
+  const answer = await askConfirm({
+    eyebrow: 'CUENTA PAPER', title: 'Reiniciar la cuenta paper', confirmLabel: 'Reiniciar cuenta',
+    message: 'Se borrarán todas las operaciones cerradas de esta cuenta, se restablecerá el saldo y se conservará la configuración de estrategia. No se puede deshacer.',
+    showCapital: true, capital: state.current.config.config.capital,
+  });
+  if (!answer) return;
+  state.controlBusy = true;
+  try {
+    const result = await api('/api/control/reset-account', { method: 'POST', body: { initial_capital: answer.capital } });
+    state.savedConfig = clone(result.config.config); state.draft = clone(result.config.config); state.savedVersion = result.config.version;
+    state.controlBusy = false; renderParamValues(); refreshDraftUI(); applyState(result);
+    toast(`Cuenta paper reiniciada con ${nf2.format(answer.capital)} USDT.`, 'success');
+  } catch (error) { toast(error.message, 'error'); state.controlBusy = false; if (state.current) renderDashboard(state.current); }
+}
+
+/* ---------------------------------------------------------------- actividad */
+let activityTimer = null, activityLoading = false;
+function scheduleActivityReload() {
+  if (activityTimer) return;
+  activityTimer = window.setTimeout(() => { activityTimer = null; loadActivity(); }, 1800);
+}
+
+function loadActivitySoon() { if (state.view === 'activity') scheduleActivityReload(); }
+
+async function loadActivity() {
+  if (state.view !== 'activity' || activityLoading || !state.schema) return;
+  activityLoading = true; const seq = ++state.activitySeq;
+  $('btn-refresh-activity').disabled = true;
+  try {
+    const [tradesData, logsData] = await Promise.all([api('/api/trades?limit=200'), api('/api/logs?limit=200')]);
+    if (seq !== state.activitySeq || state.view !== 'activity') return;
+    const trades = tradesData.trades || [];
+    $('trades-count').textContent = String(tradesData.stats?.closed ?? trades.length);
+    $('all-trades-body').innerHTML = trades.map((t) => `<tr><td>${t.id}</td><td>${escapeHtml(t.symbol)}</td><td><span class="trade-side ${t.side === 1 ? 'long' : 'short'}">${escapeHtml(t.side_label)}</span></td><td>${fmtQty(t.qty)}</td><td>${fmtPrice(t.entry_price)}</td><td>${fmtPrice(t.exit_price)}</td><td>${fmtPrice(t.stop_price)}</td><td>${fmtPrice(t.take_price)}</td><td>${escapeHtml(t.reason)}</td><td class="${t.pnl > 0 ? 'pos' : t.pnl < 0 ? 'neg' : ''}">${signed(t.pnl)}</td><td class="${t.r_multiple > 0 ? 'pos' : t.r_multiple < 0 ? 'neg' : ''}">${signed(t.r_multiple)}</td><td>v${t.config_version}</td></tr>`).join('');
+    $('all-trades-empty').hidden = trades.length > 0; $('all-trades-body').parentElement.parentElement.hidden = trades.length === 0;
+    renderLogs(logsData.logs || [], $('all-logs'));
+  } catch (error) { if (error.status !== 401) toast(error.message, 'error'); }
+  finally { activityLoading = false; $('btn-refresh-activity').disabled = false; }
+}
+
+function setView(view, updateHash = true) {
+  if (!['dashboard', 'config', 'activity', 'backtest', 'okx', 'testnet'].includes(view)) view = 'dashboard';
+  state.view = view;
+  for (const name of ['dashboard', 'config', 'activity', 'backtest', 'okx', 'testnet']) $('view-' + name).hidden = name !== view;
+  for (const button of document.querySelectorAll('.nav-item')) {
+    const active = button.dataset.view === view; button.classList.toggle('active', active);
+    if (active) button.setAttribute('aria-current', 'page'); else button.removeAttribute('aria-current');
+  }
+  if (state.current) {
+    const titles = { dashboard: ['CENTRO DE CONTROL', 'Resumen'], config: ['ESTRATEGIA Y RIESGO', 'Parámetros'], activity: ['REGISTRO Y OPERACIONES', 'Actividad'], backtest: ['LABORATORIO HISTÓRICO · SIN ÓRDENES', 'Backtesting'], okx: ['OKX BT · BACKTESTING · DINERO FICTICIO', 'OKX BT'], testnet: ['BINANCE BT · OPCIÓN PAUSADA', 'Binance BT'] };
+    $('page-eyebrow').textContent = titles[view][0]; $('page-title').textContent = titles[view][1];
+  }
+  if (updateHash) history.replaceState(null, '', '#' + view);
+  if (view === 'activity') loadActivity();
+  if (view === 'config') { loadRealAccount(); loadOkxRealAccount(); }
+  if (view === 'backtest') loadBacktestOptions();
+  if (view === 'testnet') loadTestnetStatus(true);
+  if (view === 'okx') loadOkxStatus(true);
+  if (view === 'dashboard' && window.DesDiChart) window.DesDiChart.refresh();
+  window.scrollTo({ top: 0, behavior: 'auto' });
+}
+
+/* ---------------------------------------------------------------- ojos y modos */
+function bindPasswordEyes() {
+  for (const button of document.querySelectorAll('.password-eye')) {
+    button.addEventListener('click', () => {
+      const input = $(button.dataset.passwordTarget);
+      if (!input) return;
+      const show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      button.setAttribute('aria-pressed', String(show));
+      const label = show ? 'Ocultar contraseña' : 'Mostrar contraseña';
+      button.title = label; button.setAttribute('aria-label', label);
+      input.focus();
+    });
+  }
+}
+
+function showModePanel(mode) {
+  const real = mode === 'real';
+  $('mode-option-demo').classList.toggle('selected', !real);
+  $('mode-option-real').classList.toggle('selected', real);
+  $('mode-demo-info').hidden = real;
+  $('mode-real-info').hidden = !real;
+}
+
+async function openModeDialog(initial = 'demo') {
+  try {
+    const info = await api('/api/mode');
+    const blockers = $('mode-blockers'); blockers.replaceChildren();
+    for (const item of info.real_blockers || []) {
+      const li = document.createElement('li'); const wrap = document.createElement('div');
+      const strong = document.createElement('b'); strong.textContent = item.label;
+      const detail = document.createElement('span'); detail.textContent = item.detail;
+      wrap.append(strong, detail); li.appendChild(wrap); blockers.appendChild(li);
+    }
+    showModePanel(initial);
+    const dialog = $('mode-dialog'); if (!dialog.open) dialog.showModal();
+  } catch (error) { toast(error.message, 'error'); }
+}
+
+/* ---------------------------------------------------------------- cuenta real: solo lectura */
+function renderRealAccount() {
+  const data = state.realAccount; if (!data) return;
+  const connected = !!data.connected;
+  const pill = $('real-status-pill'); pill.className = `real-status-pill ${connected ? 'connected' : 'disconnected'}`;
+  $('real-status-text').textContent = connected ? 'Conectada · solo lectura' : 'Sin conectar';
+  $('real-disconnected').hidden = connected; $('real-connected').hidden = !connected;
+  if (!connected) return;
+  const acct = data.account || {}, s = acct.summary || {}, positions = acct.positions || [];
+  $('real-wallet').textContent = fmtUsdt(s.wallet_balance); $('real-margin').textContent = fmtUsdt(s.margin_balance);
+  $('real-available').textContent = fmtUsdt(s.available_balance); $('real-unrealized').textContent = signed(s.unrealized_pnl);
+  setTone($('real-unrealized'), s.unrealized_pnl);
+  $('real-maintenance').textContent = `${fmtUsdt(s.maintenance_margin)} USDT`;
+  $('real-key-hint').textContent = data.api_key_hint || '—'; $('real-verified-at').textContent = fmtTime(data.verified_at); $('real-fetched-at').textContent = fmtTime(acct.fetched_at);
+  $('real-positions-count').textContent = String(positions.length);
+  const host = $('real-positions');
+  if (!positions.length) {
+    host.innerHTML = '<div class="real-positions-empty">Sin posiciones abiertas en la cuenta real. DesDiBot solo consulta; no tocó ninguna posición.</div>';
+  } else {
+    host.innerHTML = positions.map((p) => `<div class="real-position-row"><span class="trade-side ${p.side === 'LONG' ? 'long' : 'short'}">${escapeHtml(p.side)}</span><div><small>Par</small>${escapeHtml(p.symbol)}</div><div><small>Cantidad</small>${fmtQty(p.amount)}</div><div><small>Entrada</small>${fmtPrice(p.entry_price)}</div><div><small>Mark · Liq.</small>${fmtPrice(p.mark_price)} · ${fmtPrice(p.liquidation_price)}</div><div><small>PnL no realizado</small><span class="${p.unrealized_pnl > 0 ? 'pos' : p.unrealized_pnl < 0 ? 'neg' : ''}">${signed(p.unrealized_pnl)} USDT</span></div></div>`).join('');
+  }
+  if (acct.open_orders_count > 0) host.innerHTML += `<div class="real-positions-empty">Binance informa ${acct.open_orders_count} orden(es) abierta(s) en la cuenta. DesDiBot no las modificó.</div>`;
+}
+
+async function loadRealAccount(showError = false) {
+  if (!state.schema || !state.current) return;
+  try { state.realAccount = await api('/api/real-account'); renderRealAccount(); }
+  catch (error) { if (showError || error.status !== 401) toast(error.message, 'error'); }
+}
+
+function setRealBusy(busy, label = '') {
+  state.realBusy = busy;
+  for (const id of ['real-api-key', 'real-api-secret', 'real-consent', 'real-connect-submit', 'btn-real-refresh', 'btn-real-disconnect']) { const el = $(id); if (el) el.disabled = busy; }
+  $('real-connect-label').textContent = busy ? 'Consultando Binance…' : (label || 'Validar y conectar · solo lectura');
+}
+
+function realFormError(message = '') {
+  const el = $('real-connect-error'); el.hidden = !message; el.textContent = message;
+}
+
+async function submitRealConnection(event) {
+  event.preventDefault(); if (state.realBusy) return;
+  realFormError('');
+  const key = $('real-api-key').value.trim(), secret = $('real-api-secret').value.trim();
+  if (key.length < 16 || secret.length < 16) { realFormError('Revisa la API Key y el API Secret: parecen incompletos. Deben ser los valores completos, sin espacios.'); return; }
+  if (!$('real-consent').checked) { realFormError('Marca la confirmación de que entiendes que esta conexión es de solo lectura.'); return; }
+  setRealBusy(true);
+  try {
+    state.realAccount = await api('/api/real-account/connect', { method: 'POST', body: { api_key: key, api_secret: secret } });
+    $('real-api-key').value = ''; $('real-api-secret').value = ''; $('real-consent').checked = false;
+    for (const button of document.querySelectorAll('.password-eye')) {
+      if (button.dataset.passwordTarget !== 'real-api-key' && button.dataset.passwordTarget !== 'real-api-secret') continue;
+      $(button.dataset.passwordTarget).type = 'password'; button.setAttribute('aria-pressed', 'false'); button.title = 'Mostrar contraseña';
+    }
+    renderRealAccount(); toast('Cuenta real conectada en modo SOLO LECTURA. DesDiBot no puede colocar órdenes con esta conexión.', 'success');
+  } catch (error) { realFormError(error.message); toast(error.message, 'error'); }
+  finally { setRealBusy(false); }
+}
+
+async function refreshRealAccount() {
+  if (state.realBusy) return;
+  setRealBusy(true);
+  try { state.realAccount = await api('/api/real-account/refresh', { method: 'POST' }); renderRealAccount(); toast('Saldo y posiciones reales actualizados. No se envió ninguna orden.', 'success'); }
+  catch (error) { toast(error.message, 'error'); }
+  finally { setRealBusy(false); }
+}
+
+async function disconnectRealAccount() {
+  if (state.realBusy) return;
+  const answer = await askConfirm({
+    eyebrow: 'CUENTA REAL · SOLO LECTURA', title: '¿Desconectar la cuenta real?', confirmLabel: 'Desconectar y borrar',
+    message: 'Se eliminarán las credenciales cifradas de este equipo y dejarás de ver el saldo real en DesDiBot. No se cerrarán posiciones reales ni se enviará ninguna orden a Binance.',
+  });
+  if (!answer) return;
+  setRealBusy(true);
+  try { state.realAccount = await api('/api/real-account', { method: 'DELETE' }); renderRealAccount(); toast('Credenciales locales eliminadas. DesDiBot no modificó tu cuenta de Binance.', 'success'); }
+  catch (error) { toast(error.message, 'error'); }
+  finally { setRealBusy(false); }
+}
+
+/* ---------------------------------------------------------------- Cuenta real OKX: SOLO LECTURA */
+function okxRealFormError(message = '') { const el = $('okx-real-connect-error'); el.hidden = !message; el.textContent = message; }
+function renderOkxReal() {
+  const data = state.okxReal; if (!data) return; const connected = !!data.connected;
+  $('okx-real-status-pill').className = `real-status-pill ${connected ? 'connected' : 'disconnected'}`;
+  $('okx-real-status-text').textContent = connected ? 'Conectada · solo lectura' : 'Sin conectar';
+  $('okx-real-disconnected').hidden = connected; $('okx-real-connected').hidden = !connected; if (!connected) return;
+  const acct = data.account || {}, s = acct.summary || {}, positions = acct.positions || [];
+  $('okx-real-wallet').textContent = fmtUsdt(s.margin_balance); $('okx-real-margin').textContent = fmtUsdt(s.margin_balance); $('okx-real-available').textContent = fmtUsdt(s.available_balance); $('okx-real-unrealized').textContent = signed(s.unrealized_pnl); setTone($('okx-real-unrealized'), s.unrealized_pnl);
+  $('okx-real-key-hint').textContent = data.api_key_hint || '—'; $('okx-real-verified-at').textContent = fmtTime(data.verified_at); $('okx-real-fetched-at').textContent = fmtTime(acct.fetched_at);
+  $('okx-real-pos-mode').textContent = acct.position_mode === 'net_mode' ? 'neto' : acct.position_mode === 'long_short_mode' ? 'largo/corto' : '—'; $('okx-real-open-orders').textContent = String(acct.open_orders_count || 0); $('okx-real-positions-count').textContent = String(positions.length);
+  const host = $('okx-real-positions');
+  host.innerHTML = positions.length ? positions.map((p) => `<div class="real-position-row"><span class="trade-side ${p.side === 'LONG' ? 'long' : 'short'}">${escapeHtml(p.side)}</span><div><small>Instrumento</small>${escapeHtml(p.symbol)}</div><div><small>Cantidad</small>${fmtQty(p.amount)} ${escapeHtml(p.amount_unit || '')}</div><div><small>Entrada</small>${fmtPrice(p.entry_price)}</div><div><small>Mark · Liq.</small>${fmtPrice(p.mark_price)} · ${fmtPrice(p.liquidation_price)}</div><div><small>PnL no realizado</small><span class="${p.unrealized_pnl > 0 ? 'pos' : p.unrealized_pnl < 0 ? 'neg' : ''}">${signed(p.unrealized_pnl)} USDT</span></div></div>`).join('') : '<div class="real-positions-empty">Sin posiciones abiertas en tu cuenta real OKX. DesDiBot solo consulta; no tocó ninguna posición.</div>';
+  if (acct.open_orders_count > 0) host.innerHTML += `<div class="real-positions-empty">OKX informa ${acct.open_orders_count} orden(es) abierta(s) en la cuenta real. DesDiBot no las modificó.</div>`;
+}
+async function loadOkxRealAccount(showError = false) {
+  if (!state.schema || !state.current) return;
+  try { state.okxReal = await api('/api/okx-real-account'); renderOkxReal(); } catch (error) { if (showError || error.status !== 401) toast(error.message, 'error'); }
+}
+function setOkxRealBusy(busy) { state.okxRealBusy = busy; for (const id of ['okx-real-api-key', 'okx-real-api-secret', 'okx-real-passphrase', 'okx-real-consent', 'okx-real-connect-submit', 'btn-okx-real-refresh', 'btn-okx-real-disconnect']) { const el = $(id); if (el) el.disabled = busy; } $('okx-real-connect-label').textContent = busy ? 'Consultando OKX real…' : 'Validar y conectar · solo lectura'; }
+async function submitOkxRealConnection(event) {
+  event.preventDefault(); if (state.okxRealBusy) return; okxRealFormError(''); const key = $('okx-real-api-key').value.trim(), secret = $('okx-real-api-secret').value.trim(), phrase = $('okx-real-passphrase').value.trim();
+  if (key.length < 8 || secret.length < 8 || phrase.length < 4) { okxRealFormError('Revisa API Key, Secret y Passphrase reales de OKX: parecen incompletos.'); return; }
+  if (!$('okx-real-consent').checked) { okxRealFormError('Marca la confirmación de que esta es tu cuenta real OKX en modo solo lectura.'); return; }
+  setOkxRealBusy(true);
+  try { state.okxReal = await api('/api/okx-real-account/connect', { method: 'POST', body: { api_key: key, api_secret: secret, passphrase: phrase } }); $('okx-real-api-key').value = ''; $('okx-real-api-secret').value = ''; $('okx-real-passphrase').value = ''; $('okx-real-consent').checked = false; for (const button of document.querySelectorAll('.password-eye')) { if (!['okx-real-api-key', 'okx-real-api-secret', 'okx-real-passphrase'].includes(button.dataset.passwordTarget)) continue; $(button.dataset.passwordTarget).type = 'password'; button.setAttribute('aria-pressed', 'false'); } renderOkxReal(); toast('Cuenta real OKX conectada en modo SOLO LECTURA. DesDiBot no puede colocar órdenes reales con esta conexión.', 'success'); }
+  catch (error) { okxRealFormError(error.message); toast(error.message, 'error'); } finally { setOkxRealBusy(false); }
+}
+async function refreshOkxRealAccount() { if (state.okxRealBusy) return; setOkxRealBusy(true); try { state.okxReal = await api('/api/okx-real-account/refresh', { method: 'POST' }); renderOkxReal(); toast('Saldo y posiciones reales de OKX actualizados. No se envió ninguna orden.', 'success'); } catch (error) { toast(error.message, 'error'); } finally { setOkxRealBusy(false); } }
+async function disconnectOkxRealAccount() {
+  if (state.okxRealBusy) return; const answer = await askConfirm({ eyebrow: 'CUENTA REAL OKX · SOLO LECTURA', title: '¿Desconectar la cuenta real OKX?', confirmLabel: 'Desconectar y borrar', message: 'Se eliminarán las credenciales cifradas de tu cuenta real OKX en este equipo. No se cerrarán posiciones ni se enviará ninguna orden. OKX BT y Binance no se modifican.' }); if (!answer) return; setOkxRealBusy(true);
+  try { state.okxReal = await api('/api/okx-real-account', { method: 'DELETE' }); renderOkxReal(); toast('Credenciales locales de cuenta real OKX eliminadas. No se modificó tu cuenta.', 'success'); } catch (error) { toast(error.message, 'error'); } finally { setOkxRealBusy(false); }
+}
+/* ---------------------------------------------------------------- Testnet (dinero ficticio) */
+const TESTNET_BLOCK_TEXT = {
+  protection_lost: 'Se perdió una protección de la posición Testnet; se intentó cerrar de emergencia.',
+  emergency_unconfirmed: 'El cierre de emergencia no pudo confirmarse. Revisa Binance Futures Testnet ahora mismo.',
+  emergency_close_failed: 'No se pudo cerrar de emergencia la posición Testnet.',
+  external_activity: 'Testnet tiene posiciones u órdenes que DesDiBot no registró como propias.',
+  external_close_unknown: 'La posición desapareció sin una orden SL/TP local identificable.',
+  protection_failed: 'Falló la colocación de protecciones; se activó el cierre de emergencia.',
+  entry_uncertain: 'No se confirmó si Testnet aceptó la entrada. No se reenvió.',
+  close_uncertain: 'No se confirmó el cierre enviado a Testnet.',
+  position_mismatch: 'La posición del exchange no coincide con la registrada.',
+  reconcile_error: 'No se pudo reconciliar la posición con Testnet.',
+  time_close_uncertain: 'No se confirmó el cierre por tiempo máximo.',
+  startup_reconcile_failed: 'No se pudo verificar la cuenta Testnet al iniciar DesDiBot.',
+  hedge_mode: 'La cuenta Testnet está en modo Hedge; cámbiala a unilateral en Binance Testnet.',
+  not_flat: 'Testnet tiene una posición abierta ajena a este armado.',
+  open_orders_present: 'Testnet tiene órdenes abiertas; cancélalas antes de armar el bot.',
+  preflight_failed: 'No se pudo preparar apalancamiento o margen cruzado en Testnet.',
+  entry_not_filled: 'La entrada no dejó una posición visible en Testnet.',
+};
+
+function tnFormError(message = '') { const el = $('tn-connect-error'); el.hidden = !message; el.textContent = message; }
+
+function renderTestnet() {
+  const d = state.testnet; if (!d) return;
+  $('tn-loading').hidden = true;
+  const connected = !!d.connected;
+  const active = !!(d.enabled || d.position);
+  $('tn-disconnected').hidden = connected; $('tn-dashboard').hidden = !connected;
+  $('testnet-nav-dot').hidden = !active;
+  const pill = $('tn-phase-pill'); pill.className = `testnet-phase ${d.blocked_reason ? 'pill-blocked' : connected ? 'pill-connected' : 'pill-disconnected'}`;
+  $('tn-phase-label').textContent = d.phase_label || (connected ? 'Conectado' : 'Sin conectar');
+  const okxActive = !!(state.okx && (state.okx.enabled || state.okx.position));
+  const binPaused = state.provider !== 'binance';
+  $('binance-paused-note').hidden = !binPaused;
+  if (binPaused) { $('btn-tn-start').disabled = true; $('btn-tn-stop').disabled = true; }
+  if (!okxActive) { $('top-mode-label').textContent = active && !binPaused ? 'TESTNET' : 'DEMO'; $('btn-mode-top').classList.toggle('testnet-active', active && !binPaused); $('sidebar-mode-label').textContent = active && !binPaused ? 'TESTNET · PRUEBA' : 'DEMO · PAPER'; }
+  if (!connected) return;
+  const acct = d.account || {}, s = acct.summary || {}, exch = acct.positions || [], p = d.position, risk = d.risk || {};
+  $('tn-key-hint').textContent = d.api_key_hint || '—'; $('tn-verified-at').textContent = fmtTime(d.verified_at);
+  $('tn-wallet').textContent = fmtUsdt(s.wallet_balance); $('tn-available').textContent = fmtUsdt(s.available_balance);
+  $('tn-unrealized').textContent = signed(s.unrealized_pnl); setTone($('tn-unrealized'), s.unrealized_pnl);
+  $('tn-margin').textContent = fmtUsdt(s.margin_balance); $('tn-fetched-at').textContent = acct.fetched_at ? `Leído ${fmtTime(acct.fetched_at)}` : 'Sin lectura';
+  $('tn-open-orders').textContent = String(acct.open_orders_count || 0);
+  $('tn-feed-state').textContent = d.market?.connected ? `${d.market.symbol} · ${d.market.chart_tf}` : (d.enabled ? 'Conectando al armar…' : 'Pendiente de armar');
+  $('tn-market-price').textContent = d.market?.price != null ? `${fmtPrice(d.market.price)} USDT` : '—';
+  $('tn-exchange-positions').innerHTML = exch.length
+    ? exch.map((x) => `<div>${escapeHtml(x.symbol)} · ${x.amount > 0 ? 'LARGO' : 'CORTO'} · cant. ${fmtQty(Math.abs(x.amount))} · entrada ${fmtPrice(x.entry_price)} · mark ${fmtPrice(x.mark_price)} · PnL ${signed(x.unrealized_pnl)} USDT · ${x.leverage}x ${escapeHtml(x.margin_mode)}</div>`).join('')
+    : '<div class="tn-exchange-empty">Sin posiciones en Binance Futures Testnet.</div>';
+  const blocked = d.blocked_reason;
+  $('tn-blocked').hidden = !blocked;
+  if (blocked) $('tn-blocked-text').textContent = `${TESTNET_BLOCK_TEXT[blocked] || 'La ejecución Testnet quedó bloqueada por seguridad.'} (${blocked})`;
+  const tag = $('tn-bot-state');
+  if (blocked) { tag.textContent = 'BLOQUEADO'; tag.className = 'tn-mode-tag blocked'; }
+  else if (p) { tag.textContent = 'EN POSICIÓN'; tag.className = 'tn-mode-tag position'; }
+  else if (d.enabled) { tag.textContent = 'ARMADO'; tag.className = 'tn-mode-tag armed'; }
+  else { tag.textContent = 'DETENIDO'; tag.className = 'tn-mode-tag'; }
+  $('tn-control-copy').textContent = blocked
+    ? 'Las entradas están desarmadas. Sigue gestionando una posición existente si la hay. Revisa Binance Testnet y usa Reconciliar antes de volver a armar.'
+    : d.enabled
+      ? (p ? 'Armado con una posición Testnet abierta. No abrirá otra; seguirá su SL/TP y el tiempo máximo.' : 'Armado: busca señales únicamente en velas cerradas de Testnet. Las próximas entradas enviarán órdenes reales al exchange de pruebas.')
+      : (p ? 'Entradas detenidas. La posición Testnet abierta sigue gestionándose con sus protecciones; puedes rearmar para buscar oportunidades tras cerrarla.' : 'Bot Testnet detenido. Conectado y listo para armar cuando lo decidas.');
+  const busy = state.testnetBusy;
+  $('btn-tn-start').disabled = busy || d.enabled || !!blocked || binPaused; $('btn-tn-stop').disabled = busy || !d.enabled || binPaused;
+  $('btn-tn-close').disabled = busy || !p; $('btn-tn-refresh').disabled = busy; $('btn-tn-reconcile').disabled = busy; $('btn-tn-disconnect').disabled = busy || active;
+  if (document.activeElement !== $('tn-daily-loss')) $('tn-daily-loss').value = String(risk.daily_loss_limit ?? 5);
+  if (document.activeElement !== $('tn-max-trades')) $('tn-max-trades').value = String(risk.max_trades_per_day ?? 3);
+  const used = Number(risk.realized_pnl_today || 0);
+  $('tn-risk-summary').textContent = `Hoy (UTC): ${risk.trades_today || 0} de ${risk.max_trades_per_day} operaciones · resultado local estimado ${signed(used)} USDT · límite de pérdida ${risk.daily_loss_limit} USDT ficticios${risk.loss_limit_reached ? ' · LÍMITE ALCANZADO' : risk.trade_limit_reached ? ' · MÁXIMO DE OPERACIONES ALCANZADO' : ''}.`;
+  $('tn-position-empty').hidden = !!p; $('tn-position-detail').hidden = !p;
+  $('tn-pos-status').textContent = p ? 'POSICIÓN ABIERTA' : 'SIN POSICIÓN';
+  if (p) {
+    const sideEl = $('tn-pos-side'); sideEl.textContent = p.side_label; sideEl.className = `trade-side ${p.side > 0 ? 'long' : 'short'}`;
+    $('tn-pos-symbol').textContent = p.symbol; $('tn-pos-qty').textContent = `${fmtQty(p.quantity)} ${p.symbol.replace('USDT', '')}`; $('tn-pos-lev').textContent = `${p.leverage}x · ${p.margin_mode === 'cross' ? 'CRUZADO' : p.margin_mode}`;
+    $('tn-pos-entry').textContent = fmtPrice(p.entry_price); $('tn-pos-stop').textContent = fmtPrice(p.stop_price); $('tn-pos-take').textContent = fmtPrice(p.take_price); $('tn-pos-notional').textContent = fmtUsdt(p.notional);
+    $('tn-pos-opened').textContent = fmtTime(p.opened_at); $('tn-pos-config').textContent = `v${p.config_version}`;
+  }
+  const trades = d.trades || [];
+  $('tn-trades-count').textContent = String(trades.length);
+  $('tn-trades-empty').hidden = trades.length > 0; $('tn-trades-body').innerHTML = trades.map((t) => `<tr><td><strong>${escapeHtml(t.symbol)}</strong></td><td><span class="trade-side ${t.side > 0 ? 'long' : 'short'}">${escapeHtml(t.side_label)}</span></td><td>${fmtQty(t.qty)}</td><td>${fmtPrice(t.entry_price)}</td><td>${fmtPrice(t.exit_price)}</td><td>${escapeHtml(t.reason)}</td><td class="${t.pnl > 0 ? 'pos' : t.pnl < 0 ? 'neg' : ''}">${signed(t.pnl)} USDT</td><td>${signed(t.r_multiple)}</td></tr>`).join('');
+  renderLogs(d.logs || [], $('tn-logs'));
+}
+
+async function loadTestnetStatus(showErrors = false) {
+  if (!state.schema || state.testnetLoading) return;
+  state.testnetLoading = true;
+  try { state.testnet = await api('/api/testnet'); $('tn-loading').hidden = true; renderTestnet(); }
+  catch (error) {
+    if (showErrors) { $('tn-loading').hidden = false; $('tn-loading').textContent = `No se pudo leer el estado Testnet: ${error.message}`; }
+    if (showErrors && error.status !== 401) toast(error.message, 'error');
+  } finally { state.testnetLoading = false; }
+}
+
+async function tnAction(path, method = 'POST', body = undefined) {
+  state.testnet = await api(path, { method, body }); renderTestnet(); return state.testnet;
+}
+
+async function submitTestnetConnection(event) {
+  event.preventDefault(); if (state.testnetBusy) return;
+  tnFormError(''); const key = $('tn-api-key').value.trim(), secret = $('tn-api-secret').value.trim();
+  if (key.length < 16 || secret.length < 16) { tnFormError('Revisa la API Key y el API Secret de Testnet: parecen incompletos.'); return; }
+  if (!$('tn-consent').checked) { tnFormError('Marca la confirmación de que usarás una cuenta Binance Futures Testnet con dinero ficticio.'); return; }
+  state.testnetBusy = true; $('tn-connect-label').textContent = 'Consultando Binance Testnet…'; $('tn-connect-submit').disabled = true;
+  try {
+    state.testnet = await api('/api/testnet/connect', { method: 'POST', body: { api_key: key, api_secret: secret } });
+    $('tn-api-key').value = ''; $('tn-api-secret').value = ''; $('tn-consent').checked = false;
+    for (const button of document.querySelectorAll('.password-eye')) {
+      if (button.dataset.passwordTarget !== 'tn-api-key' && button.dataset.passwordTarget !== 'tn-api-secret') continue;
+      $(button.dataset.passwordTarget).type = 'password'; button.setAttribute('aria-pressed', 'false');
+    }
+    state.testnetBusy = false; $('tn-connect-submit').disabled = false; $('tn-connect-label').textContent = 'Validar y conectar Testnet';
+    renderTestnet(); toast('Cuenta Binance Futures Testnet conectada. Es dinero ficticio y está aislada de tu cuenta real.', 'success');
+  } catch (error) { tnFormError(error.message); toast(error.message, 'error'); state.testnetBusy = false; $('tn-connect-submit').disabled = false; $('tn-connect-label').textContent = 'Validar y conectar Testnet'; }
+}
+
+async function testnetRefresh() {
+  if (state.testnetBusy) return; state.testnetBusy = true; renderTestnet();
+  try { await tnAction('/api/testnet/refresh'); toast('Saldo y posiciones de Testnet actualizados.', 'success'); }
+  catch (error) { toast(error.message, 'error'); }
+  finally { state.testnetBusy = false; renderTestnet(); }
+}
+
+async function testnetStart() {
+  if (state.testnetBusy) return; state.testnetBusy = true; renderTestnet();
+  try { const d = await tnAction('/api/testnet/start'); toast(d.enabled ? 'Bot TESTNET armado. Solo operará con dinero ficticio de Testnet.' : 'Testnet no se armó.', d.enabled ? 'success' : 'warning'); }
+  catch (error) { toast(error.message, 'error'); }
+  finally { state.testnetBusy = false; renderTestnet(); }
+}
+
+async function testnetStop() {
+  if (state.testnetBusy) return; state.testnetBusy = true; renderTestnet();
+  try { await tnAction('/api/testnet/stop'); toast('Entradas Testnet detenidas. Una posición abierta conserva su gestión.', 'success'); }
+  catch (error) { toast(error.message, 'error'); }
+  finally { state.testnetBusy = false; renderTestnet(); }
+}
+
+async function testnetReconcile() {
+  if (state.testnetBusy) return; state.testnetBusy = true; renderTestnet();
+  try { await tnAction('/api/testnet/reconcile'); toast('Reconciliación Testnet completada sin órdenes nuevas.', 'success'); }
+  catch (error) { toast(error.message, 'error'); }
+  finally { state.testnetBusy = false; renderTestnet(); }
+}
+
+async function testnetCloseAll() {
+  if (state.testnetBusy || !state.testnet?.position) return;
+  const p = state.testnet.position;
+  const ok = await askConfirm({ eyebrow: 'TESTNET · DINERO FICTICIO', title: '¿Cerrar toda la posición Testnet?', message: `Se cancelarán las protecciones y se enviará un cierre reduceOnly a mercado en Binance Futures Testnet para ${p.symbol}. La operación quedará registrada. Tu cuenta real no será tocada.`, confirmLabel: 'Cerrar todo Testnet' });
+  if (!ok) return;
+  state.testnetBusy = true; renderTestnet();
+  try { await tnAction('/api/testnet/close-all', 'POST', { confirm: true }); toast('Cierre Testnet solicitado y confirmado por el exchange.', 'success'); }
+  catch (error) { toast(error.message, 'error'); }
+  finally { state.testnetBusy = false; renderTestnet(); }
+}
+
+async function testnetDisconnect() {
+  if (state.testnetBusy) return;
+  const ok = await askConfirm({ eyebrow: 'TESTNET · CREDENCIALES SEPARADAS', title: '¿Desconectar Testnet?', message: 'Se borrarán las credenciales cifradas de Binance Futures Testnet y el historial local de esa cuenta de pruebas. Tu API real de solo lectura, tu cuenta real y la cuenta Demo no serán modificadas.', confirmLabel: 'Desconectar Testnet' });
+  if (!ok) return;
+  state.testnetBusy = true; renderTestnet();
+  try { await tnAction('/api/testnet', 'DELETE'); toast('Credenciales Testnet eliminadas.', 'success'); }
+  catch (error) { toast(error.message, 'error'); }
+  finally { state.testnetBusy = false; renderTestnet(); }
+}
+
+async function saveTestnetRisk(event) {
+  event.preventDefault(); if (state.testnetBusy) return;
+  const daily = Number($('tn-daily-loss').value), maxTrades = Number($('tn-max-trades').value);
+  if (!Number.isFinite(daily) || daily <= 0 || !Number.isInteger(maxTrades) || maxTrades < 1) { toast('Introduce límites positivos válidos.', 'warning'); return; }
+  state.testnetBusy = true; renderTestnet();
+  try { await tnAction('/api/testnet/settings', 'PATCH', { daily_loss_limit: daily, max_trades_per_day: maxTrades }); toast('Límites Testnet guardados.', 'success'); }
+  catch (error) { toast(error.message, 'error'); }
+  finally { state.testnetBusy = false; renderTestnet(); }
+}
+
+/* ---------------------------------------------------------------- OKX Demo Trading */
+const OKX_BLOCK_TEXT = {
+  protection_lost: 'Se perdió el OCO de OKX; se intentó cerrar de emergencia.',
+  protection_failed: 'No se confirmó el OCO TP/SL; la posición se cerró de emergencia.',
+  emergency_unconfirmed: 'No se confirmó el cierre de emergencia. Revisa OKX Demo inmediatamente.',
+  emergency_close_failed: 'No se pudo cerrar de emergencia la posición OKX.',
+  open_orders_present: 'OKX Demo tiene órdenes abiertas; cancélalas antes de armar.',
+  not_flat: 'OKX Demo tiene una posición ajena a este armado.',
+  hedge_mode: 'Cambia OKX Demo a modo neto (net mode).',
+  long_short_mode: 'OKX Demo está en modo largo/corto. Cambia la cuenta a modo neto (net mode) en OKX Demo → Configuración → Modo de trading y pulsa Actualizar OKX.',
+  external_activity: 'OKX Demo tiene posiciones u órdenes no registradas por DesDiBot.',
+  external_close_unknown: 'La posición OKX desapareció sin un OCO efectivo identificable.',
+  entry_uncertain: 'No se confirmó la entrada en OKX. No se reenvió.',
+  position_mismatch: 'La posición OKX no coincide con la registrada.',
+  close_uncertain: 'No se confirmó el cierre enviado a OKX.',
+  preflight_failed: 'No se pudo configurar el apalancamiento cruzado en OKX Demo.',
+  reconcile_error: 'No se pudo reconciliar la posición con OKX Demo.',
+  startup_reconcile_failed: 'No se pudo verificar OKX Demo al iniciar DesDiBot.',
+};
+function okxFormError(message = '') { const el = $('okx-connect-error'); el.hidden = !message; el.textContent = message; }
+function renderOkx() {
+  const d = state.okx; if (!d) return;
+  $('okx-loading').hidden = true; const connected = !!d.connected, active = !!(d.enabled || d.position);
+  $('okx-disconnected').hidden = connected; $('okx-dashboard').hidden = !connected; $('okx-nav-dot').hidden = !active;
+  $('okx-phase-pill').className = `testnet-phase ${d.blocked_reason ? 'pill-blocked' : connected ? 'pill-connected' : 'pill-disconnected'}`;
+  $('okx-phase-label').textContent = d.phase_label || (connected ? 'OKX conectado' : 'Sin conectar');
+  const binActive = !!(state.testnet && (state.testnet.enabled || state.testnet.position) && state.provider === 'binance');
+  if (active) { $('top-mode-label').textContent = 'OKX'; $('btn-mode-top').classList.add('testnet-active'); $('sidebar-mode-label').textContent = 'OKX · DEMO'; }
+  else if (binActive) { $('top-mode-label').textContent = 'TESTNET'; $('btn-mode-top').classList.add('testnet-active'); $('sidebar-mode-label').textContent = 'TESTNET · PRUEBA'; }
+  else { $('top-mode-label').textContent = 'DEMO'; $('btn-mode-top').classList.remove('testnet-active'); $('sidebar-mode-label').textContent = 'DEMO · PAPER'; }
+  if (!connected) return;
+  const acct = d.account || {}, s = acct.summary || {}, exch = acct.positions || [], p = d.position, risk = d.risk || {};
+  $('okx-key-hint').textContent = d.api_key_hint || '—'; $('okx-verified-at').textContent = fmtTime(d.verified_at);
+  $('okx-wallet').textContent = fmtUsdt(s.wallet_balance); $('okx-available').textContent = fmtUsdt(s.available_balance); $('okx-unrealized').textContent = signed(s.unrealized_pnl); setTone($('okx-unrealized'), s.unrealized_pnl); $('okx-margin').textContent = fmtUsdt(s.margin_balance);
+  $('okx-fetched-at').textContent = acct.fetched_at ? `Leído ${fmtTime(acct.fetched_at)}` : 'Sin lectura'; $('okx-open-orders').textContent = String(acct.open_orders_count || 0);
+  $('okx-feed-state').textContent = d.market?.connected ? `${d.market.symbol} · ${d.market.chart_tf}` : (d.enabled ? 'Conectando al armar…' : 'Pendiente de armar');
+  $('okx-market-price').textContent = d.market?.price != null ? `${fmtPrice(d.market.price)} USDT` : '—';
+  $('okx-exchange-positions').innerHTML = exch.length ? exch.map((x) => `<div>${escapeHtml(x.symbol)} · ${x.contracts > 0 ? 'LARGO' : 'CORTO'} · ${fmtQty(x.contracts)} contratos · ${x.leverage}x ${escapeHtml(x.margin_mode)} · cantidad base ${fmtQty(Math.abs(x.amount))} · entrada ${fmtPrice(x.entry_price)} · mark ${fmtPrice(x.mark_price)} · PnL ${signed(x.unrealized_pnl)} USDT</div>`).join('') : '<div class="tn-exchange-empty">Sin posiciones en OKX Demo Trading.</div>';
+  const modeBlocked = connected && acct.position_mode && acct.position_mode !== 'NET';
+  const blocked = d.blocked_reason || (modeBlocked ? 'long_short_mode' : '');
+  $('okx-blocked').hidden = !blocked; if (blocked) $('okx-blocked-text').textContent = `${OKX_BLOCK_TEXT[blocked] || 'La ejecución OKX BT quedó bloqueada por seguridad.'} (${blocked})`;
+  const tag = $('okx-bot-state');
+  if (blocked) { tag.textContent = 'BLOQUEADO'; tag.className = 'tn-mode-tag blocked'; } else if (p) { tag.textContent = 'EN POSICIÓN'; tag.className = 'tn-mode-tag position'; } else if (d.enabled) { tag.textContent = 'ARMADO'; tag.className = 'tn-mode-tag armed'; } else { tag.textContent = 'DETENIDO'; tag.className = 'tn-mode-tag'; }
+  $('okx-control-copy').textContent = state.provider !== 'okx' ? 'OKX Demo está guardado pero pausado porque Binance es el proveedor activo. Cambia el proveedor para volver a usar OKX.' : blocked ? 'Las entradas están desarmadas. Revisa OKX Demo y pulsa Reconciliar antes de volver a armar.' : d.enabled ? (p ? 'Armado con una posición OKX abierta. No abrirá otra; seguirá su OCO y el tiempo máximo.' : 'Armado: buscará señales en velas cerradas nuevas de OKX SWAP. Las próximas entradas enviarán órdenes de prueba.') : p ? 'Entradas detenidas. La posición OKX sigue gestionándose con su OCO protector.' : 'Bot OKX Demo detenido. Conectado y listo para armar cuando lo decidas.';
+  const busy = state.okxBusy;
+  $('btn-okx-start').disabled = busy || d.enabled || !!blocked || state.provider !== 'okx'; $('btn-okx-stop').disabled = busy || !d.enabled; $('btn-okx-close').disabled = busy || !p || state.provider !== 'okx';
+  $('btn-okx-refresh').disabled = busy; $('btn-okx-reconcile').disabled = busy || state.provider !== 'okx'; $('btn-okx-disconnect').disabled = busy || active; $('btn-okx-use-binance').disabled = busy || active;
+  if (document.activeElement !== $('okx-daily-loss')) $('okx-daily-loss').value = String(risk.daily_loss_limit ?? 5);
+  if (document.activeElement !== $('okx-max-trades')) $('okx-max-trades').value = String(risk.max_trades_per_day ?? 3);
+  $('okx-risk-summary').textContent = `Hoy (UTC): ${risk.trades_today || 0} de ${risk.max_trades_per_day} operaciones · PnL neto local estimado ${signed(Number(risk.realized_pnl_today || 0))} USDT · límite de pérdida ${risk.daily_loss_limit} USDT ficticios${risk.loss_limit_reached ? ' · LÍMITE ALCANZADO' : risk.trade_limit_reached ? ' · MÁXIMO DE OPERACIONES ALCANZADO' : ''}.`;
+  $('okx-position-empty').hidden = !!p; $('okx-position-detail').hidden = !p; $('okx-pos-status').textContent = p ? 'POSICIÓN ABIERTA' : 'SIN POSICIÓN';
+  if (p) {
+    const sideEl = $('okx-pos-side'); sideEl.textContent = p.side_label; sideEl.className = `trade-side ${Number(p.side) > 0 ? 'long' : 'short'}`;
+    $('okx-pos-inst').textContent = p.inst_id || p.symbol; $('okx-pos-contracts').textContent = `${fmtQty(p.contracts)} contratos`; $('okx-pos-lev').textContent = `${p.leverage}x · ${p.margin_mode === 'cross' ? 'CRUZADO' : p.margin_mode}`;
+    $('okx-pos-entry').textContent = fmtPrice(p.entry_price); $('okx-pos-stop').textContent = fmtPrice(p.stop_price); $('okx-pos-take').textContent = fmtPrice(p.take_price); $('okx-pos-notional').textContent = fmtUsdt(p.notional);
+    $('okx-pos-qty').textContent = `${fmtQty(p.quantity)} ${(p.inst_id || '').split('-')[0]}`; $('okx-pos-opened').textContent = fmtTime(p.opened_at); $('okx-pos-config').textContent = `v${p.config_version}`; $('okx-pos-algo').textContent = p.algo_id || '—';
+  }
+  const trades = d.trades || []; $('okx-trades-count').textContent = String(trades.length); $('okx-trades-empty').hidden = trades.length > 0;
+  $('okx-trades-body').innerHTML = trades.map((t) => `<tr><td><strong>${escapeHtml(t.symbol)}</strong></td><td><span class="trade-side ${Number(t.side) > 0 ? 'long' : 'short'}">${escapeHtml(t.side_label)}</span></td><td>${fmtQty(t.qty)}</td><td>${fmtPrice(t.entry_price)}</td><td>${fmtPrice(t.exit_price)}</td><td>${escapeHtml(t.reason)}</td><td class="${t.pnl > 0 ? 'pos' : t.pnl < 0 ? 'neg' : ''}">${signed(t.pnl)} USDT</td><td>${signed(t.r_multiple)}</td></tr>`).join('');
+  renderLogs(d.logs || [], $('okx-logs'));
+}
+async function loadOkxStatus(showErrors = false) {
+  if (!state.schema || state.okxLoading) return; state.okxLoading = true;
+  try { state.okx = await api('/api/okx'); $('okx-loading').hidden = true; renderOkx(); renderTestnet(); }
+  catch (error) { if (showErrors) { $('okx-loading').hidden = false; $('okx-loading').textContent = `No se pudo leer OKX Demo: ${error.message}`; if (error.status !== 401) toast(error.message, 'error'); } }
+  finally { state.okxLoading = false; }
+}
+async function loadProviders() { try { const p = await api('/api/providers'); state.provider = p.active || 'okx'; renderOkx(); renderTestnet(); $('binance-paused-note').hidden = state.provider === 'binance'; } catch (_) { /* se reintenta con el sondeo */ } }
+async function okxAction(path, method = 'POST', body = undefined) { state.okx = await api(path, { method, body }); renderOkx(); return state.okx; }
+async function submitOkxConnection(event) {
+  event.preventDefault(); if (state.okxBusy) return; okxFormError('');
+  const key = $('okx-api-key').value.trim(), secret = $('okx-api-secret').value.trim(), phrase = $('okx-passphrase').value.trim();
+  if (key.length < 8 || secret.length < 8 || phrase.length < 4) { okxFormError('Revisa API Key, Secret y Passphrase de OKX Demo: parecen incompletos.'); return; }
+  if (!$('okx-consent').checked) { okxFormError('Marca la confirmación de que usarás una API key de OKX Demo Trading con dinero ficticio.'); return; }
+  state.okxBusy = true; $('okx-connect-label').textContent = 'Consultando OKX Demo…'; $('okx-connect-submit').disabled = true;
+  try {
+    state.okx = await api('/api/okx/connect', { method: 'POST', body: { api_key: key, api_secret: secret, passphrase: phrase } });
+    $('okx-api-key').value = ''; $('okx-api-secret').value = ''; $('okx-passphrase').value = ''; $('okx-consent').checked = false;
+    for (const button of document.querySelectorAll('.password-eye')) { if (!['okx-api-key', 'okx-api-secret', 'okx-passphrase'].includes(button.dataset.passwordTarget)) continue; $(button.dataset.passwordTarget).type = 'password'; button.setAttribute('aria-pressed', 'false'); }
+    state.okxBusy = false; $('okx-connect-submit').disabled = false; $('okx-connect-label').textContent = 'Validar y conectar OKX Demo'; renderOkx(); renderTestnet(); toast('OKX Demo Trading conectada con dinero ficticio. Credenciales cifradas y separadas.', 'success');
+  } catch (error) { okxFormError(error.message); toast(error.message, 'error'); state.okxBusy = false; $('okx-connect-submit').disabled = false; $('okx-connect-label').textContent = 'Validar y conectar OKX Demo'; }
+}
+async function okxRun(fn, okMessage) { if (state.okxBusy) return; state.okxBusy = true; renderOkx(); try { await fn(); toast(okMessage, 'success'); } catch (error) { toast(error.message, 'error'); } finally { state.okxBusy = false; renderOkx(); } }
+const okxRefresh = () => okxRun(() => okxAction('/api/okx/refresh'), 'Saldo y posiciones de OKX Demo actualizados.');
+const okxStart = () => okxRun(async () => { await okxAction('/api/okx/start'); state.testnet = await api('/api/testnet'); }, 'Bot OKX Demo armado. Solo operará con dinero ficticio.');
+const okxStop = () => okxRun(() => okxAction('/api/okx/stop'), 'Entradas OKX Demo detenidas. La posición abierta conserva su OCO.');
+const okxReconcile = () => okxRun(() => okxAction('/api/okx/reconcile'), 'Reconciliación OKX Demo completada sin órdenes nuevas.');
+async function okxCloseAll() {
+  if (state.okxBusy || !state.okx?.position) return; const p = state.okx.position;
+  const ok = await askConfirm({ eyebrow: 'OKX DEMO · DINERO FICTICIO', title: '¿Cerrar toda la posición OKX Demo?', message: `Se cancelará el OCO y se enviará un cierre reduceOnly a mercado en OKX Demo para ${p.inst_id}. Tu cuenta real no será tocada.`, confirmLabel: 'Cerrar todo OKX' }); if (!ok) return;
+  await okxRun(() => okxAction('/api/okx/close-all', 'POST', { confirm: true }), 'Cierre OKX Demo solicitado y confirmado por el exchange.');
+}
+async function okxDisconnect() {
+  if (state.okxBusy) return; const ok = await askConfirm({ eyebrow: 'OKX DEMO · CREDENCIALES SEPARADAS', title: '¿Desconectar OKX Demo?', message: 'Se borrarán las credenciales cifradas de OKX Demo y su historial local. Binance, Demo y tu cuenta real no serán modificadas.', confirmLabel: 'Desconectar OKX Demo' }); if (!ok) return;
+  await okxRun(() => okxAction('/api/okx', 'DELETE'), 'Credenciales OKX Demo eliminadas.');
+}
+async function saveOkxRisk(event) {
+  event.preventDefault(); if (state.okxBusy) return; const daily = Number($('okx-daily-loss').value), maxTrades = Number($('okx-max-trades').value);
+  if (!Number.isFinite(daily) || daily <= 0 || !Number.isInteger(maxTrades) || maxTrades < 1) { toast('Introduce límites positivos válidos.', 'warning'); return; }
+  await okxRun(() => okxAction('/api/okx/settings', 'PATCH', { daily_loss_limit: daily, max_trades_per_day: maxTrades }), 'Límites OKX Demo guardados.');
+}
+async function switchProvider(provider) {
+  if (state.okxBusy || state.testnetBusy) return; const label = provider === 'okx' ? 'OKX Demo Trading' : 'Binance Futures Testnet';
+  const ok = await askConfirm({ eyebrow: 'PROVEEDOR DE EJECUCIÓN', title: `¿Usar ${label}?`, message: 'Solo se cambia el exchange activo. Se conservan las credenciales y el historial separados de cada proveedor. Es necesario que ambos bots estén detenidos y sin posiciones.', confirmLabel: `Usar ${provider === 'okx' ? 'OKX Demo' : 'Binance'}` }); if (!ok) return;
+  try { const res = await api('/api/providers/switch', { method: 'POST', body: { provider } }); state.provider = res.active; await loadTestnetStatus(true); await loadOkxStatus(true); setView(provider === 'okx' ? 'okx' : 'testnet', true); toast(`Proveedor activo: ${label}.`, 'success'); } catch (error) { toast(error.message, 'error'); }
+}
+
+/* ---------------------------------------------------------------- Backtesting histórico */
+function btNum(id) { return Number($(id).value); }
+function btDatasetChanged() {
+  if (!state.backtestDatasets) return; const d = state.backtestDatasets.find((x) => x.id === $('bt-dataset').value); if (!d) return;
+  for (const id of ['bt-from', 'bt-to']) { $(id).min = d.start; $(id).max = d.end; }
+  if (!$('bt-from').value || $('bt-from').value < d.start) $('bt-from').value = d.start;
+  if (!$('bt-to').value || $('bt-to').value > d.end) $('bt-to').value = d.end;
+  $('bt-dataset-info').textContent = `${d.label} · ${d.start} a ${d.end} · ${d.source}. La temporalidad de señal queda fijada por el dataset; la superior se elige arriba y debe ser mayor.`;
+}
+async function loadBacktestOptions() {
+  if (state.backtestDatasets) { btDatasetChanged(); return; }
+  try {
+    const res = await api('/api/backtest/datasets'); state.backtestDatasets = res.datasets || [];
+    const sel = $('bt-dataset'); sel.innerHTML = state.backtestDatasets.map((d) => `<option value="${escapeHtml(d.id)}">${escapeHtml(d.label)}</option>`).join('');
+    const cfg = state.savedConfig || state.current?.config?.config || state.schema?.defaults || {};
+    const preferred = `${cfg.symbol || 'BTCUSDT'}-${cfg.chartTf || '5m'}`; if (state.backtestDatasets.some((d) => d.id === preferred)) sel.value = preferred;
+    btFillFromConfig(cfg); btDatasetChanged();
+  } catch (error) { toast(error.message, 'error'); }
+}
+function btFillFromConfig(cfg) {
+  const map = {'bt-htf-tf':'htfTf','bt-int-len':'intLen','bt-htf-len':'htfLen','bt-n-slots':'nSlots','bt-max-usos':'maxUsos','bt-max-espera':'maxEspera','bt-scan-max':'scanMax','bt-modo-zona':'modoZona','bt-toque':'toque','bt-dir':'dirOp','bt-modo-tp':'modoTP','bt-rr':'rr','bt-min-rr':'minRR','bt-sl-buf':'slBuf','bt-max-horas':'maxHoras','bt-apal':'apal','bt-riesgo':'riesgoPct','bt-capital':'capital','bt-comision':'comision','bt-slip':'slipTicks'};
+  for (const [id, key] of Object.entries(map)) if (cfg[key] !== undefined) $(id).value = String(cfg[key]);
+  for (const [id, key] of [['bt-req-sweep', 'reqSweep'], ['bt-req-fvg', 'reqFvg'], ['bt-solo-choch', 'soloChoch'], ['bt-usar-sesgo', 'usarSesgo']]) $(id).checked = !!cfg[key];
+}
+function btError(message = '') { const el = $('bt-error'); el.hidden = !message; el.textContent = message; }
+function btConfigFromForm() {
+  return {'htfTf': $('bt-htf-tf').value,'intLen': btNum('bt-int-len'),'htfLen': btNum('bt-htf-len'),'nSlots': btNum('bt-n-slots'),'maxUsos': btNum('bt-max-usos'),'maxEspera': btNum('bt-max-espera'),'scanMax': btNum('bt-scan-max'),'modoZona': $('bt-modo-zona').value,'toque': $('bt-toque').value,'dirOp': $('bt-dir').value,'modoTP': $('bt-modo-tp').value,'rr': btNum('bt-rr'),'minRR': btNum('bt-min-rr'),'slBuf': btNum('bt-sl-buf'),'maxHoras': btNum('bt-max-horas'),'apal': btNum('bt-apal'),'riesgoPct': btNum('bt-riesgo'),'capital': btNum('bt-capital'),'comision': btNum('bt-comision'),'slipTicks': btNum('bt-slip'),'reqSweep': $('bt-req-sweep').checked,'reqFvg': $('bt-req-fvg').checked,'soloChoch': $('bt-solo-choch').checked,'usarSesgo': $('bt-usar-sesgo').checked,'usarKZ': false,'usarBE': false};
+}
+function fmtNum(v, d = 2) { return v == null || !Number.isFinite(Number(v)) ? '—' : Number(v).toLocaleString('es-VE', {minimumFractionDigits: d, maximumFractionDigits: d}); }
+function renderBacktest(res) {
+  $('bt-results').hidden = false; const s = res.stats || {}; const n = Number(s.n || 0);
+  $('bt-result-eyebrow').textContent = res.dataset.label; $('bt-result-range').textContent = `${res.from} → ${res.to}`; $('bt-result-notice').textContent = res.notice || '';
+  $('bt-m-n').textContent = String(n); $('bt-m-n-extra').textContent = n ? `≈ ${fmtNum(res.per_week, 1)} / semana` : '';
+  if (!n) { for (const id of ['bt-m-net','bt-m-pf','bt-m-win','bt-m-dd','bt-m-r','bt-m-t','bt-m-exits']) $(id).textContent = '—'; setTone($('bt-m-net'), 0); $('bt-trades-empty').hidden = false; $('bt-trades-body').innerHTML = ''; return; }
+  $('bt-m-net').textContent = `${s.netoPct > 0 ? '+' : ''}${fmtNum(s.netoPct)}%`; setTone($('bt-m-net'), s.netoPct);
+  $('bt-m-pf').textContent = s.pf == null ? '∞' : fmtNum(s.pf); $('bt-m-win').textContent = fmtNum(s.aciertos, 1); $('bt-m-dd').textContent = fmtNum(s.ddMax, 1); $('bt-m-r').textContent = `${s.mediaR > 0 ? '+' : ''}${fmtNum(s.mediaR, 3)}`; setTone($('bt-m-r'), s.mediaR); $('bt-m-t').textContent = fmtNum(s.tStat, 2); $('bt-m-exits').textContent = `${s.tp || 0} / ${s.sl || 0} / ${s.tiempo || 0}`;
+  $('bt-trades-empty').hidden = res.trades.length > 0;
+  $('bt-trades-body').innerHTML = res.trades.map((t) => `<tr><td>${escapeHtml(t.entry_time.slice(0, 16).replace('T', ' '))}</td><td>${escapeHtml(t.exit_time.slice(0, 16).replace('T', ' '))}</td><td><span class="trade-side ${t.dir > 0 ? 'long' : 'short'}">${escapeHtml(t.side_label)}</span></td><td>${fmtPrice(t.ent)}</td><td>${fmtPrice(t.sal)}</td><td>${fmtQty(t.qty)}</td><td>${escapeHtml(t.motivo)}</td><td class="${t.pnl > 0 ? 'pos' : t.pnl < 0 ? 'neg' : ''}">${signed(t.pnl)} USDT</td><td>${signed(t.R)}</td></tr>`).join('');
+}
+async function runBacktestFromUi(event) {
+  event.preventDefault(); if (state.backtestBusy) return; btError('');
+  const btn = $('bt-run'); if (!state.backtestDatasets) await loadBacktestOptions();
+  const body = { dataset: $('bt-dataset').value, from: $('bt-from').value || null, to: $('bt-to').value || null, changes: btConfigFromForm() };
+  if (!body.from || !body.to || body.from >= body.to) { btError('Elige un rango de fechas válido: desde debe ser anterior a hasta.'); return; }
+  state.backtestBusy = true; btn.disabled = true; btn.textContent = 'Ejecutando backtest…'; $('bt-status').textContent = 'Procesando velas históricas. Puede tardar unos segundos…';
+  try { const res = await api('/api/backtest/run', { method: 'POST', body }); renderBacktest(res); $('bt-status').textContent = res.stats.n ? `Listo: ${res.stats.n} operaciones simuladas.` : 'Listo: sin operaciones con estos parámetros.'; toast('Backtest completado. No se modificó tu bot ni tu configuración.', 'success'); }
+  catch (error) { btError(error.message); $('bt-status').textContent = 'El backtest no se completó.'; toast(error.message, 'error'); }
+  finally { state.backtestBusy = false; btn.disabled = false; btn.textContent = '▶ Ejecutar backtest'; }
+}
+/* ---------------------------------------------------------------- tema claro / oscuro */
+function activeTheme() { return document.documentElement.dataset.theme === 'light' ? 'light' : 'dark'; }
+
+function updateThemeControls(theme) {
+  const isLight = theme === 'light';
+  for (const id of ['btn-theme', 'btn-theme-auth']) {
+    const button = $(id); if (!button) continue;
+    button.setAttribute('aria-label', isLight ? 'Cambiar a modo oscuro' : 'Cambiar a modo claro');
+    button.title = isLight ? 'Modo claro activo · cambiar a oscuro' : 'Modo oscuro activo · cambiar a claro';
+    button.dataset.themeCurrent = theme;
+  }
+}
+
+function applyTheme(theme, { persist = true } = {}) {
+  const next = theme === 'light' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = next;
+  const meta = $('theme-color-meta'); if (meta) meta.content = next === 'light' ? '#f2f8f5' : '#08110f';
+  const favicon = $('favicon'); if (favicon) favicon.href = `/brand/favicon-${next}.png`;
+  updateThemeControls(next);
+  if (persist) { try { localStorage.setItem('desdibot_theme', next); } catch (_) { /* sin almacenamiento */ } }
+  if (window.DesDiChart && typeof window.DesDiChart.refreshTheme === 'function') window.DesDiChart.refreshTheme();
+  $('sr-status').textContent = next === 'light' ? 'Modo claro activado.' : 'Modo oscuro activado.';
+}
+
+function toggleTheme() { applyTheme(activeTheme() === 'dark' ? 'light' : 'dark'); }
+
+function initTheme() { updateThemeControls(activeTheme()); }
+
+/* ---------------------------------------------------------------- arranque */
+function bindEvents() {
+  $('btn-theme').addEventListener('click', toggleTheme);
+  $('btn-theme-auth').addEventListener('click', toggleTheme);
+  bindPasswordEyes();
+  $('auth-form').addEventListener('submit', submitAuth);
+  $('btn-toggle').addEventListener('click', toggleBot);
+  $('btn-close-all').addEventListener('click', closeAll);
+  $('btn-logout').addEventListener('click', logout); $('btn-logout-mobile').addEventListener('click', logout);
+  for (const button of document.querySelectorAll('.nav-item')) button.addEventListener('click', () => setView(button.dataset.view));
+  $('btn-go-config').addEventListener('click', () => setView('config')); $('btn-go-activity').addEventListener('click', () => setView('activity'));
+  $('btn-save-config').addEventListener('click', saveConfig); $('btn-discard-config').addEventListener('click', discardChanges); $('btn-defaults-config').addEventListener('click', loadBaseline);
+  $('btn-reset-account').addEventListener('click', resetAccount);
+  $('params-search').addEventListener('input', filterParams);
+  $('confirm-ok').addEventListener('click', () => settleConfirm(true)); $('confirm-cancel').addEventListener('click', () => settleConfirm(false));
+  $('confirm-dialog').addEventListener('cancel', (event) => { event.preventDefault(); settleConfirm(false); });
+  $('btn-refresh-activity').addEventListener('click', loadActivity);
+  $('real-connect-form').addEventListener('submit', submitRealConnection);
+  $('okx-real-connect-form').addEventListener('submit', submitOkxRealConnection);
+  $('btn-okx-real-refresh').addEventListener('click', refreshOkxRealAccount);
+  $('btn-okx-real-disconnect').addEventListener('click', disconnectOkxRealAccount);
+  $('btn-real-refresh').addEventListener('click', refreshRealAccount);
+  $('btn-real-disconnect').addEventListener('click', disconnectRealAccount);
+  $('tn-connect-form').addEventListener('submit', submitTestnetConnection);
+  $('btn-tn-refresh').addEventListener('click', testnetRefresh);
+  $('btn-tn-start').addEventListener('click', testnetStart);
+  $('btn-tn-stop').addEventListener('click', testnetStop);
+  $('btn-tn-close').addEventListener('click', testnetCloseAll);
+  $('btn-tn-reconcile').addEventListener('click', testnetReconcile);
+  $('btn-tn-disconnect').addEventListener('click', testnetDisconnect);
+  $('tn-risk-form').addEventListener('submit', saveTestnetRisk);
+  $('bt-form').addEventListener('submit', runBacktestFromUi);
+  $('bt-dataset').addEventListener('change', btDatasetChanged);
+  $('bt-load-active').addEventListener('click', () => btFillFromConfig(state.savedConfig || state.current?.config?.config || {}));  $('okx-connect-form').addEventListener('submit', submitOkxConnection);
+  $('btn-okx-refresh').addEventListener('click', okxRefresh);
+  $('btn-okx-start').addEventListener('click', okxStart);
+  $('btn-okx-stop').addEventListener('click', okxStop);
+  $('btn-okx-close').addEventListener('click', okxCloseAll);
+  $('btn-okx-reconcile').addEventListener('click', okxReconcile);
+  $('btn-okx-disconnect').addEventListener('click', okxDisconnect);
+  $('okx-risk-form').addEventListener('submit', saveOkxRisk);
+  $('btn-okx-use-binance').addEventListener('click', () => switchProvider('binance'));
+  $('btn-binance-use-okx').addEventListener('click', () => switchProvider('okx'));
+  $('btn-mode-sidebar').addEventListener('click', () => openModeDialog('demo'));
+  $('btn-mode-top').addEventListener('click', () => openModeDialog('demo'));
+  $('mode-option-demo').addEventListener('click', () => showModePanel('demo'));
+  $('mode-option-real').addEventListener('click', () => showModePanel('real'));
+  $('mode-dialog-close').addEventListener('click', () => $('mode-dialog').close());
+  $('mode-dialog').addEventListener('click', (event) => { if (event.target === $('mode-dialog')) $('mode-dialog').close(); });
+  window.addEventListener('beforeinstallprompt', (event) => { event.preventDefault(); state.deferredPrompt = event; $('btn-install').hidden = false; });
+  $('btn-install').addEventListener('click', async () => {
+    if (!state.deferredPrompt) return;
+    state.deferredPrompt.prompt(); try { await state.deferredPrompt.userChoice; } catch (_) { /* nada */ }
+    state.deferredPrompt = null; $('btn-install').hidden = true;
+  });
+  window.addEventListener('appinstalled', () => { $('btn-install').hidden = true; toast('DesDiBot se instaló como aplicación.', 'success'); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && state.schema) pollState(); });
+}
+
+async function init() {
+  initTheme();
+  bindEvents();
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+  try {
+    const status = await api('/api/auth/status');
+    if (status.authenticated) { state.csrf = status.csrf_token; await enterApp(); }
+    else showAuth(!!status.setup_required);
+  } catch (error) {
+    showAuth(false, error.message);
+  }
+}
+
+init();

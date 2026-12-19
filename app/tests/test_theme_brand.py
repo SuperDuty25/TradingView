@@ -1,0 +1,65 @@
+from __future__ import annotations
+
+from hashlib import sha256
+from pathlib import Path
+import struct
+
+APP = Path(__file__).resolve().parents[1]
+
+
+def png_size(path: Path) -> tuple[int, int]:
+    data = path.read_bytes()[:24]
+    assert data[:8] == b"\x89PNG\r\n\x1a\n"
+    return struct.unpack(">II", data[16:24])
+
+
+def test_theme_shell_assets_and_toggle_controls(client):
+    html = client.get("/").text
+    for expected in ['data-theme="dark"', 'id="btn-theme"', 'id="btn-theme-auth"', 'id="theme-color-meta"', 'href="/theme.css"', 'src="/theme-init.js"', 'id="favicon"']:
+        assert expected in html
+    assert html.count('class="logo-for-light"') == 3 and html.count('class="logo-for-dark"') == 3
+    for path in ["/styles.css", "/theme.css", "/theme-init.js", "/brand/favicon-light.png", "/brand/favicon-dark.png", "/brand/desdibot-wordmark-light.png", "/brand/desdibot-wordmark-dark.png", "/favicon.ico"]:
+        response = client.get(path)
+        assert response.status_code == 200 and len(response.content) > 200, path
+    script = client.get("/theme-init.js").text
+    assert "desdibot_theme" in script and "dataset.theme" in script and "favicon-" in script
+    css = client.get("/theme.css").text
+    assert 'html[data-theme="light"] .theme-toggle .sun' in css and 'html[data-theme="dark"] .theme-toggle .moon' in css
+    assert 'html[data-theme="light"] .chart-panel' in css and 'html[data-theme="light"] .real-panel' in css
+    assert "const CACHE = 'desdibot-shell-v14'" in client.get("/sw.js").text
+    # Regresión v0.4.1: una respuesta 401 tardía no reinicia el acceso ni borra lo escrito.
+    app_js = client.get("/app.js").text
+    assert "const alreadyAsking = state.authReady" in app_js and "if (!state.authReady) showAuth" in app_js
+    chart_js = client.get("/chart.js").text
+    assert "window.DesDiChart = { init, refresh, refreshTheme, pause, resume }" in chart_js
+    assert "if (!$id('auth-screen').hidden) return;" in chart_js
+
+
+def test_supplied_logos_archived_and_derivatives_pwa_icons(client):
+    originals = APP / "assets" / "brand" / "originals"
+    expected_hashes = {
+        "desdibot-wordmark-light.png": "9efd5a7edf10a0100cd98f23cc4e788b70d46e52986664ab385d3829a95f7123",
+        "desdibot-wordmark-dark.png": "709e72b0320043420ba493f07b5f8c6e0fe714ddacae404f73acc72d0a67e754",
+        "desdibot-monogram-light.png": "73cff01be993566f3240dc7e3167eccc76365128e6a7fb28edd8fba944b08498",
+        "desdibot-monogram-dark.png": "c3e6525fc3c8f739b79ad9866487312d2c0f4fe628cff6582a927a51f6f7bdc2",
+    }
+    for name, digest in expected_hashes.items():
+        original = originals / name
+        assert original.is_file() and sha256(original.read_bytes()).hexdigest() == digest
+    brand = APP / "static" / "brand"
+    assert png_size(brand / "desdibot-wordmark-light.png") == (741, 128)
+    assert png_size(brand / "desdibot-wordmark-dark.png") == (741, 128)
+    assert png_size(brand / "desdibot-monogram-light.png") == (512, 512)
+    assert png_size(brand / "desdibot-monogram-dark.png") == (512, 512)
+    for theme in ["light", "dark"]:
+        assert png_size(brand / f"favicon-{theme}.png") == (64, 64)
+    icons = APP / "static" / "icons"
+    assert png_size(icons / "icon-180.png") == (180, 180)
+    assert png_size(icons / "icon-192.png") == (192, 192)
+    assert png_size(icons / "icon-512.png") == (512, 512)
+    assert not (icons / "favicon.svg").exists()
+    assert (APP / "static" / "favicon.ico").read_bytes()[:4] == b"\x00\x00\x01\x00"
+    manifest = client.get("/manifest.webmanifest").json()
+    for icon in manifest["icons"]:
+        assert client.get(icon["src"]).status_code == 200
+        assert client.get(icon["src"]).headers["content-type"] == "image/png"

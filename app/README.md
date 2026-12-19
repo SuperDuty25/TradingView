@@ -1,0 +1,178 @@
+# DesDiBot · MVP de trading y análisis local
+
+**Versión 0.8.0 · OKX BT y Binance BT (backtesting con dinero ficticio) · Cuenta real OKX y Binance en SOLO LECTURA en Parámetros · Cuenta real en SOLO LECTURA · ejecución con dinero real bloqueada**
+
+DesDiBot es una PWA instalable para configurar, iniciar, detener y observar el bot desde escritorio o móvil, con un gráfico de velas profesional, indicadores y herramientas de dibujo. El backend vive en tu computadora; los precios del gráfico y del feed son públicos de **Binance USDⓈ-M perpetuos**, pero las órdenes, comisiones, saldo y resultado son **simulados en Demo**.
+
+![Dashboard de DesDiBot en modo claro con su logotipo y gráfico de velas](docs/screenshots/23-desdibot-dashboard-claro.png)
+
+## Empezar ahora en esta PC
+
+El entorno ya está instalado en `app/.venv`. Desde esta carpeta:
+
+```powershell
+.\.venv\Scripts\python.exe -B run.py
+```
+
+También puedes hacer doble clic en [`iniciar.bat`](iniciar.bat). Se abrirá `http://127.0.0.1:8765` en el navegador. La primera vez te pedirá **crear una contraseña local de al menos 10 caracteres con letras y números**; no existe una contraseña por defecto. Esa pantalla es la que verás en la cuenta real de tu equipo.
+
+En otra PC con Python 3.12+:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -B run.py
+```
+
+Para las pruebas de desarrollo: instala `requirements-dev.txt`. No descargues navegadores de Playwright si ya tienes Microsoft Edge; se usó el Edge instalado.
+
+## Qué ya funciona
+
+- **Acceso local:** primer uso con contraseña propia; botones de ojo para mostrar/ocultar contraseña en acceso y confirmación; hash `scrypt` con sal, sesión en cookie `HttpOnly`, `SameSite=Strict`, CSRF y límite de intentos. No hay usuario/contraseña embebidos.
+- **Acceso sin borrado inesperado (v0.4.1):** al cerrar sesión o expirar, se pausa el refresco del gráfico y las respuestas `401` tardías ya no reinician la pantalla de acceso ni borran el campo de contraseña. El mensaje de cierre de sesión se conserva. Al reingresar, el gráfico reanuda sus actualizaciones. Verificado escribiendo la contraseña con pausas de un segundo durante más de seis segundos tras cerrar sesión y tras expirar la sesión.
+- **Tema claro / oscuro (v0.4.0):** botón con sol y luna en el acceso y en la barra superior. Empieza en oscuro; al pulsar cambia toda la interfaz —panel, parámetros, cuenta real, actividad, modales, avisos, gráfico, indicadores y dibujos— y recuerda la elección en `localStorage` (`desdibot_theme`). Un script mínimo aplica el tema antes de pintar para evitar parpadeos. Actualiza `theme-color`, favicon y el logotipo correspondiente. Es una preferencia de presentación: no cambia ni la estrategia ni el modo Demo/Real.
+- **Identidad propia:** logotipo horizontal y monograma DB aportados por el usuario, cada uno en variante para fondo claro (azul oscuro/turquesa) y fondo oscuro (blanco/turquesa). La barra lateral, el acceso y la cabecera móvil usan el logotipo; los iconos PWA y favicons usan el monograma. Ver [organización de marca](#marca-e-iconos).
+- **Testnet · ejecución con dinero ficticio (v0.5.0):** nueva vista **Testnet** en la navegación, separada de Demo y de la cuenta real. Conecta API key/secret de Binance Futures Testnet cifradas con DPAPI en tablas propias; muestra saldo, posiciones y órdenes reales de prueba; permite configurar límite de pérdida diaria y máximo de operaciones, armar/detener, reconciliar y «Cerrar todo Testnet» con confirmación. Usa velas y saldo de Testnet, no el feed de producción. Cada entrada se protege obligatoriamente con STOP_MARKET y TAKE_PROFIT_MARKET closePosition y hay cierre de emergencia/estado incierto seguro. La primera versión no admite break-even automático (`usarBE` debe estar desactivado para armar). Guía y límites en [docs/TESTNET.md](docs/TESTNET.md). Probado con exchange simulado; **aún no se ha enviado una orden con credenciales Testnet reales**.
+- **Selector de modo:** Demo · Paper activo. Cuenta real para **operar** sigue bloqueada, explica los requisitos que faltan y el backend rechaza su activación (`409 real_not_ready`). La conexión de solo lectura descrita abajo no habilita órdenes. Ver [cuenta real y fondos](docs/CUENTA_REAL_Y_FONDOS.md).
+- **Cuenta real · solo lectura (v0.3.0):** sección destacada al inicio de **Parámetros** con guía de seis pasos para crear la API key en Binance. Formulario local de API Key/Secret con ojos para ocultar; ambos se cifran con **Windows DPAPI** antes de guardarse en SQLite, nunca se devuelven al frontend ni se guardan en logs/localStorage. El backend usa únicamente `GET` firmados de Binance (`/fapi/v1/time`, `/fapi/v2/account`, `/fapi/v1/openOrders`) y no contiene ninguna ruta de creación de órdenes. Muestra saldo total/margen/disponible/PnL no realizado, posiciones y órdenes abiertas de la cuenta. Se puede actualizar la lectura o desconectar y borrar credenciales con confirmación. Si Binance rechaza la clave/permisos no se guarda nada. No se validó con credenciales reales del usuario porque aún no las tiene; se probó con cliente Binance simulado y el validador de errores real. Ver capturas 17–19.
+- **Gráfico de velas:** gráfico local con TradingView Lightweight Charts 5.4.0 (Apache-2.0, empaquetado en el backend, sin CDN). Incluye BTCUSDT/ETHUSDT, intervalos 1m/5m/15m/1h/4h/1d, zoom/arrastre, cruce de precios, lectura OHLC/volumen y tarjeta de último precio. El par y la temporalidad del gráfico son independientes de los del bot; se recuerdan en el navegador.
+- **Indicadores:** volumen, EMA 20, EMA 50, SMA 200, Bandas de Bollinger (20, 2), VWAP diario, RSI 14 y MACD (12, 26, 9) en paneles inferiores. Se encienden/apagan desde «Indicadores»; la selección persiste en el navegador. Son cálculos estándar de análisis técnico y **no** cambian las reglas del bot.
+- **Herramientas de dibujo:** línea de tendencia, línea horizontal, zona rectangular, retroceso de Fibonacci (0; 0,236; 0,382; 0,5; 0,618; 0,786; 1) y medición porcentual con número de velas. Se guardan por símbolo/temporalidad en `localStorage`, con deshacer y limpiar previa confirmación. No son órdenes ni niveles automáticos del motor.
+- **PWA instalable en español:** resumen, parámetros y actividad. Diseño responsive verificado a 1440 px y 390 px. Manifest, iconos y service worker que cachea solo el shell estático; nunca cachea `/api/*`. El botón «Instalar como app» aparece cuando el navegador ofrece el prompt.
+- **Panel de parámetros:** 40 campos validados organizados en siete grupos. Edición, búsqueda, detección de cambios, descartar, cargar valores baseline, guardado versionado y hash de cada versión.
+- **Controles paper:** iniciar, detener entradas, cerrar todo con confirmación y reiniciar cuenta. «Detener» no cierra la posición abierta; el siguiente precio sigue vigilando su SL/TP/tiempo. «Cerrar todo» es otra acción.
+- **Estado en vivo:** precio y mini-gráfica, conexión/última actualización, PnL abierto y realizado, comisiones, riesgo planificado, posición, configuración activa y última señal cruda. El panel se actualiza por SSE y tiene polling de respaldo.
+- **Historial y trazabilidad:** SQLite guarda configuración versionada, cuenta, posición, operaciones, usuario/sesiones y evento por cada acción. Cada trade guarda la instantánea JSON completa de la configuración con la que nació.
+- **Cambios mientras opera:** modificar riesgo u otro parámetro guarda una versión nueva para la **siguiente operación**; la posición viva conserva su snapshot y su SL/TP. Cambiar el símbolo o la temporalidad de señal exige detener el bot y estar sin posición.
+- **Persistencia:** al reiniciar el backend se recuperan la cuenta, la posición, el bot habilitado y la última vela procesada. El historial de mercado se vuelve a sincronizar y no se abren operaciones por señales atrasadas.
+
+La especificación completa de producto está en el [diario persistente](../DIARIO_AGENTE.md) §10.
+
+## Recorrido de la interfaz
+
+| Pantalla | Qué permite |
+|---|---|
+| Acceso | Crear la contraseña local o iniciar sesión. |
+| Resumen | Estado del motor, controles, métricas, precio de futuros, posición, snapshot, última señal, operaciones y eventos. |
+| Parámetros | Editar los 40 campos, buscar, ver ayuda y qué cambió. El aside muestra versión, cambios pendientes y acciones. |
+| Actividad | Historial de trades cerrados y registro de eventos. |
+
+Capturas vigentes **v0.4.0**: [acceso oscuro](docs/screenshots/20-desdibot-acceso-oscuro.png) · [acceso claro](docs/screenshots/21-desdibot-acceso-claro.png) · [dashboard oscuro](docs/screenshots/22-desdibot-dashboard-oscuro.png) · [dashboard claro](docs/screenshots/23-desdibot-dashboard-claro.png) · [dashboard claro con todos los indicadores y dibujos](docs/screenshots/24-desdibot-dashboard-claro-indicadores.png) · [parámetros en claro con Cuenta real](docs/screenshots/25-desdibot-parametros-claro.png) · [móvil claro](docs/screenshots/26-desdibot-movil-claro.png) · [móvil oscuro](docs/screenshots/27-desdibot-movil-oscuro.png).
+
+**Testnet v0.5.0 (datos ficticios con exchange simulado):** [conectar Testnet](docs/screenshots/28-desdibot-testnet-conectar-oscuro.png) · [posición protegida en oscuro](docs/screenshots/29-desdibot-testnet-posicion-oscuro.png) · [posición protegida en claro](docs/screenshots/30-desdibot-testnet-posicion-claro.png) · [vista móvil](docs/screenshots/31-desdibot-testnet-movil-claro.png). Ninguna captura corresponde a una cuenta real ni a una orden real ejecutada.
+
+Historial de versiones anteriores (conservan la identidad previa a los logos aportados): **v0.2.0** [acceso con ojo](docs/screenshots/09-desdibot-acceso-visible.png) · [dashboard](docs/screenshots/10-desdibot-dashboard-grafico.png) · [indicadores](docs/screenshots/11-desdibot-grafico-indicadores.png) · [dibujos](docs/screenshots/12-desdibot-grafico-herramientas.png) · [modos](docs/screenshots/13-desdibot-modo-demo-real.png) · [móvil](docs/screenshots/14-desdibot-movil-grafico.png); **v0.3.0** [cuenta real sin conectar](docs/screenshots/17-desdibot-cuenta-real-desconectada.png) · [conexión de solo lectura con datos de prueba simulados](docs/screenshots/18-desdibot-cuenta-real-conectada.png). Las capturas no muestran una cuenta real del usuario ni claves reales.
+
+### Marca e iconos
+
+![Logotipos de DesDiBot para tema claro y oscuro y favicons](docs/brand-preview.png)
+
+- **Originales sin modificar:** [`assets/brand/originals/`](assets/brand/originals/) conserva los cuatro PNG entregados. `desdibot-wordmark-light.png` y `desdibot-wordmark-dark.png` son los horizontales con texto para tema claro y oscuro; `desdibot-monogram-light.png` y `desdibot-monogram-dark.png` son los monogramas DB.
+- **Recursos web optimizados:** [`static/brand/`](static/brand/) contiene los logotipos recortados y reducidos con transparencia (wordmarks 741×128; monogramas 512×512) y los favicons `favicon-light.png` / `favicon-dark.png`.
+- **Favicon e iconos PWA:** `static/favicon.ico` multirresolución y `static/icons/icon-180.png`, `icon-192.png`, `icon-512.png` generados desde el monograma oscuro sobre fondo de marca opaco. El `<link rel="icon">` cambia entre `favicon-light.png` y `favicon-dark.png` al alternar el tema; `manifest.webmanifest` apunta a los iconos PWA propios. El favicon SVG antiguo fue retirado.
+- **Reproducible:** `python scripts/prepare_brand_assets.py` (Pillow) regenera los derivados desde los originales; no requiere Node ni servicios externos en ejecución. La aplicación sirve los recursos desde su propio backend, sin CDN.
+
+## Configuración expuesta
+
+Los nombres y defaults son los del motor Python original; `apal` admite hasta **50x como máximo configurable**, pero el valor baseline sigue siendo **5x**. La lista efectiva está en [`smcdesk/config.py`](smcdesk/config.py) y se sirve como esquema al frontend:
+
+1. **Mercado y temporalidad:** `symbol` (BTCUSDT/ETHUSDT), `chartTf`, `htfTf`.
+2. **Estructura:** `htfLen`, `intLen`, `nSlots`, `scanMax`.
+3. **Order Blocks e ineficiencias:** `reqSweep`, `reqFvg`, `eqTol`.
+4. **Zona y sesiones:** `modoZona`, `usarKZ`, `kzTz`, horarios y activación de Londres/NY/Asia.
+5. **Sesgo y confirmación:** `usarSesgo`, `soloChoch`, `maxEspera`, `maxUsos`, `toque`.
+6. **Objetivo y protección:** `slBuf`, `rr`, `minRR`, `modoTP`, `usarBE`, `beR`, `beOff`, `maxHoras`.
+7. **Riesgo y ejecución:** `dirOp`, `riesgoPct`, `apal`, `comision`, `slipTicks`, `tick`, `enteras`, `capital`.
+
+`capital` no se cambia en caliente: para modificarlo se usa **Reiniciar cuenta paper**, que vacía el historial y restablece el saldo. `eqTol` se conserva por compatibilidad; EQH/EQL son visuales en Pine y no afectan las señales de este MVP. Tampoco se exponen colores, paneles ni toggles de dibujo de Pine porque no cambian el motor.
+
+## Arquitectura
+
+```text
+Navegador de escritorio / móvil
+PWA: static/index.html + styles.css + theme.css + theme-init.js + app.js + chart.js + sw.js + manifest
+           │ HTTPS local, cookie de sesión, CSRF, SSE /api/stream
+           ▼
+FastAPI local (smcdesk/api.py) ── autenticación scrypt/sesiones
+           │
+TradingService (smcdesk/service.py)
+  controles · snapshot de config · paper broker · logs · recovery
+           │                           │
+SQLite (smcdesk/storage.py)        motor SMC (smcdesk/strategy.py)
+  config_versions, account,          replay sobre velas cerradas
+  position, trades, logs, users      mismas reglas del baseline Python
+           │
+smcdesk/market.py · REST público de Binance USDⓈ-M cada 2 s
+  historial inicial de 1.500 velas, velas recientes y último precio
+
+Gráfico (navegador): static/chart.js + static/vendor/lightweight-charts.js
+  REST autenticado /api/chart/candles → velas públicas de futuros (no bot)
+```
+
+Archivos principales:
+
+| Archivo | Responsabilidad |
+|---|---|
+| `smcdesk/config.py` | 40 campos, tipos/rangos, defaults, validación, hash canónico, esquema UI. |
+| `smcdesk/strategy.py` | Motor SMC adaptado del backtest: pivotes, liquidez, FVG, OB HTF, setups, TP/SL. |
+| `smcdesk/service.py` | Estado del bot, paper broker, snapshot de trades, persistencia, SSE, controles, feed REST. |
+| `smcdesk/storage.py` | SQLite con WAL, versiones de config, trades, logs, usuarios/sesiones. |
+| `smcdesk/api.py` | Rutas REST/SSE, autenticación, CSRF, cabeceras CSP/seguridad, estáticos. |
+| `smcdesk/auth.py` | scrypt, contraseñas, tokens de sesión. |
+| `smcdesk/real_account.py` | Cliente HMAC Binance **solo GET**: time, account, openOrders; normalización de saldo/posiciones; `RealAccountService` y estado sin secretos. |
+| `smcdesk/vault.py` | Cifrado/descifrado Windows DPAPI del usuario actual; sin dependencias externas. |
+| `smcdesk/testnet.py` | Cliente REST HMAC solo para el host oficial Futures Testnet y adaptador de ejecución protegida. |
+| `smcdesk/testnet_service.py` | Servicio Testnet: credenciales separadas, feed de velas Testnet, señales SMC, límites, reconciliación, recuperación y registro local. |
+| `static/testnet.css` | Estilos de la vista Testnet, compatibles con ambos temas. |
+| `static/app.js`, `static/theme.css`, `static/theme-init.js`, `static/index.html`, `static/styles.css` | PWA, panel, modos, contraseña, tema persistente y estilos claros/oscuros sin CDN. |
+| `static/chart.js` | Gráfico de velas, indicadores, dibujos y paletas sincronizadas al tema. |
+| `static/brand/`, `static/icons/`, `static/favicon.ico` | Logotipos optimizados, favicons e iconos PWA propios. |
+| `assets/brand/originals/`, `scripts/prepare_brand_assets.py` | Originales entregados sin modificar y generador reproducible de derivados. |
+| `frontend/chart-entry.mjs`, `package.json`, `static/vendor/lightweight-charts.js` | Build reproducible del gráfico (`npm install && npm run build:chart`); el bundle ya está incluido para ejecutar sin Node. |
+| `tests/` | 48 pruebas de configuración, broker, recovery, API, modos, gráfico, conexión real solo lectura, cifrado DPAPI, tema, marca, adaptador Testnet y servicio Testnet simulado. |
+
+## Modelo paper: qué hace exactamente y qué no
+
+El backend consulta las velas del **perpetuo USDT-M** de Binance (`fapi.binance.com/fapi/v1/klines`) cada dos segundos. No usa las velas spot de los CSV históricos. El motor solo evalúa **velas cerradas**, igual que la idea original de no repintar; la vela en formación solo actualiza el último precio.
+
+Decisiones y diferencias del MVP, deliberadas y visibles:
+
+1. **Entrada:** al cerrarse una vela con señal cruda válida y estar plano/habilitado/dirección permitida, el paper abre al instante usando el cierre de referencia con deslizamiento adverso. El backtest original llena en la apertura de la siguiente vela; aquí se aproxima con el cierre de la señal más fricción, porque el MVP no mantiene una orden pendiente hasta la siguiente apertura.
+2. **Detección de salidas:** cada sondeo REST revisa el último precio. SL/BE/tiempo/cierre manual se llenan con deslizamiento adverso; el TP límite se llena exactamente en su nivel. Es una aproximación a muestras de ~2 s: una mecha que cruce y vuelva entre dos sondeos puede no detectarse; no es un motor de libro de órdenes ni de ticks completo.
+3. **Break-even:** se evalúa al cerrar una vela usando su máximo/mínimo y el snapshot de la operación, y afecta a los precios posteriores.
+4. **Cierre por tiempo:** se comprueba al recibir un precio; vence por reloj desde el llenado. En paper el proceso sigue vigilando aunque el bot esté «detenido».
+5. **Riesgo:** `qty = min(capital × riesgo% / distancia al stop, capital × apal × precio⁻¹)`; `apal` es tope y además endurece el filtro de distancia a liquidación del motor. `riesgoUsd = qty × riesgo_unitario_planificado`. No es apalancamiento efectivo forzado.
+6. **Costes:** comisión porcentual en entrada y salida y ticks de deslizamiento son **supuestos provisionales**. No se modela funding, spread/order book, tiers de margen de mantenimiento, margen cruzado real, liquidación real, impuestos ni conversión de colateral.
+7. **Motor:** `scan_signals` replica la lógica del baseline Python sobre el histórico disponible; asume posiciones planas al contabilizar OB usados. Si una señal cruda aparece con una posición abierta o el bot detenido, no se persigue después. No se ha demostrado paridad tick a tick con TradingView/Pine.
+
+Por todo esto es un **laboratorio paper**, no un simulador de ejecución de producción ni una promesa de rentabilidad. El modo live no existe en el código.
+
+## Datos, persistencia y seguridad
+
+- Base de datos: `app/var/smc_control.sqlite3` (se crea al arrancar). Para respaldar, detén el backend y copia el archivo; incluye la posición paper abierta y los hashes de contraseña. No compartas la carpeta `var` ni la subas a Git.
+- El backend escucha en `127.0.0.1:8765`. No hay CORS abierto ni carga de scripts externos. CSP restringe todo a mismo origen. La API exige sesión y las mutaciones llevan token CSRF.
+- La contraseña local se usa solo para este panel; no debe ser la de Binance. No hay campo para API keys. El frontend no guarda la contraseña.
+- No existe aún recuperación de contraseña. Si se olvida y no hay sesión activa, se puede detener el backend, apartar/eliminar `var/smc_control.sqlite3` y volver a configurar; eso borra también el historial paper.
+- Para **acceso fuera de casa** sigue [la guía de acceso remoto privado](docs/ACCESO_REMOTO.md). La aplicación está preparada (HTTPS detrás de proxy, cookies Secure si detecta `https`, diseño móvil), pero la conexión remota no se ha activado en esta máquina porque Tailscale requiere instalar e iniciar sesión en tus dispositivos.
+- **Cuenta real:** sigue [la guía de cuenta real, depósitos y retiros](docs/CUENTA_REAL_Y_FONDOS.md). La v0.3.0 permite conectar la cuenta para **consultar saldo y posiciones**, con credenciales cifradas DPAPI y sin métodos de órdenes. El modo de ejecución Real sigue bloqueado mientras no exista un adaptador probado en testnet y el modelo de riesgo de futuros. DesDiBot nunca debe ser el medio para depositar o retirar: eso se hace en Binance.
+
+## Pruebas ejecutadas
+
+```powershell
+.\.venv\Scripts\python.exe -B -m pytest -q -p no:cacheprovider tests
+# 50 passed
+```
+
+Cubren: validación de los 40 parámetros y límites de apalancamiento; sizing por riesgo; comisión/deslizamiento; SL/TP/BE/tiempo; snapshot de config frente a edición en caliente; persistencia de posición y enabled tras reiniciar; reset protegido; autorización, CSRF, login/logout, límites; bloqueo de mercado mientras opera.
+
+Cubren además: ojo de contraseña cambia `type=password/text` y `aria-pressed`; gráfico real de futuros con velas/EMA/volumen; activación independiente de Bollinger, RSI y MACD con valores; dibujo de tendencia, horizontal, zona, Fibonacci y medición persistidos en `localStorage`; deshacer y limpieza confirmada; cambio de temporalidad/símbolo; modal de modos con cuatro bloqueos y rechazo del backend. Verificación manual automatizada con Edge 159/Playwright en **v0.4.0**: alternar tema en acceso y panel cambia `data-theme`, favicon, logotipo visible, `theme-color`, gráfico (incluidos RSI/MACD y dibujos) y persiste tras recargar; los 8 indicadores y 3 dibujos permanecieron al alternar claro→oscuro; capturas en escritorio 1440 px y móvil 390 px sin overflow horizontal ni errores de consola. Capturas vigentes en [`docs/screenshots/`](docs/screenshots/).
+
+## Limitaciones y siguiente iteración
+
+- **Ya:** paper local, PWA, auth, panel, persistencia y controles. **No:** dinero real ni conexión de órdenes.
+- **Pendiente para acceso remoto real:** Tailscale en PC y móvil, iniciar sesión y ejecutar `scripts/tailscale_serve.ps1`; opcionalmente inicio automático con Windows.
+- **Pendiente para fidelidad:** validar señales contra TradingView, comparar con el backtest, muestrear ticks/OHLC más fieles, incorporar modelo realista de futuros (funding, mark price, mantenimiento/cross, límites de contrato), pruebas de costes y robustez.
+- **Pendiente de producto:** ejecución real y su modelo de riesgo/credenciales (bloqueados conscientemente), notificaciones push, inicio automático, recuperación de contraseña y perfiles múltiples. No asumir que ya existen.
+- **Conexión real v0.3.0:** no se ha probado con una API key válida del usuario; el flujo se verificó con cliente simulado y el cliente HMAC solo puede validarse realmente cuando el usuario cree e introduzca su clave. El guardado falla cerrado si Binance rechaza. Si Binance exige habilitar Futuros para consultar la cuenta, la clave tendrá esa capacidad en el exchange aunque DesDiBot no llame a órdenes; el usuario debe decidirlo informado. No activar Retiros.
+- **Tema v0.4.0:** preferencia local del navegador; no se sincroniza entre dispositivos ni cambia la sesión, el bot o el modo de cuenta. La primera visita en un navegador nuevo inicia en oscuro. Los SVG de dibujos usan colores de la paleta activa; los dibujos guardados no se pierden al cambiar de tema. Las capturas 09–19 se conservan como historial de versiones previas.
+- **Testnet v0.5.0:** probado con exchange simulado (20 pruebas nuevas entre servicio/API y adaptador y recorrido completo en Edge; total 48). Aún no se ha probado con una API key válida de Binance Futures Testnet ni se ha enviado orden alguna. El break-even automático no está soportado: desactiva `usarBE` en Parámetros antes de armar. El PnL/R del historial local es bruto estimado con la comisión configurada y no incluye funding; el saldo y posiciones del exchange son la referencia autoritativa. No usar credenciales reales en la vista Testnet. Detalles y checklist en [docs/TESTNET.md](docs/TESTNET.md).

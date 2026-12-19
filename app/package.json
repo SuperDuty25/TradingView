@@ -1,0 +1,15 @@
+{
+  "name": "desdibot-frontend",
+  "version": "0.8.0",
+  "private": true,
+  "description": "Dependencias de build solo para el gráfico local de DesDiBot.",
+  "scripts": {
+    "build:chart": "esbuild frontend/chart-entry.mjs --bundle --minify --format=iife --global-name=LWCharts --legal-comments=inline --outfile=static/vendor/lightweight-charts.js"
+  },
+  "dependencies": {
+    "lightweight-charts": "5.4.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}
