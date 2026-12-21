@@ -239,7 +239,8 @@ class TradingService:
         side = int(pos["side"])
         stop = float(pos["stop_price"])
         take = float(pos["take_price"])
-        if ts_ms - int(pos["opened_at"]) >= int(cfg["maxHoras"]) * 3600000:
+        max_hours = int(cfg["maxHoras"])
+        if max_hours > 0 and ts_ms - int(pos["opened_at"]) >= max_hours * 3600000:
             self._close_position(price, "Tiempo máx.", ts_ms)
             return
         if side == 1:

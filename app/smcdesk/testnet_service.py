@@ -474,7 +474,7 @@ class TestnetTradingService:
             max_hours = float(cfg.get("maxHoras", 48))
         except Exception:
             max_hours = 48.0
-        if now - int(pos["opened_at"]) >= max_hours * 3600 * 1000:
+        if max_hours > 0 and now - int(pos["opened_at"]) >= max_hours * 3600 * 1000:
             try:
                 result = adapter.close_position(symbol, client_base=pos["base"] + "-time")
                 self._record_close(pos, float(result.get("exit_price") or 0), "Tiempo máx.")

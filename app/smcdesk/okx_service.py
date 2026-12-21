@@ -281,7 +281,7 @@ class OkxTradingService:
             self._block("position_mismatch", "La posición OKX Demo observada no coincide con la registrada. No se enviarán más órdenes hasta reconciliar."); return
         try: cfg = json.loads(pos.get("config_json") or "{}"); max_hours = float(cfg.get("maxHoras", 48))
         except Exception: max_hours = 48.0
-        if now - int(pos["opened_at"]) >= max_hours * 3600 * 1000:
+        if max_hours > 0 and now - int(pos["opened_at"]) >= max_hours * 3600 * 1000:
             try:
                 result = adapter.close_position(inst, client_base=pos["base"] + "time"); self._record_close(pos, float(result.get("exit_price") or 0), "Tiempo máx."); self._log("info", "okx.time_exit", "Posición OKX Demo cerrada por tiempo máximo con reduceOnly confirmado.")
             except OkxError as exc:

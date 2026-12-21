@@ -347,7 +347,7 @@ function renderDashboard(data) {
   }
 
   // Configuración y señal
-  $('sum-risk').textContent = `${nf2.format(cfg.riesgoPct)} %`; $('sum-apal').textContent = `${cfg.apal}x`; $('sum-hours').textContent = `${cfg.maxHoras} h`; $('sum-tp').textContent = cfg.modoTP;
+  $('sum-risk').textContent = `${nf2.format(cfg.riesgoPct)} %`; $('sum-apal').textContent = `${cfg.apal}x`; $('sum-hours').textContent = Number(cfg.maxHoras) === 0 ? 'Sin límite' : `${cfg.maxHoras} h`; $('sum-tp').textContent = cfg.modoTP;
   $('sum-confirm').textContent = cfg.soloChoch ? 'Solo CHoCH' : 'CHoCH o BOS'; $('sum-be').textContent = cfg.usarBE ? `Break-even ${cfg.beR}R` : 'Break-even apagado';
   $('sum-version').textContent = `v${data.config.version}`; $('sum-market').textContent = `${cfg.symbol} · ${cfg.chartTf} → ${cfg.htfTf}`;
   $('pending-notice').hidden = !data.config.pending_for_next_trade;

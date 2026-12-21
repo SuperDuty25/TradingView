@@ -30,6 +30,7 @@ def run(data, changes: dict[str, Any] | None = None, *, base: dict[str, Any] | N
     """Ejecuta el motor original con la temporalidad indicada. Entra en apertura siguiente, cobra comisión/slippage."""
     cfg = dict(sb.DEF); cfg.update(DEFAULTS); cfg.update(base or {}); cfg.update(changes or {})
     validate_config({**DEFAULTS, **{k: cfg[k] for k in DEFAULTS if k in cfg}})
+    if int(cfg.get("maxHoras", 48)) == 0: cfg["maxHoras"] = 1_000_000_000  # sin límite; el motor original necesita un entero positivo
     sb.H4_MS = interval_ms(cfg["htfTf"])
     def aggregate_from_arrays(t, o, h, l, c):
         bars = [Bar(t[i], o[i], h[i], l[i], c[i], 0.0) for i in range(len(t))]

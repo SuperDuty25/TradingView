@@ -80,7 +80,7 @@ FIELDS: list[dict[str, Any]] = [
     _field("usarBE", "Mover stop a break-even", GROUPS[5], "bool", False, help="Apagado en el baseline. Se evalúa al cerrar una vela si el máximo/mínimo alcanzó el umbral."),
     _field("beR", "Activar break-even al alcanzar (R)", GROUPS[5], "float", 1.0, min=0.25, max=20.0, step=0.25, help="Umbral de beneficio favorable en múltiplos del riesgo inicial."),
     _field("beOff", "Colchón del break-even (× riesgo)", GROUPS[5], "float", 0.0, min=0.0, max=10.0, step=0.05, help="0 coloca el stop en la entrada; no cubre comisiones ni huecos."),
-    _field("maxHoras", "Duración máxima de la operación (horas)", GROUPS[5], "int", 48, min=1, max=720, help="En paper se mide desde el llenado; al cumplirse se cierra a mercado en el siguiente tick disponible."),
+    _field("maxHoras", "Duración máxima de la operación (horas)", GROUPS[5], "int", 48, min=0, max=720, help="0 = SIN LÍMITE: la posición solo se cierra por SL, TP o cierre manual. Con 1–720 se cierra a mercado al alcanzar esas horas desde el llenado."),
     _field("dirOp", "Dirección permitida", GROUPS[6], "select", "Ambas", options=["Ambas", "Solo largos", "Solo cortos"], help="Restringe las órdenes paper; no cambia el cálculo de señales."),
     _field("riesgoPct", "Riesgo planificado por operación (% del capital)", GROUPS[6], "float", 1.0, min=0.1, max=10.0, step=0.1, help="El tamaño se calcula para perder aproximadamente este porcentaje si se toca el stop. No multiplica el riesgo por el apalancamiento."),
     _field("apal", "Apalancamiento máximo por posición (x)", GROUPS[6], "int", 5, min=1, max=50, help="Es un TOPE de nocional y un filtro de liquidez, no un nivel efectivo forzado. El baseline original usa 5x; la rejilla 10x–50x se estudia por separado."),
