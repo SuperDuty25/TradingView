@@ -13,7 +13,7 @@ from typing import Any, Callable
 
 from . import APP_NAME, __version__
 from .config import ConfigError, config_hash, merge_config, validate_config
-from .market import MarketError, fetch_klines, fetch_recent
+from .market import MarketError, fetch_klines, fetch_recent, paper_feed_label
 from .storage import Storage, now_ms
 from .strategy import Bar, scan_signals
 
@@ -155,10 +155,11 @@ class TradingService:
                 if not bars:
                     raise MarketError("El historial inicial llegó vacío.")
                 self._install_history(symbol, tf, bars)
-                self.market.update(connected=True, connecting=False, error=None, feed="Datos públicos en vivo · REST cada 2 s")
+                source = paper_feed_label()
+                self.market.update(connected=True, connecting=False, error=None, feed="Datos públicos en vivo · REST cada 2 s", source=source)
                 backoff = 1.0
                 self._last_market_error = ""
-                self._log("info", "market.connected", f"Datos públicos de Binance USDⓈ-M conectados · {symbol} · {tf}.")
+                self._log("info", "market.connected", f"Datos públicos de {source} conectados · {symbol} · {tf}.")
                 self.publish()
                 while not self._closing:
                     await asyncio.sleep(poll_seconds)
@@ -171,15 +172,18 @@ class TradingService:
             except Exception as exc:
                 msg = f"{type(exc).__name__}: {exc}"[:350]
                 self.market.update(connected=False, connecting=False, error=msg, feed="Sin conexión · reintentando")
-                now = time.time()
-                if msg != self._last_market_error or now - self._last_market_error_log > 60:
-                    self._log("warning", "market.error", f"Sin datos en vivo: {msg}. El bot reintenta automáticamente.")
-                    self._last_market_error = msg
-                    self._last_market_error_log = now
+                self._note_market_error(msg)
                 self.publish()
             if not self._closing:
                 await asyncio.sleep(backoff)
                 backoff = min(backoff * 2, 15.0)
+
+    def _note_market_error(self, message: str) -> None:
+        """Un incidente se registra una vez; los reintentos silenciosos no llenan Actividad."""
+        if message == self._last_market_error:
+            return
+        self._last_market_error = message
+        self._log("warning", "market.error", f"Sin datos en vivo: {message}. Se reintentará automáticamente y se avisará una sola vez por incidente.")
 
     def _install_history(self, symbol: str, tf: str, bars: list[Bar]) -> None:
         clean: list[Bar] = []

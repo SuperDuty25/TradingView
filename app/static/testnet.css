@@ -507,3 +507,12 @@ html[data-theme="light"] .panel-menu { box-shadow:0 24px 60px rgba(8,44,34,.18);
 @media (prefers-reduced-motion:reduce) { .ov-art-svg .volbar,.ov-art-svg .last-dot,.ov-art-svg .last-ring,.ov-art-scan { animation:none !important; } .ov-art-svg .candle { animation:none !important; transform:none !important; opacity:1 !important; } }
 
 .ov-art-glow { z-index:1; }
+
+/* iPhone/PWA: la barra inferior debe crecer con el safe-area, nunca recortarse */
+@media (max-width:900px) {
+  .sidebar { height:auto; min-height:65px; padding-bottom:calc(7px + env(safe-area-inset-bottom, 0px)); padding-left:calc(15px + env(safe-area-inset-left, 0px)); padding-right:calc(15px + env(safe-area-inset-right, 0px)); }
+  .nav { min-height:49px; }
+  .nav-item { flex-shrink:1; min-width:0; }
+  .content { padding-bottom:calc(100px + env(safe-area-inset-bottom, 0px)); }
+  .toasts { bottom:calc(86px + env(safe-area-inset-bottom, 0px)); }
+}

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -151,3 +152,62 @@ def fetch_chart(symbol: str, interval: str, limit: int = 500, timeout: int = 10,
     try: return _chart_from_okx(symbol, interval, limit, timeout)
     except MarketError as exc: errors.append(str(exc))
     raise MarketError("No se pudo cargar el gráfico desde Binance ni OKX: " + " | ".join(errors))
+
+
+# --------------------------------------------------- feed público del motor paper
+_PAPER_FEED = {"source": "binance", "label": "Binance USDⓈ-M · futuros perpetuos", "retry_after": 0.0}
+_PAPER_LABELS = {"binance": "Binance USDⓈ-M · futuros perpetuos", "okx": "OKX SWAP · velas públicas"}
+
+
+def paper_feed_label() -> str:
+    """Nombre del proveedor público que alimentó por última vez el motor paper."""
+    return str(_PAPER_FEED.get("label") or _PAPER_LABELS["binance"])
+
+
+def _paper_provider_order() -> list[str]:
+    mode = (os.environ.get("SMC_PAPER_FEED_PROVIDER") or os.environ.get("SMC_CHART_PROVIDER") or "auto").strip().lower()
+    if mode == "okx": return ["okx"]
+    if mode == "binance": return ["binance"]
+    # Tras un fallo de geobloqueo, no insistir a Binance cada 2 s; reintentarlo cada 5 min.
+    return ["okx", "binance"] if float(_PAPER_FEED.get("retry_after") or 0) > time.time() else ["binance", "okx"]
+
+
+def fetch_paper_klines(symbol: str, interval: str, limit: int = 1500, timeout: int = 15) -> list[Bar]:
+    """Historial del motor paper; usa el proveedor configurado y cae a OKX si Binance falla."""
+    errors: list[str] = []
+    for provider in _paper_provider_order():
+        try:
+            if provider == "okx":
+                candles = _chart_from_okx(symbol, interval, min(int(limit), 300), timeout)
+                bars = [Bar(int(c["time"]) * 1000, float(c["open"]), float(c["high"]), float(c["low"]), float(c["close"]), float(c.get("volume") or 0)) for c in candles if c.get("closed")]
+                if not bars: raise MarketError("OKX no devolvió velas cerradas para el motor paper.")
+                result = bars
+            else:
+                result = fetch_klines(symbol, interval, limit, timeout)
+            _PAPER_FEED.update(source=provider, label=_PAPER_LABELS[provider])
+            if provider == "binance": _PAPER_FEED["retry_after"] = 0.0
+            return result
+        except MarketError as exc:
+            errors.append(f"{provider}: {exc}")
+            if provider == "binance": _PAPER_FEED["retry_after"] = time.time() + 300.0
+    raise MarketError("No se pudo cargar el feed público. " + " | ".join(errors))
+
+
+def fetch_paper_recent(symbol: str, interval: str, limit: int = 6, timeout: int = 10) -> list[dict[str, Any]]:
+    """Velas recientes del motor paper, con el mismo fallback público Binance → OKX."""
+    errors: list[str] = []
+    for provider in _paper_provider_order():
+        try:
+            if provider == "okx":
+                candles = _chart_from_okx(symbol, interval, max(2, min(int(limit), 300)), timeout)
+                if not candles: raise MarketError("OKX no devolvió velas recientes para el motor paper.")
+                result = [{"s": symbol, "i": interval, "t": int(c["time"]) * 1000, "o": str(c["open"]), "h": str(c["high"]), "l": str(c["low"]), "c": str(c["close"]), "v": str(c.get("volume") or 0), "x": bool(c.get("closed"))} for c in candles]
+            else:
+                result = fetch_recent(symbol, interval, limit, timeout)
+            _PAPER_FEED.update(source=provider, label=_PAPER_LABELS[provider])
+            if provider == "binance": _PAPER_FEED["retry_after"] = 0.0
+            return result
+        except MarketError as exc:
+            errors.append(f"{provider}: {exc}")
+            if provider == "binance": _PAPER_FEED["retry_after"] = time.time() + 300.0
+    raise MarketError("No se pudo actualizar el feed público. " + " | ".join(errors))

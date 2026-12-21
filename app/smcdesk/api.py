@@ -18,7 +18,7 @@ from pydantic import BaseModel, ConfigDict
 from . import APP_NAME, __version__
 from . import auth
 from .config import ConfigError, public_schema
-from .market import MarketError, chart_source_label, fetch_chart, fetch_klines
+from .market import MarketError, chart_source_label, fetch_chart, fetch_klines, fetch_paper_klines, fetch_paper_recent
 from .okx_service import OkxTradingService
 from .okx_live_service import OkxLiveTradingService
 from .binance_live_service import BinanceLiveTradingService
@@ -116,7 +116,10 @@ def create_app(
         data_dir = os.environ.get("SMC_DATA_DIR") or os.environ.get("RAILWAY_VOLUME_MOUNT_PATH") or (APP_DIR / "var")
     db_path = Path(data_dir) / "smc_control.sqlite3"
     store = Storage(db_path)
-    service = TradingService(store, auto_market=auto_market, fetch=fetch, ws_connect=ws_connect)
+    if fetch is fetch_klines:
+        service = TradingService(store, auto_market=auto_market, fetch=fetch_paper_klines, fetch_recent=fetch_paper_recent, ws_connect=ws_connect)
+    else:
+        service = TradingService(store, auto_market=auto_market, fetch=fetch, ws_connect=ws_connect)
     real_account = RealAccountService(store)
     testnet = TestnetTradingService(store, auto_market=auto_market)
     okx = OkxTradingService(store, auto_market=auto_market)
