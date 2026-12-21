@@ -26,7 +26,7 @@
    - `DESDIBOT_HOST=0.0.0.0` (opcional; el comando de inicio ya lo fija).
    - No configurar `PORT` manualmente: Railway lo inyecta.
 5. Dejar **una sola réplica**. El `railway.json` ya fija `numReplicas: 1`; no escalar mientras el bot esté armado. Varias réplicas podrían duplicar órdenes Demo.
-6. Abrir el dominio público HTTPS de Railway. El acceso del administrador es con usuario `admin` y la contraseña de `DESDIBOT_ADMIN_PASSWORD`. Desde **Usuarios y mi cuenta** puede crear las demás cuentas y asignarles una contraseña temporal.
+6. Abrir el dominio público HTTPS de Railway. El acceso del administrador es con usuario `admin` y la contraseña de `DESDIBOT_ADMIN_PASSWORD`. Desde **Administración de usuarios** (tarjeta de cuenta del lateral) puede crear las demás cuentas y asignarles una contraseña temporal.
 
 ## Después del despliegue
 

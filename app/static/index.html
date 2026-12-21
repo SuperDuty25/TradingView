@@ -9,14 +9,14 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" id="favicon" type="image/png" href="/brand/favicon-light.png">
   <link rel="apple-touch-icon" href="/icons/icon-180.png">
-  <script src="/theme-init.js?v=0.14.0"></script>
-  <link rel="stylesheet" href="/styles.css?v=0.14.0">
-  <link rel="stylesheet" href="/theme.css?v=0.14.0">
-  <link rel="stylesheet" href="/testnet.css?v=0.14.0">
-  <link rel="stylesheet" href="/account.css?v=0.14.0">
+  <script src="/theme-init.js?v=0.14.1"></script>
+  <link rel="stylesheet" href="/styles.css?v=0.14.1">
+  <link rel="stylesheet" href="/theme.css?v=0.14.1">
+  <link rel="stylesheet" href="/testnet.css?v=0.14.1">
+  <link rel="stylesheet" href="/account.css?v=0.14.1">
   <script src="/vendor/lightweight-charts.js" defer></script>
-  <script src="/chart.js?v=0.14.0" defer></script>
-  <script src="/app.js?v=0.14.0" defer></script>
+  <script src="/chart.js?v=0.14.1" defer></script>
+  <script src="/app.js?v=0.14.1" defer></script>
 </head>
 <body>
   <noscript>Necesitas JavaScript para usar este panel.</noscript>
@@ -31,13 +31,13 @@
     <div class="auth-glow auth-glow-two"></div>
     <div class="auth-layout">
       <div class="auth-story">
-        <div class="brand brand-large">
+        <a class="brand brand-large brand-reload" href="/" data-reload-app aria-label="Recargar la página de DesDiBot" title="Recargar página">
           <span class="brand-logo" role="img" aria-label="DesDiBot">
             <img class="logo-for-light" src="/brand/desdibot-wordmark-light.png" alt="">
             <img class="logo-for-dark" src="/brand/desdibot-wordmark-dark.png" alt="">
           </span>
           <span class="brand-sub">Estructura · liquidez · disciplina</span>
-        </div>
+        </a>
         <p class="auth-kicker">Tu operativa, bajo control.</p>
         <h1>Decisiones claras.<br><span>Riesgo primero.</span></h1>
         <p class="auth-lead">Configura tu estrategia, observa el mercado en vivo y controla tus cuentas desde cualquier pantalla. Empieza en <strong>DEMO · PAPER</strong> o conecta tus propias credenciales cuando lo decidas.</p>
@@ -86,13 +86,13 @@
   <!-- Aplicación instalable -->
   <div id="app-shell" class="app-shell" hidden>
     <aside class="sidebar">
-      <div class="brand">
+      <a class="brand brand-reload" href="/" data-reload-app aria-label="Recargar la página de DesDiBot" title="Recargar página">
         <span class="brand-logo" role="img" aria-label="DesDiBot">
           <img class="logo-for-light" src="/brand/desdibot-wordmark-light.png" alt="">
           <img class="logo-for-dark" src="/brand/desdibot-wordmark-dark.png" alt="">
         </span>
         <span class="brand-sub">Trading con disciplina</span>
-      </div>
+      </a>
       <button class="sidebar-mode mode-launch" id="btn-mode-sidebar" type="button" aria-haspopup="dialog" title="Ir al resumen multicuenta">
         <span class="status-pill paper-pill"><i class="paper-dot"></i> <span id="sidebar-mode-label">MULTICUENTA</span></span>
         <span class="sidebar-mode-note">Vista global · 4 cuentas</span>
@@ -116,15 +116,15 @@
       <div class="sidebar-foot">
         <div class="local-status"><span class="pulse-dot" id="sidebar-feed-dot"></span><div><strong id="sidebar-feed-label">Conectando mercado…</strong><span id="sidebar-feed-copy">Solo precios · no opera</span></div></div>
         <button id="btn-install" class="text-btn accent" type="button" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M8 11l4 4 4-4M5 19h14"/></svg> Instalar como app</button>
-        <button id="btn-account" class="text-btn account-link" type="button" title="Abrir mi cuenta y la gestión de usuarios"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.2"/><path d="M5 20c.7-3.5 3.2-5.5 7-5.5s6.3 2 7 5.5"/></svg> <span id="sidebar-username">—</span> · <span id="btn-account-label">Mi cuenta</span></button>
+        <button id="btn-account" class="account-link" type="button" aria-haspopup="dialog" aria-controls="access-dialog" title="Abrir mi cuenta y la administración de usuarios"><span class="account-avatar" id="sidebar-avatar" aria-hidden="true">A</span><span class="account-details"><strong id="sidebar-username">—</strong><small id="btn-account-label">Cuenta y seguridad</small></span><svg class="account-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
         <button id="btn-logout" class="text-btn" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"/></svg> Cerrar sesión</button>
-        <span class="version-line" id="sidebar-version">DesDiBot · v0.14.0</span>
+        <span class="version-line" id="sidebar-version">DesDiBot · v0.14.1</span>
       </div>
     </aside>
 
     <div class="workspace">
       <header class="topbar">
-        <div class="mobile-brand"><span class="brand-logo" role="img" aria-label="DesDiBot"><img class="logo-for-light" src="/brand/desdibot-wordmark-light.png" alt=""><img class="logo-for-dark" src="/brand/desdibot-wordmark-dark.png" alt=""></span></div>
+        <a class="mobile-brand brand-reload" href="/" data-reload-app aria-label="Recargar la página de DesDiBot" title="Recargar página"><span class="brand-logo" role="img" aria-label="DesDiBot"><img class="logo-for-light" src="/brand/desdibot-wordmark-light.png" alt=""><img class="logo-for-dark" src="/brand/desdibot-wordmark-dark.png" alt=""></span></a>
         <div class="topbar-title"><span class="eyebrow" id="page-eyebrow">CENTRO DE CONTROL</span><h1 id="page-title">Resumen</h1></div>
         <div class="topbar-right">
           <button id="btn-theme" class="theme-toggle" type="button" aria-label="Cambiar a modo claro" title="Modo claro">
@@ -136,7 +136,7 @@
             <div id="panel-menu" class="panel-menu" role="menu" aria-label="Panel y cuentas" hidden>
               <div class="panel-menu-head"><span class="eyebrow">ACCESO RÁPIDO</span><strong>Panel y cuentas</strong><small>Elige a dónde quieres entrar</small></div>
               <button type="button" class="pm-item pm-home" role="menuitem" data-goto="dashboard"><span class="pm-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg></span><span class="pm-copy"><small>CENTRO DE CONTROL</small><strong>Resumen</strong></span><span class="pm-arrow" aria-hidden="true">→</span></button>
-              <button type="button" class="pm-item pm-account" id="pm-account" role="menuitem"><span class="pm-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.2"/><path d="M5 20c.7-3.5 3.2-5.5 7-5.5s6.3 2 7 5.5"/></svg></span><span class="pm-copy"><small id="pm-account-eyebrow">MI CUENTA</small><strong id="pm-account-label">Cuenta y seguridad</strong></span><span class="pm-arrow" aria-hidden="true">→</span></button>
+              <button type="button" class="pm-item pm-account" id="pm-account" role="menuitem"><span class="pm-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.2"/><path d="M5 20c.7-3.5 3.2-5.5 7-5.5s6.3 2 7 5.5"/></svg></span><span class="pm-copy"><small id="pm-account-eyebrow">MI CUENTA</small><strong id="pm-account-label">Seguridad de mi cuenta</strong></span><span class="pm-arrow" aria-hidden="true">→</span></button>
               <div class="pm-sep"><span>EXCHANGES Y ENTORNOS</span></div>
               <button type="button" class="pm-item" role="menuitem" data-goto="okx" data-venue="okx-demo"><span class="pm-icon okx"><i class="pm-logo okx"></i></span><span class="pm-copy"><small>OKX · DEMO</small><strong>OKX - Demo</strong></span><span class="pm-pill pm-demo">FICTICIO</span><span class="pm-arrow" aria-hidden="true">→</span></button>
               <button type="button" class="pm-item" role="menuitem" data-goto="okx" data-venue="okx-real"><span class="pm-icon okx"><i class="pm-logo okx"></i></span><span class="pm-copy"><small>OKX · CUENTA REAL</small><strong>OKX - Cuenta Real</strong></span><span class="pm-pill pm-real">DINERO REAL</span><span class="pm-arrow" aria-hidden="true">→</span></button>

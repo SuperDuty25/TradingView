@@ -1259,6 +1259,9 @@ function initTheme() { updateThemeControls(activeTheme()); }
 
 /* ---------------------------------------------------------------- arranque */
 function bindEvents() {
+  for (const link of document.querySelectorAll('[data-reload-app]')) {
+    link.addEventListener('click', (event) => { event.preventDefault(); window.location.reload(); });
+  }
   $('btn-theme').addEventListener('click', toggleTheme);
   $('btn-theme-auth').addEventListener('click', toggleTheme);
   bindPasswordEyes();
@@ -1624,10 +1627,14 @@ function passwordProblem(password, confirmation = null) {
 function renderSessionUser() {
   const user = state.user; if (!user) return;
   const isAdmin = user.role === 'admin';
+  $('sidebar-avatar').textContent = user.username.slice(0, 1).toUpperCase();
   $('sidebar-username').textContent = user.username;
-  $('btn-account-label').textContent = isAdmin ? 'Usuarios y mi cuenta' : 'Mi cuenta';
+  $('btn-account-label').textContent = isAdmin ? 'Administración de usuarios' : 'Mi cuenta';
+  const accountTitle = isAdmin ? 'Abrir administración de usuarios y seguridad de la cuenta' : 'Abrir mi cuenta y cambiar mi contraseña';
+  $('btn-account').title = accountTitle;
+  $('btn-account').setAttribute('aria-label', `${accountTitle} (${user.username})`);
   $('pm-account-eyebrow').textContent = isAdmin ? 'ADMINISTRACIÓN' : 'MI CUENTA';
-  $('pm-account-label').textContent = isAdmin ? 'Usuarios y mi cuenta' : 'Cuenta y seguridad';
+  $('pm-account-label').textContent = isAdmin ? 'Administración de usuarios' : 'Seguridad de mi cuenta';
   $('access-avatar').textContent = user.username.slice(0, 1).toUpperCase();
   $('access-username').textContent = `@${user.username}`;
   $('access-role-pill').textContent = isAdmin ? 'ADMIN' : 'USUARIO';
@@ -1658,7 +1665,9 @@ function openAccessDialog({ forced = false } = {}) {
   $('access-eyebrow').textContent = forced ? 'PROTEGE TU CUENTA' : (state.user.role === 'admin' ? 'CUENTA Y ADMINISTRACIÓN' : 'MI CUENTA');
   $('access-copy').textContent = forced
     ? 'El administrador creó tu acceso con una contraseña temporal. Elige una nueva antes de entrar a tu espacio de trabajo.'
-    : 'Gestiona tu contraseña y, si eres administrador, las cuentas de este DesDiBot.';
+    : (state.user.role === 'admin'
+      ? 'Protege tu acceso y administra las cuentas con permiso en este DesDiBot.'
+      : 'Protege tu acceso y actualiza tu contraseña.');
   $('password-section-title').textContent = forced ? 'Elige tu nueva contraseña' : 'Cambiar mi contraseña';
   $('password-section-copy').textContent = forced ? 'Al guardarla entrarás a tu espacio de trabajo; el resto del panel sigue bloqueado hasta entonces.' : 'Se cerrarán tus otras sesiones; esta seguirá activa.';
   $('password-submit-label').textContent = forced ? 'Guardar y entrar' : 'Guardar nueva contraseña';
@@ -1667,7 +1676,6 @@ function openAccessDialog({ forced = false } = {}) {
   renderSessionUser();
   const canManage = state.user.role === 'admin' && !forced;
   $('users-section').hidden = !canManage;
-  if (canManage) $('access-copy').textContent = 'Gestiona tu contraseña y las cuentas de este DesDiBot. Cada usuario tiene su propio espacio aislado.';
   const dialog = $('access-dialog');
   if (!dialog.open) dialog.showModal();
   if (canManage) {

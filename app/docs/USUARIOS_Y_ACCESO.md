@@ -1,4 +1,4 @@
-# Usuarios y acceso en DesDiBot v0.14.0
+# Usuarios y acceso en DesDiBot v0.14.1
 
 ## Qué cambió
 
@@ -18,7 +18,7 @@
 
 Solo un usuario con rol **administrador** ve la sección de usuarios:
 
-1. Pulsa **Usuarios y mi cuenta** en el lateral o abre el menú superior **Panel y cuentas → Usuarios y mi cuenta**.
+1. Pulsa la tarjeta de tu cuenta en el lateral (**Administración de usuarios**, bajo tu nombre) o abre el menú superior **Panel y cuentas → Administración de usuarios**.
 2. Despliega **＋ Crear usuario**, elige nombre de usuario, rol y contraseña temporal; pulsa **Crear usuario**.
 3. La cuenta nueva recibe su propio espacio. Al iniciar sesión con la contraseña temporal, el backend bloquea el resto del panel y muestra **Un último paso** para que elija una contraseña nueva. Hasta cambiarla no puede consultar estado, operar ni administrar.
 
@@ -30,6 +30,7 @@ Solo un usuario con rol **administrador** ve la sección de usuarios:
 - **Restablecer clave:** en la fila del usuario pulsa **Restablecer clave**, escribe dos veces una temporal y guarda. Todas sus sesiones se cierran y deberá cambiarla al volver a entrar. No se puede ver la contraseña existente.
 - **Desactivar / Activar:** desactivar cierra sus sesiones y le impide entrar. Sus datos se conservan. La cuenta no se elimina desde la interfaz.
 - **Mi cuenta:** cualquier persona puede cambiar su propia contraseña. Se exige la actual; las demás sesiones de esa persona se cierran y la sesión en uso continúa activa.
+- **Logo recargable (v0.14.1):** pulsar el logotipo DesDiBot en el acceso, el lateral de escritorio o la cabecera móvil recarga la página y conserva la vista actual. En el lateral, la cuenta se presenta como tarjeta con avatar, usuario y subtítulo; en móvil la entrada está en el menú superior.
 
 ## Aislamiento y operación
 

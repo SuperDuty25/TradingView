@@ -6,8 +6,21 @@
 html[data-theme="light"] .auth-card .auth-identity:focus { border-color: #329685; box-shadow: 0 0 0 3px rgba(8, 127, 108, .09); }
 .auth-card .auth-identity::placeholder { color: #48665d; }
 html[data-theme="light"] .auth-card .auth-identity::placeholder { color: #8aa299; }
-.account-link { justify-content: flex-start; font-weight: 550; color: var(--muted); }
-.account-link .icon { width: 16px; height: 16px; flex: none; }
+
+/* ---------------------------------------------------- logo y tarjeta de cuenta */
+.brand-reload { text-decoration: none; color: inherit; cursor: pointer; }
+.brand-reload:focus-visible { outline: 2px solid var(--mint); outline-offset: 6px; border-radius: 9px; }
+.brand-reload:hover .brand-sub { color: var(--mint); }
+.brand-reload .brand-sub { transition: color .18s; }
+.account-link { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 10px; border: 1px solid var(--line); border-radius: 12px; background: linear-gradient(135deg, rgba(102, 239, 209, .06), rgba(102, 239, 209, .015)); color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: border-color .18s, background .18s; }
+.account-link:hover { border-color: rgba(102, 239, 209, .32); background: rgba(102, 239, 209, .08); }
+.account-link:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
+.account-avatar { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px; background: linear-gradient(135deg, #80f3d9, #36d7b1); color: #05231c; font-size: 12.5px; font-weight: 750; text-transform: uppercase; box-shadow: 0 6px 16px rgba(37, 207, 164, .13); }
+.account-details { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1; }
+.account-details strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-size: 12px; font-weight: 650; line-height: 1.35; }
+.account-details small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--faint); font-size: 9.5px; font-weight: 500; line-height: 1.35; }
+.account-chevron { flex: none; width: 15px; height: 15px; fill: none; stroke: var(--faint); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transition: transform .18s, stroke .18s; }
+.account-link:hover .account-chevron { transform: translateX(2px); stroke: var(--mint); }
 .pm-account .pm-icon svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 
 /* ------------------------------------------------------- diálogo de cuenta */
@@ -86,7 +99,13 @@ html[data-theme="light"] .auth-card .auth-identity::placeholder { color: #8aa299
 .user-create form { padding: 13px; }
 
 /* --------------------------------------------------------- tema claro */
-html[data-theme="light"] .account-link { color: #45685b; }
+html[data-theme="light"] .brand-reload:hover .brand-sub { color: var(--mint); }
+html[data-theme="light"] .account-link { color: var(--text); border-color: #cfdfd7; background: linear-gradient(135deg, #f8fcfa, #eff7f3); }
+html[data-theme="light"] .account-link:hover { border-color: #9dc9b9; background: #eaf5f0; }
+html[data-theme="light"] .account-avatar { color: #04251c; }
+html[data-theme="light"] .account-details small { color: #68857a; }
+html[data-theme="light"] .account-chevron { stroke: #68857a; }
+html[data-theme="light"] .account-link:hover .account-chevron { stroke: #087563; }
 html[data-theme="light"] .access-identity, html[data-theme="light"] .user-row { background: #f3f9f6; border-color: #d3e2da; }
 html[data-theme="light"] .access-close { background: #eff6f2; color: #4d6f62; border-color: #c9dcd2; }
 html[data-theme="light"] .access-close:hover { background: #e4f0ea; color: #173d30; }
