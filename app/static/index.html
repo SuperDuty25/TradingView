@@ -9,13 +9,13 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" id="favicon" type="image/png" href="/brand/favicon-light.png">
   <link rel="apple-touch-icon" href="/icons/icon-180.png">
-  <script src="/theme-init.js?v=0.13.0"></script>
-  <link rel="stylesheet" href="/styles.css?v=0.13.0">
-  <link rel="stylesheet" href="/theme.css?v=0.13.0">
-  <link rel="stylesheet" href="/testnet.css?v=0.13.0">
+  <script src="/theme-init.js?v=0.13.1"></script>
+  <link rel="stylesheet" href="/styles.css?v=0.13.1">
+  <link rel="stylesheet" href="/theme.css?v=0.13.1">
+  <link rel="stylesheet" href="/testnet.css?v=0.13.1">
   <script src="/vendor/lightweight-charts.js" defer></script>
-  <script src="/chart.js?v=0.13.0" defer></script>
-  <script src="/app.js?v=0.13.0" defer></script>
+  <script src="/chart.js?v=0.13.1" defer></script>
+  <script src="/app.js?v=0.13.1" defer></script>
 </head>
 <body>
   <noscript>Necesitas JavaScript para usar este panel.</noscript>
@@ -114,7 +114,7 @@
         <div class="local-status"><span class="pulse-dot" id="sidebar-feed-dot"></span><div><strong id="sidebar-feed-label">Conectando mercado…</strong><span id="sidebar-feed-copy">Solo precios · no opera</span></div></div>
         <button id="btn-install" class="text-btn accent" type="button" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M8 11l4 4 4-4M5 19h14"/></svg> Instalar como app</button>
         <button id="btn-logout" class="text-btn" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"/></svg> Cerrar sesión</button>
-        <span class="version-line" id="sidebar-version">DesDiBot · v0.13.0</span>
+        <span class="version-line" id="sidebar-version">DesDiBot · v0.13.1</span>
       </div>
     </aside>
 
@@ -508,7 +508,7 @@
         </section>
         <!-- OKX DEMO: cuenta ficticia separada, proveedor activo por defecto -->
         <section id="view-okx" class="view" hidden aria-labelledby="page-title">
-          <div class="venue-switch" role="tablist" aria-label="Cuenta OKX"><button type="button" class="venue-tab active" id="venue-okx-demo" data-okx-venue="demo" role="tab" aria-selected="true">OKX Demo · BT</button><button type="button" class="venue-tab venue-real" id="venue-okx-real" data-okx-venue="real" role="tab" aria-selected="false">OKX Cuenta Real <span>DINERO REAL</span></button></div>
+          <div class="venue-switch" role="tablist" aria-label="Cuenta OKX"><button type="button" class="venue-tab active" id="venue-okx-demo" data-okx-venue="demo" role="tab" aria-selected="true">OKX Demo · BT</button><button type="button" class="venue-tab venue-real" id="venue-okx-real" data-okx-venue="real" role="tab" aria-selected="false">OKX Real <span>DINERO REAL</span></button></div>
           <div id="okx-surface-demo" class="venue-surface">
           <div class="view-intro testnet-intro">
             <div><div class="testnet-kicker"><span class="testnet-chip okx-chip">OKX DEMO TRADING</span><span>DINERO FICTICIO · SWAP LINEAL USDT</span></div><h2>OKX BT</h2><p>Backtesting (BT) con dinero ficticio sobre OKX Demo Trading. El bot opera contratos SWAP de OKX con dinero ficticio y credenciales propias del entorno Demo. No usa tu cuenta real ni las claves de Binance.</p></div>
@@ -586,7 +586,7 @@
         <!-- TESTNET: cuenta ficticia separada de Demo y de la cuenta real -->
 
         <section id="view-testnet" class="view" hidden aria-labelledby="page-title">
-          <div class="venue-switch" role="tablist" aria-label="Cuenta Binance"><button type="button" class="venue-tab active" id="venue-binance-bt" data-binance-venue="bt" role="tab" aria-selected="true">Binance BT · Testnet</button><button type="button" class="venue-tab" id="venue-binance-real" data-binance-venue="real" role="tab" aria-selected="false">Binance Cuenta Real <span>DINERO REAL</span></button></div>
+          <div class="venue-switch" role="tablist" aria-label="Cuenta Binance"><button type="button" class="venue-tab active" id="venue-binance-bt" data-binance-venue="bt" role="tab" aria-selected="true">Binance BT · Testnet</button><button type="button" class="venue-tab venue-real" id="venue-binance-real" data-binance-venue="real" role="tab" aria-selected="false">Binance Real <span>DINERO REAL</span></button></div>
           <div id="binance-surface-bt" class="venue-surface">
           <div class="tn-provider-note" id="binance-paused-note"><strong>Binance Futures Testnet está pausado.</strong><span>Se conservan tus credenciales y configuración para futuros casos, pero el exchange activo es OKX Demo. No se enviarán órdenes a Binance mientras esté pausado.</span><button id="btn-binance-use-okx" class="btn btn-subtle" type="button">Volver a OKX Demo</button></div>
           <div class="view-intro testnet-intro">

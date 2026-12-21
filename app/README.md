@@ -1,6 +1,6 @@
 # DesDiBot · MVP de trading y análisis local
 
-**Versión 0.13.0 · Binance USDⓈ-M Cuenta Real con ejecutor protegido aislado y confirmación explícita · OKX Real · interfaz de 6 pestañas y dashboard multicuenta · overlay de posición en gráfico · mercado público neutral**
+**Versión 0.13.1 · pestañas OKX Real / Binance Real con insignia DINERO REAL separada · OKX Real y Binance Real con ejecutores aislados, confirmación, límites y protecciones · interfaz de 6 pestañas y overlay de posición**
 
 DesDiBot es una PWA instalable para configurar, iniciar, detener y observar el bot desde escritorio o móvil, con un gráfico de velas profesional, indicadores y herramientas de dibujo. El backend vive en tu computadora; los precios del gráfico y del feed son públicos de **Binance USDⓈ-M perpetuos**, pero las órdenes, comisiones, saldo y resultado son **simulados en Demo**.
 
