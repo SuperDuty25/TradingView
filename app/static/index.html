@@ -9,13 +9,13 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" id="favicon" type="image/png" href="/brand/favicon-light.png">
   <link rel="apple-touch-icon" href="/icons/icon-180.png">
-  <script src="/theme-init.js?v=0.11.1"></script>
-  <link rel="stylesheet" href="/styles.css?v=0.11.1">
-  <link rel="stylesheet" href="/theme.css?v=0.11.1">
-  <link rel="stylesheet" href="/testnet.css?v=0.11.1">
+  <script src="/theme-init.js?v=0.11.2"></script>
+  <link rel="stylesheet" href="/styles.css?v=0.11.2">
+  <link rel="stylesheet" href="/theme.css?v=0.11.2">
+  <link rel="stylesheet" href="/testnet.css?v=0.11.2">
   <script src="/vendor/lightweight-charts.js" defer></script>
-  <script src="/chart.js?v=0.11.1" defer></script>
-  <script src="/app.js?v=0.11.1" defer></script>
+  <script src="/chart.js?v=0.11.2" defer></script>
+  <script src="/app.js?v=0.11.2" defer></script>
 </head>
 <body>
   <noscript>Necesitas JavaScript para usar este panel.</noscript>
@@ -114,7 +114,7 @@
         <div class="local-status"><span class="pulse-dot" id="sidebar-feed-dot"></span><div><strong id="sidebar-feed-label">Conectando…</strong><span>Binance USDⓈ-M · público</span></div></div>
         <button id="btn-install" class="text-btn accent" type="button" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M8 11l4 4 4-4M5 19h14"/></svg> Instalar como app</button>
         <button id="btn-logout" class="text-btn" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"/></svg> Cerrar sesión</button>
-        <span class="version-line" id="sidebar-version">DesDiBot · v0.11.1</span>
+        <span class="version-line" id="sidebar-version">DesDiBot · v0.11.2</span>
       </div>
     </aside>
 
@@ -191,10 +191,93 @@
               <div class="ov-facts"><span><i class="ov-dot"></i> Activo <b id="ov-asset">—</b></span><span>Señal <b id="ov-signal-tf">—</b></span><span>Contexto <b id="ov-htf">—</b></span><span>Riesgo por trade <b id="ov-risk-top">—</b></span></div>
             </div>
             <div class="ov-visual" aria-hidden="true">
-              <div class="ov-visual-top"><span><i></i> FLUJO DE MERCADO</span><span id="ov-visual-code">DESDIBOT / LIVE DESK</span></div>
+              <div class="ov-visual-top"><span><i></i> VISUAL DE MERCADO</span><span id="ov-visual-code">ILUSTRATIVO · NO ES COTIZACIÓN</span></div>
               <div class="ov-art">
-                <span class="ov-art-grid"></span><span class="ov-art-glow"></span><span class="ov-art-scan"></span>
-                <i class="up"></i><i class="up"></i><i class="down"></i><i class="up"></i><i class="down"></i><i class="up"></i><i class="up"></i><i class="down"></i><i class="up"></i><i class="up"></i><i class="down"></i><i class="up"></i><i class="up"></i><i class="down"></i>
+                <svg class="ov-art-svg" viewBox="0 0 520 260" preserveAspectRatio="none" aria-hidden="true">
+                <line class="axis-grid" x1="12" y1="24" x2="510" y2="24"/>
+                <line class="axis-grid" x1="12" y1="58" x2="510" y2="58"/>
+                <line class="axis-grid" x1="12" y1="92" x2="510" y2="92"/>
+                <line class="axis-grid" x1="12" y1="126" x2="510" y2="126"/>
+                <line class="axis-grid" x1="12" y1="160" x2="510" y2="160"/>
+                <line class="axis-grid" x1="12" y1="192" x2="510" y2="192"/>
+                <g class="candle up"><line class="wick" x1="26.4" y1="158.6" x2="26.4" y2="190.8" stroke="#38d8ad"/><rect class="body" x="22.6" y="167.4" width="7.6" height="11.6" rx="1.1" fill="#38d8ad"/></g>
+                <g class="candle down"><line class="wick" x1="39.1" y1="157.1" x2="39.1" y2="184.8" stroke="#ff6b80"/><rect class="body" x="35.3" y="167.4" width="7.6" height="13.3" rx="1.1" fill="#ff6b80"/></g>
+                <g class="candle up"><line class="wick" x1="51.8" y1="159.8" x2="51.8" y2="192.0" stroke="#38d8ad"/><rect class="body" x="48.0" y="162.1" width="7.6" height="18.6" rx="1.1" fill="#38d8ad"/></g>
+                <g class="candle down"><line class="wick" x1="64.6" y1="150.6" x2="64.6" y2="182.3" stroke="#ff6b80"/><rect class="body" x="60.8" y="162.1" width="7.6" height="13.1" rx="1.1" fill="#ff6b80"/></g>
+                <g class="candle up"><line class="wick" x1="77.3" y1="145.7" x2="77.3" y2="184.3" stroke="#38d8ad"/><rect class="body" x="73.5" y="155.5" width="7.6" height="19.7" rx="1.1" fill="#38d8ad"/></g>
+                <g class="candle up"><line class="wick" x1="90.1" y1="128.9" x2="90.1" y2="167.7" stroke="#38d8ad"/><rect class="body" x="86.3" y="129.0" width="7.6" height="26.4" rx="1.1" fill="#38d8ad"/></g>
+                <g class="candle down"><line class="wick" x1="102.8" y1="121.3" x2="102.8" y2="138.7" stroke="#ff6b80"/><rect class="body" x="99.0" y="129.0" width="7.6" height="5.4" rx="1.1" fill="#ff6b80"/></g>
+                <g class="candle up"><line class="wick" x1="115.5" y1="113.6" x2="115.5" y2="135.7" stroke="#38d8ad"/><rect class="body" x="111.7" y="120.3" width="7.6" height="14.1" rx="1.1" fill="#38d8ad"/></g>
+                <g class="candle down"><line class="wick" x1="128.3" y1="110.8" x2="128.3" y2="135.3" stroke="#ff6b80"/><rect class="body" x="124.5" y="120.3" width="7.6" height="3.2" rx="1.1" fill="#ff6b80"/></g>
+                <g class="candle up"><line class="wick" x1="141.0" y1="114.7" x2="141.0" y2="132.5" stroke="#38d8ad"/><rect class="body" x="137.2" y="116.9" width="7.6" height="6.6" rx="1.1" fill="#38d8ad"/></g>
+                <g class="candle up"><line class="wick" x1="153.7" y1="87.8" x2="153.7" y2="129.2" stroke="#38d8ad"/><rect class="body" x="149.9" y="90.0" width="7.6" height="26.9" rx="1.1" fill="#38d8ad"/></g>
+                <g class="candle up"><line class="wick" x1="166.5" y1="67.9" x2="166.5" y2="97.3" stroke="#38d8ad"/><rect class="body" x="162.7" y="72.4" width="7.6" height="17.6" rx="1.1" fill="#38d8ad"/></g>
+                <g class="candle down"><line class="wick" x1="179.2" y1="66.7" x2="179.2" y2="85.9" stroke="#ff6b80"/><rect class="body" x="175.4" y="72.4" width="7.6" height="3.0" rx="1.1" fill="#ff6b80"/></g>
+                <g class="candle down"><line class="wick" x1="191.9" y1="65.4" x2="191.9" y2="78.4" stroke="#ff6b80"/><rect class="body" x="188.1" y="75.4" width="7.6" height="1.8" rx="1.1" fill="#ff6b80"/></g>
+                <g class="candle up"><line class="wick" x1="204.7" y1="63.3" x2="204.7" y2="78.3" stroke="#38d8ad"/><rect class="body" x="200.9" y="70.0" width="7.6" height="6.1" rx="1.1" fill="#38d8ad"/></g>
+                <g class="candle up"><line class="wick" x1="217.4" y1="63.8" x2="217.4" y2="74.3" stroke="#38d8ad"/><rect class="body" x="213.6" y="65.0" width="7.6" height="4.9" rx="1.1" fill="#38d8ad"/></g>
+                <g class="candle down"><line class="wick" x1="230.2" y1="63.6" x2="230.2" y2="69.8" stroke="#ff6b80"/><rect class="body" x="226.4" y="65.0" width="7.6" height="1.8" rx="1.1" fill="#ff6b80"/></g>
+                <g class="candle up"><line class="wick" x1="242.9" y1="48.8" x2="242.9" y2="72.5" stroke="#38d8ad"/><rect class="body" x="239.1" y="52.7" width="7.6" height="13.8" rx="1.1" fill="#38d8ad"/></g>
+                <g class="candle up"><line class="wick" x1="255.6" y1="31.7" x2="255.6" y2="55.5" stroke="#38d8ad"/><rect class="body" x="251.8" y="43.5" width="7.6" height="9.2" rx="1.1" fill="#38d8ad"/></g>
+                <g class="candle up"><line class="wick" x1="268.4" y1="24.0" x2="268.4" y2="52.4" stroke="#38d8ad"/><rect class="body" x="264.6" y="35.6" width="7.6" height="7.9" rx="1.1" fill="#38d8ad"/></g>
+                <g class="candle down"><line class="wick" x1="281.1" y1="25.3" x2="281.1" y2="56.4" stroke="#ff6b80"/><rect class="body" x="277.3" y="35.6" width="7.6" height="16.9" rx="1.1" fill="#ff6b80"/></g>
+                <g class="candle down"><line class="wick" x1="293.8" y1="45.3" x2="293.8" y2="72.9" stroke="#ff6b80"/><rect class="body" x="290.0" y="52.5" width="7.6" height="15.1" rx="1.1" fill="#ff6b80"/></g>
+                <g class="candle down"><line class="wick" x1="306.6" y1="56.1" x2="306.6" y2="97.6" stroke="#ff6b80"/><rect class="body" x="302.8" y="67.6" width="7.6" height="19.1" rx="1.1" fill="#ff6b80"/></g>
+                <g class="candle up"><line class="wick" x1="319.3" y1="75.9" x2="319.3" y2="89.2" stroke="#38d8ad"/><rect class="body" x="315.5" y="78.8" width="7.6" height="8.0" rx="1.1" fill="#38d8ad"/></g>
+                <g class="candle down"><line class="wick" x1="332.1" y1="73.9" x2="332.1" y2="94.9" stroke="#ff6b80"/><rect class="body" x="328.3" y="78.8" width="7.6" height="4.8" rx="1.1" fill="#ff6b80"/></g>
+                <g class="candle up"><line class="wick" x1="344.8" y1="56.9" x2="344.8" y2="94.5" stroke="#38d8ad"/><rect class="body" x="341.0" y="59.3" width="7.6" height="24.3" rx="1.1" fill="#38d8ad"/></g>
+                <g class="candle down"><line class="wick" x1="357.5" y1="53.3" x2="357.5" y2="83.2" stroke="#ff6b80"/><rect class="body" x="353.7" y="59.3" width="7.6" height="13.3" rx="1.1" fill="#ff6b80"/></g>
+                <g class="candle up"><line class="wick" x1="370.3" y1="51.0" x2="370.3" y2="73.0" stroke="#38d8ad"/><rect class="body" x="366.5" y="62.0" width="7.6" height="10.6" rx="1.1" fill="#38d8ad"/></g>
+                <g class="candle down"><line class="wick" x1="383.0" y1="56.0" x2="383.0" y2="74.5" stroke="#ff6b80"/><rect class="body" x="379.2" y="62.0" width="7.6" height="1.8" rx="1.1" fill="#ff6b80"/></g>
+                <g class="candle down"><line class="wick" x1="395.7" y1="61.2" x2="395.7" y2="76.5" stroke="#ff6b80"/><rect class="body" x="391.9" y="63.8" width="7.6" height="2.2" rx="1.1" fill="#ff6b80"/></g>
+                <g class="candle up"><line class="wick" x1="408.5" y1="37.2" x2="408.5" y2="74.9" stroke="#38d8ad"/><rect class="body" x="404.7" y="50.1" width="7.6" height="15.9" rx="1.1" fill="#38d8ad"/></g>
+                <g class="candle down"><line class="wick" x1="421.2" y1="42.2" x2="421.2" y2="68.1" stroke="#ff6b80"/><rect class="body" x="417.4" y="50.1" width="7.6" height="10.1" rx="1.1" fill="#ff6b80"/></g>
+                <g class="candle up"><line class="wick" x1="433.9" y1="52.7" x2="433.9" y2="61.8" stroke="#38d8ad"/><rect class="body" x="430.1" y="56.7" width="7.6" height="3.5" rx="1.1" fill="#38d8ad"/></g>
+                <g class="candle down"><line class="wick" x1="446.7" y1="44.8" x2="446.7" y2="70.6" stroke="#ff6b80"/><rect class="body" x="442.9" y="56.7" width="7.6" height="11.8" rx="1.1" fill="#ff6b80"/></g>
+                <g class="candle up"><line class="wick" x1="459.4" y1="52.6" x2="459.4" y2="80.6" stroke="#38d8ad"/><rect class="body" x="455.6" y="52.8" width="7.6" height="15.7" rx="1.1" fill="#38d8ad"/></g>
+                <g class="candle up"><line class="wick" x1="472.2" y1="36.1" x2="472.2" y2="63.8" stroke="#38d8ad"/><rect class="body" x="468.4" y="42.8" width="7.6" height="10.0" rx="1.1" fill="#38d8ad"/></g>
+                <g class="candle down"><line class="wick" x1="484.9" y1="30.8" x2="484.9" y2="51.3" stroke="#ff6b80"/><rect class="body" x="481.1" y="42.8" width="7.6" height="5.9" rx="1.1" fill="#ff6b80"/></g>
+                <g class="candle up"><line class="wick" x1="497.6" y1="30.2" x2="497.6" y2="53.4" stroke="#38d8ad"/><rect class="body" x="493.8" y="40.2" width="7.6" height="8.5" rx="1.1" fill="#38d8ad"/></g>
+                <rect class="volbar" x="22.6" y="236.7" width="7.6" height="9.3" rx=".8" fill="#38d8ad" opacity="0.18"/>
+                <rect class="volbar" x="35.3" y="232.8" width="7.6" height="13.2" rx=".8" fill="#ff6b80" opacity="0.18"/>
+                <rect class="volbar" x="48.0" y="230.2" width="7.6" height="15.8" rx=".8" fill="#38d8ad" opacity="0.18"/>
+                <rect class="volbar" x="60.8" y="239.3" width="7.6" height="6.7" rx=".8" fill="#ff6b80" opacity="0.18"/>
+                <rect class="volbar" x="73.5" y="226.5" width="7.6" height="19.5" rx=".8" fill="#38d8ad" opacity="0.31"/>
+                <rect class="volbar" x="86.3" y="226.9" width="7.6" height="19.1" rx=".8" fill="#38d8ad" opacity="0.31"/>
+                <rect class="volbar" x="99.0" y="226.7" width="7.6" height="19.3" rx=".8" fill="#ff6b80" opacity="0.31"/>
+                <rect class="volbar" x="111.7" y="232.4" width="7.6" height="13.6" rx=".8" fill="#38d8ad" opacity="0.18"/>
+                <rect class="volbar" x="124.5" y="223.9" width="7.6" height="22.1" rx=".8" fill="#ff6b80" opacity="0.31"/>
+                <rect class="volbar" x="137.2" y="235.2" width="7.6" height="10.8" rx=".8" fill="#38d8ad" opacity="0.18"/>
+                <rect class="volbar" x="149.9" y="240.7" width="7.6" height="5.3" rx=".8" fill="#38d8ad" opacity="0.18"/>
+                <rect class="volbar" x="162.7" y="231.9" width="7.6" height="14.1" rx=".8" fill="#38d8ad" opacity="0.18"/>
+                <rect class="volbar" x="175.4" y="233.2" width="7.6" height="12.8" rx=".8" fill="#ff6b80" opacity="0.18"/>
+                <rect class="volbar" x="188.1" y="233.1" width="7.6" height="12.9" rx=".8" fill="#ff6b80" opacity="0.18"/>
+                <rect class="volbar" x="200.9" y="224.2" width="7.6" height="21.8" rx=".8" fill="#38d8ad" opacity="0.31"/>
+                <rect class="volbar" x="213.6" y="239.7" width="7.6" height="6.3" rx=".8" fill="#38d8ad" opacity="0.18"/>
+                <rect class="volbar" x="226.4" y="228.8" width="7.6" height="17.2" rx=".8" fill="#ff6b80" opacity="0.31"/>
+                <rect class="volbar" x="239.1" y="229.7" width="7.6" height="16.3" rx=".8" fill="#38d8ad" opacity="0.18"/>
+                <rect class="volbar" x="251.8" y="224.0" width="7.6" height="22.0" rx=".8" fill="#38d8ad" opacity="0.31"/>
+                <rect class="volbar" x="264.6" y="240.9" width="7.6" height="5.1" rx=".8" fill="#38d8ad" opacity="0.18"/>
+                <rect class="volbar" x="277.3" y="227.5" width="7.6" height="18.5" rx=".8" fill="#ff6b80" opacity="0.31"/>
+                <rect class="volbar" x="290.0" y="230.9" width="7.6" height="15.1" rx=".8" fill="#ff6b80" opacity="0.18"/>
+                <rect class="volbar" x="302.8" y="224.7" width="7.6" height="21.3" rx=".8" fill="#ff6b80" opacity="0.31"/>
+                <rect class="volbar" x="315.5" y="222.6" width="7.6" height="23.4" rx=".8" fill="#38d8ad" opacity="0.31"/>
+                <rect class="volbar" x="328.3" y="233.4" width="7.6" height="12.6" rx=".8" fill="#ff6b80" opacity="0.18"/>
+                <rect class="volbar" x="341.0" y="234.5" width="7.6" height="11.5" rx=".8" fill="#38d8ad" opacity="0.18"/>
+                <rect class="volbar" x="353.7" y="238.7" width="7.6" height="7.3" rx=".8" fill="#ff6b80" opacity="0.18"/>
+                <rect class="volbar" x="366.5" y="230.2" width="7.6" height="15.8" rx=".8" fill="#38d8ad" opacity="0.18"/>
+                <rect class="volbar" x="379.2" y="231.4" width="7.6" height="14.6" rx=".8" fill="#ff6b80" opacity="0.18"/>
+                <rect class="volbar" x="391.9" y="237.7" width="7.6" height="8.3" rx=".8" fill="#ff6b80" opacity="0.18"/>
+                <rect class="volbar" x="404.7" y="221.2" width="7.6" height="24.8" rx=".8" fill="#38d8ad" opacity="0.31"/>
+                <rect class="volbar" x="417.4" y="239.3" width="7.6" height="6.7" rx=".8" fill="#ff6b80" opacity="0.18"/>
+                <rect class="volbar" x="430.1" y="232.2" width="7.6" height="13.8" rx=".8" fill="#38d8ad" opacity="0.18"/>
+                <rect class="volbar" x="442.9" y="229.0" width="7.6" height="17.0" rx=".8" fill="#ff6b80" opacity="0.18"/>
+                <rect class="volbar" x="455.6" y="220.8" width="7.6" height="25.2" rx=".8" fill="#38d8ad" opacity="0.31"/>
+                <rect class="volbar" x="468.4" y="227.8" width="7.6" height="18.2" rx=".8" fill="#38d8ad" opacity="0.31"/>
+                <rect class="volbar" x="481.1" y="228.7" width="7.6" height="17.3" rx=".8" fill="#ff6b80" opacity="0.31"/>
+                <rect class="volbar" x="493.8" y="227.0" width="7.6" height="19.0" rx=".8" fill="#38d8ad" opacity="0.31"/>
+                <line class="last-line" x1="12" y1="40.2" x2="510" y2="40.2"/><circle cx="500.4" cy="40.2" r="3" fill="#9af4df"/>
+                </svg>
               </div>
               <div class="ov-visual-foot"><span class="ov-live-chip"><i></i><span id="ov-visual-label">EN ESPERA</span></span><span id="ov-visual-note">Sin órdenes en curso</span></div>
             </div>

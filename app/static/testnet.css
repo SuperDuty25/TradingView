@@ -306,3 +306,19 @@ html[data-theme="light"] .ov-status-pill { color:#056b59; }
 @media (max-width:700px) { .overview-hero { padding:20px 17px; border-radius:19px; gap:19px; } .ov-copy h2 { font-size:34px; } .ov-actions { margin:17px 0 15px; } .ov-actions .btn { padding:9px 11px; font-size:10px; } .ov-visual { min-height:268px; padding:13px 13px 11px; } .ov-art { min-height:190px; } .ov-art i { left:calc(var(--x) * .95); } .ov-accounts { grid-template-columns:1fr 1fr; gap:8px; } .ov-venue { min-height:165px; padding:12px; border-radius:13px; } .ov-venue strong { font-size:15px; } .ov-venue p { font-size:9px; } .ov-strategy { padding:14px; align-items:flex-start; } .ov-strategy-grid { flex:1 1 100%; width:100%; min-width:0; grid-template-columns:repeat(2,minmax(0,1fr)); gap:11px 8px; } .ov-section-label { align-items:flex-start; flex-direction:column; gap:4px; } .venue-switch { display:flex; width:100%; } .venue-tab { flex:1; padding:9px 8px; font-size:10px; } }
 @media (max-width:390px) { .ov-accounts { grid-template-columns:1fr; } .ov-venue { min-height:140px; } }
 @media (prefers-reduced-motion:reduce) { .overview-hero::before,.ov-art i,.ov-art-scan,.ov-visual-top i,.ov-live-chip i { animation:none !important; } .ov-venue,.venue-tab,.venue-surface { transition:none; animation:none; } }
+/* Velas decorativas SVG: contenidas en su viewBox, sin desbordes */
+.ov-art-grid { display:none; }
+.ov-art-svg { position:absolute; inset:0; z-index:2; display:block; width:100%; height:100%; overflow:hidden; }
+.ov-art-svg .axis-grid { stroke:rgba(113,203,185,.065); stroke-width:1; }
+.ov-art-svg .wick { stroke-width:1.15; vector-effect:non-scaling-stroke; opacity:.92; }
+.ov-art-svg .body { filter:drop-shadow(0 0 5px rgba(54,222,180,.16)); }
+.ov-art-svg .down .body { filter:drop-shadow(0 0 5px rgba(255,100,125,.15)); }
+.ov-art-svg .volbar { opacity:.24; }
+.ov-art-svg .candle { transform-box:fill-box; transform-origin:center bottom; animation:ovCandleFloat 6.2s ease-in-out infinite; }
+.ov-art-svg .candle:nth-of-type(4n+1) { animation-delay:-1.7s; }
+.ov-art-svg .candle:nth-of-type(4n+2) { animation-delay:-3.1s; }
+.ov-art-svg .candle:nth-of-type(4n+3) { animation-delay:-4.4s; }
+@keyframes ovCandleFloat { 0%,100% { transform:scaleY(.986); opacity:.91; } 50% { transform:scaleY(1.014); opacity:1; } }
+.ov-art-svg .last-line { stroke:#8de8d2; stroke-width:1; stroke-dasharray:3 4; opacity:.46; animation:ovLastPulse 2.8s ease-in-out infinite; }
+@keyframes ovLastPulse { 0%,100% { opacity:.3; } 50% { opacity:.7; } }
+@media (prefers-reduced-motion:reduce) { .ov-art-svg .candle,.ov-art-svg .last-line { animation:none !important; } }
