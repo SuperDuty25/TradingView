@@ -90,7 +90,11 @@ class Storage:
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     username TEXT NOT NULL UNIQUE,
                     password_hash TEXT NOT NULL,
-                    created_at INTEGER NOT NULL
+                    created_at INTEGER NOT NULL,
+                    role TEXT NOT NULL DEFAULT 'user',
+                    is_active INTEGER NOT NULL DEFAULT 1,
+                    must_change_password INTEGER NOT NULL DEFAULT 0,
+                    last_login_at INTEGER
                 );
                 CREATE TABLE IF NOT EXISTS sessions (
                     token_hash TEXT PRIMARY KEY,
@@ -203,6 +207,23 @@ class Storage:
                 );
                 """
             )
+            # Migración aditiva desde el acceso de un solo usuario (v0.13.x).
+            user_columns = {row["name"] for row in self.conn.execute("PRAGMA table_info(users)")}
+            if "role" not in user_columns:
+                self.conn.execute("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'user'")
+            if "is_active" not in user_columns:
+                self.conn.execute("ALTER TABLE users ADD COLUMN is_active INTEGER NOT NULL DEFAULT 1")
+            if "must_change_password" not in user_columns:
+                self.conn.execute("ALTER TABLE users ADD COLUMN must_change_password INTEGER NOT NULL DEFAULT 0")
+            if "last_login_at" not in user_columns:
+                self.conn.execute("ALTER TABLE users ADD COLUMN last_login_at INTEGER")
+            # La base anterior solo tenía un acceso, siempre llamado admin. Se
+            # conserva como administrador; no se reescribe su contraseña ni sus datos.
+            if (
+                self.conn.execute("SELECT COUNT(*) AS n FROM users").fetchone()["n"] > 0
+                and self.conn.execute("SELECT COUNT(*) AS n FROM users WHERE role='admin'").fetchone()["n"] == 0
+            ):
+                self.conn.execute("UPDATE users SET role='admin' WHERE id=(SELECT MIN(id) FROM users)")
             if self.get_meta("saved_config_version") is None:
                 self.conn.execute(
                     "INSERT INTO config_versions(created_at, config_json, config_hash, note) VALUES (?,?,?,?)",
@@ -381,12 +402,34 @@ class Storage:
         with self.lock:
             return int(self.conn.execute("SELECT COUNT(*) AS n FROM users").fetchone()["n"])
 
+    def list_users(self) -> list[dict[str, Any]]:
+        """Metadatos de cuentas para administración. Nunca incluye hashes de contraseña."""
+        with self.lock:
+            rows = self.conn.execute(
+                """SELECT u.id,u.username,u.role,u.is_active,u.must_change_password,u.created_at,u.last_login_at,
+                          (SELECT COUNT(*) FROM sessions s WHERE s.user_id=u.id AND s.expires_at>=?) AS active_sessions
+                   FROM users u ORDER BY u.id""",
+                (now_ms(),),
+            ).fetchall()
+        result: list[dict[str, Any]] = []
+        for row in rows:
+            item = dict(row)
+            item["is_active"] = bool(item["is_active"])
+            item["must_change_password"] = bool(item["must_change_password"])
+            item["active_sessions"] = int(item["active_sessions"] or 0)
+            result.append(item)
+        return result
+
     def set_user_password(self, username: str, password_hash: str) -> bool:
         with self.lock, self.conn:
             return self.conn.execute("UPDATE users SET password_hash=? WHERE username=?", (password_hash, username)).rowcount > 0
-    def create_user(self, username: str, password_hash: str) -> int:
+
+    def create_user(self, username: str, password_hash: str, *, role: str = "user", must_change_password: bool = False) -> int:
         with self.lock, self.conn:
-            cur = self.conn.execute("INSERT INTO users(username,password_hash,created_at) VALUES (?,?,?)", (username, password_hash, now_ms()))
+            cur = self.conn.execute(
+                "INSERT INTO users(username,password_hash,created_at,role,must_change_password) VALUES (?,?,?,?,?)",
+                (username, password_hash, now_ms(), role, 1 if must_change_password else 0),
+            )
             return int(cur.lastrowid)
 
     def get_user(self, username: str = "admin") -> dict[str, Any] | None:
@@ -394,11 +437,67 @@ class Storage:
             row = self.conn.execute("SELECT * FROM users WHERE username=?", (username,)).fetchone()
             return dict(row) if row else None
 
+    def get_user_by_id(self, user_id: int) -> dict[str, Any] | None:
+        with self.lock:
+            row = self.conn.execute("SELECT * FROM users WHERE id=?", (int(user_id),)).fetchone()
+            return dict(row) if row else None
+
+    def touch_last_login(self, user_id: int) -> None:
+        with self.lock, self.conn:
+            self.conn.execute("UPDATE users SET last_login_at=? WHERE id=?", (now_ms(), int(user_id)))
+
     def set_password(self, username: str, password_hash: str) -> bool:
+        """Compatibilidad: cambia la clave y revoca solo las sesiones de ese usuario."""
         with self.lock, self.conn:
             cur = self.conn.execute("UPDATE users SET password_hash=? WHERE username=?", (password_hash, username))
-            self.conn.execute("DELETE FROM sessions")
+            self.conn.execute(
+                "DELETE FROM sessions WHERE user_id=(SELECT id FROM users WHERE username=?)", (username,)
+            )
             return cur.rowcount > 0
+
+    def update_user_password(
+        self, user_id: int, password_hash: str, *, must_change_password: bool, keep_token_hash: str | None = None
+    ) -> bool:
+        """Cambia el hash y revoca las sesiones del usuario, opcionalmente conservando la actual."""
+        with self.lock, self.conn:
+            cur = self.conn.execute(
+                "UPDATE users SET password_hash=?, must_change_password=? WHERE id=?",
+                (password_hash, 1 if must_change_password else 0, int(user_id)),
+            )
+            if keep_token_hash:
+                self.conn.execute(
+                    "DELETE FROM sessions WHERE user_id=? AND token_hash<>?", (int(user_id), keep_token_hash)
+                )
+            else:
+                self.conn.execute("DELETE FROM sessions WHERE user_id=?", (int(user_id),))
+            return cur.rowcount > 0
+
+    def update_user_access(self, user_id: int, *, role: str | None = None, active: bool | None = None) -> bool:
+        assignments: list[str] = []
+        values: list[Any] = []
+        if role is not None:
+            assignments.append("role=?")
+            values.append(role)
+        if active is not None:
+            assignments.append("is_active=?")
+            values.append(1 if active else 0)
+        if not assignments:
+            return self.get_user_by_id(user_id) is not None
+        values.append(int(user_id))
+        with self.lock, self.conn:
+            cur = self.conn.execute(f"UPDATE users SET {', '.join(assignments)} WHERE id=?", tuple(values))
+            if active is False:
+                self.conn.execute("DELETE FROM sessions WHERE user_id=?", (int(user_id),))
+            return cur.rowcount > 0
+
+    def delete_user_sessions(self, user_id: int, except_token_hash: str | None = None) -> None:
+        with self.lock, self.conn:
+            if except_token_hash:
+                self.conn.execute(
+                    "DELETE FROM sessions WHERE user_id=? AND token_hash<>?", (int(user_id), except_token_hash)
+                )
+            else:
+                self.conn.execute("DELETE FROM sessions WHERE user_id=?", (int(user_id),))
 
     def add_session(self, token_hash: str, user_id: int, csrf: str, expires_at: int) -> None:
         with self.lock, self.conn:
@@ -411,16 +510,20 @@ class Storage:
     def get_session(self, token_hash: str) -> dict[str, Any] | None:
         with self.lock:
             row = self.conn.execute(
-                "SELECT s.token_hash,s.user_id,s.csrf_token,s.expires_at,u.username FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=?",
+                """SELECT s.token_hash,s.user_id,s.csrf_token,s.expires_at,u.username,u.role,u.is_active,u.must_change_password
+                   FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=?""",
                 (token_hash,),
             ).fetchone()
             if not row:
                 return None
-            if int(row["expires_at"]) < now_ms():
+            if int(row["expires_at"]) < now_ms() or not bool(row["is_active"]):
                 with self.conn:
                     self.conn.execute("DELETE FROM sessions WHERE token_hash=?", (token_hash,))
                 return None
-            return dict(row)
+            result = dict(row)
+            result["is_active"] = bool(result["is_active"])
+            result["must_change_password"] = bool(result["must_change_password"])
+            return result
 
     def delete_session(self, token_hash: str) -> None:
         with self.lock, self.conn:

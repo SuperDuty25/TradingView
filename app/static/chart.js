@@ -45,8 +45,31 @@
   function usePalette() { const p = palette(); COLORS = p.colors; DRAW_COLORS = p.draws; FIB_COLORS = p.fib; return p; }
   usePalette();
 
-  function storageGet(key) { try { return JSON.parse(localStorage.getItem(key)); } catch (_) { return null; } }
-  function storageSet(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch (_) { /* modo privado sin storage */ } }
+  // Indicadores, preferencias y dibujos son preferencias del navegador, pero
+  // se separan por usuario para que dos cuentas en el mismo equipo no se mezclen.
+  let userScope = '';
+  function scopedKey(key) { return userScope ? `desdibot:${userScope}:${key}` : key; }
+  function storageGet(key) { try { return JSON.parse(localStorage.getItem(scopedKey(key))); } catch (_) { return null; } }
+  function storageSet(key, value) { try { localStorage.setItem(scopedKey(key), JSON.stringify(value)); } catch (_) { /* modo privado sin storage */ } }
+  function setUser(username) {
+    const next = String(username || '').trim().toLowerCase().replace(/[^a-z0-9._-]/g, '').slice(0, 32);
+    if (!next || next === userScope) return;
+    userScope = next;
+    // El admin existente tenía claves sin ámbito; se conservan al migrarlas.
+    if (next === 'admin') {
+      try {
+        const legacy = [];
+        for (let i = 0; i < localStorage.length; i += 1) {
+          const key = localStorage.key(i);
+          if (key && key.startsWith('desdibot_chart_')) legacy.push(key);
+        }
+        for (const key of legacy) {
+          const target = scopedKey(key);
+          if (localStorage.getItem(target) === null) localStorage.setItem(target, localStorage.getItem(key));
+        }
+      } catch (_) { /* almacenamiento no disponible */ }
+    }
+  }
   function drawingKey() { return `${DRAW_PREFIX}:${DB.symbol}:${DB.timeframe}`; }
   function fmtCompact(value) {
     const n = Number(value);
@@ -599,5 +622,5 @@
     scheduleDraw();
   }
 
-  window.DesDiChart = { init, refresh, refreshTheme, pause, resume, syncPosition };
+  window.DesDiChart = { init, refresh, refreshTheme, pause, resume, syncPosition, setUser };
 })();

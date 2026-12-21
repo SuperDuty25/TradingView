@@ -9,18 +9,19 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" id="favicon" type="image/png" href="/brand/favicon-light.png">
   <link rel="apple-touch-icon" href="/icons/icon-180.png">
-  <script src="/theme-init.js?v=0.13.5"></script>
-  <link rel="stylesheet" href="/styles.css?v=0.13.5">
-  <link rel="stylesheet" href="/theme.css?v=0.13.5">
-  <link rel="stylesheet" href="/testnet.css?v=0.13.5">
+  <script src="/theme-init.js?v=0.14.0"></script>
+  <link rel="stylesheet" href="/styles.css?v=0.14.0">
+  <link rel="stylesheet" href="/theme.css?v=0.14.0">
+  <link rel="stylesheet" href="/testnet.css?v=0.14.0">
+  <link rel="stylesheet" href="/account.css?v=0.14.0">
   <script src="/vendor/lightweight-charts.js" defer></script>
-  <script src="/chart.js?v=0.13.5" defer></script>
-  <script src="/app.js?v=0.13.5" defer></script>
+  <script src="/chart.js?v=0.14.0" defer></script>
+  <script src="/app.js?v=0.14.0" defer></script>
 </head>
 <body>
   <noscript>Necesitas JavaScript para usar este panel.</noscript>
 
-  <!-- Acceso local: primera vez crea contraseña; después inicia sesión. -->
+  <!-- Acceso: primera vez crea la cuenta administradora; después usuario + contraseña. -->
   <section id="auth-screen" class="auth-screen" aria-labelledby="auth-title">
     <button class="theme-toggle auth-theme-toggle" id="btn-theme-auth" type="button" aria-label="Cambiar a modo claro" title="Modo claro">
       <svg class="theme-ic sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.6"/><path d="M12 2v2.2M12 19.8V22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2 12h2.2M19.8 12H22M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6"/></svg>
@@ -39,20 +40,22 @@
         </div>
         <p class="auth-kicker">Tu operativa, bajo control.</p>
         <h1>Decisiones claras.<br><span>Riesgo primero.</span></h1>
-        <p class="auth-lead">Configura tu estrategia, observa el mercado en vivo y controla el bot desde cualquier pantalla. Todo empieza en modo <strong>DEMO · PAPER</strong>.</p>
+        <p class="auth-lead">Configura tu estrategia, observa el mercado en vivo y controla tus cuentas desde cualquier pantalla. Empieza en <strong>DEMO · PAPER</strong> o conecta tus propias credenciales cuando lo decidas.</p>
         <div class="auth-features">
-          <div class="auth-feature"><span class="feature-ico">01</span><div><strong>Panel completo</strong><span>Estructura, filtros, riesgo y ejecución simulada.</span></div></div>
-          <div class="auth-feature"><span class="feature-ico">02</span><div><strong>Control real del paper</strong><span>Inicia, detén entradas y cierra con confirmación.</span></div></div>
-          <div class="auth-feature"><span class="feature-ico">03</span><div><strong>Tus datos, en tu equipo</strong><span>Backend local, credenciales cifradas y sin órdenes reales.</span></div></div>
+          <div class="auth-feature"><span class="feature-ico">01</span><div><strong>Panel completo</strong><span>Estructura, filtros, riesgo, gráfico y ejecución controlada.</span></div></div>
+          <div class="auth-feature"><span class="feature-ico">02</span><div><strong>Cuentas en un solo lugar</strong><span>Paper, Demo, Testnet y cuentas reales, cada una por separado.</span></div></div>
+          <div class="auth-feature"><span class="feature-ico">03</span><div><strong>Un espacio por usuario</strong><span>Configuración, operaciones y credenciales aisladas para cada cuenta.</span></div></div>
         </div>
-        <p class="auth-disclaimer">Los resultados simulados no garantizan resultados futuros. Esta herramienta no envía dinero ni órdenes a un exchange.</p>
+        <p class="auth-disclaimer">Los resultados simulados no garantizan resultados futuros. Las cuentas reales solo se arman con tu confirmación explícita y tus propias credenciales.</p>
       </div>
-      <div class="auth-card">
-        <div class="auth-card-top"><span class="status-pill paper-pill"><i class="paper-dot"></i> SOLO PAPER</span><span class="auth-lock" aria-hidden="true">⌁</span></div>
+      <div class="auth-card" id="auth-card">
+        <div class="auth-card-top"><span class="status-pill paper-pill"><i class="paper-dot"></i> ACCESO MULTIUSUARIO</span><span class="auth-lock" aria-hidden="true">⌁</span></div>
         <p class="eyebrow" id="auth-eyebrow">PRIMER ACCESO</p>
-        <h2 id="auth-title">Crea tu acceso local</h2>
-        <p class="auth-copy" id="auth-copy">Esta contraseña protege tu panel. Se guarda cifrada con scrypt y nunca se envía a la interfaz ni a Binance.</p>
+        <h2 id="auth-title">Crea la cuenta administradora</h2>
+        <p class="auth-copy" id="auth-copy">Esta cuenta administrará el acceso y podrá crear las demás. Tu contraseña se guarda cifrada con scrypt y nunca se envía a la interfaz ni a un exchange.</p>
         <form id="auth-form" novalidate>
+          <label for="auth-username">Usuario</label>
+          <input id="auth-username" class="auth-identity" name="username" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="32" placeholder="Elige un nombre de usuario" required>
           <label for="auth-password">Contraseña</label>
           <div class="password-wrap">
             <input id="auth-password" name="password" type="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Escribe tu contraseña" required>
@@ -71,11 +74,11 @@
               </button>
             </div>
           </div>
-          <p class="form-hint" id="auth-hint">Usa al menos una letra y un número. No reutilices la contraseña de tu exchange.</p>
+          <p class="form-hint" id="auth-hint">Usuario de 3 a 32 caracteres (letras, números, punto, guion o guion bajo). Contraseña de al menos 10, con letras y números.</p>
           <p class="form-error" id="auth-error" role="alert" hidden></p>
-          <button id="auth-submit" class="btn btn-primary btn-wide" type="submit"><span id="auth-submit-label">Crear acceso y entrar</span><span aria-hidden="true">→</span></button>
+          <button id="auth-submit" class="btn btn-primary btn-wide" type="submit"><span id="auth-submit-label">Crear administrador y entrar</span><span aria-hidden="true">→</span></button>
         </form>
-        <div class="auth-foot"><span class="tiny-lock">●</span><span>Tu sesión se guarda en una cookie HttpOnly de este equipo.</span></div>
+        <div class="auth-foot"><span class="tiny-lock">●</span><span>Tu sesión se guarda en una cookie HttpOnly. La contraseña nunca se guarda en el navegador.</span></div>
       </div>
     </div>
   </section>
@@ -113,8 +116,9 @@
       <div class="sidebar-foot">
         <div class="local-status"><span class="pulse-dot" id="sidebar-feed-dot"></span><div><strong id="sidebar-feed-label">Conectando mercado…</strong><span id="sidebar-feed-copy">Solo precios · no opera</span></div></div>
         <button id="btn-install" class="text-btn accent" type="button" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M8 11l4 4 4-4M5 19h14"/></svg> Instalar como app</button>
+        <button id="btn-account" class="text-btn account-link" type="button" title="Abrir mi cuenta y la gestión de usuarios"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.2"/><path d="M5 20c.7-3.5 3.2-5.5 7-5.5s6.3 2 7 5.5"/></svg> <span id="sidebar-username">—</span> · <span id="btn-account-label">Mi cuenta</span></button>
         <button id="btn-logout" class="text-btn" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"/></svg> Cerrar sesión</button>
-        <span class="version-line" id="sidebar-version">DesDiBot · v0.13.5</span>
+        <span class="version-line" id="sidebar-version">DesDiBot · v0.14.0</span>
       </div>
     </aside>
 
@@ -132,6 +136,7 @@
             <div id="panel-menu" class="panel-menu" role="menu" aria-label="Panel y cuentas" hidden>
               <div class="panel-menu-head"><span class="eyebrow">ACCESO RÁPIDO</span><strong>Panel y cuentas</strong><small>Elige a dónde quieres entrar</small></div>
               <button type="button" class="pm-item pm-home" role="menuitem" data-goto="dashboard"><span class="pm-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg></span><span class="pm-copy"><small>CENTRO DE CONTROL</small><strong>Resumen</strong></span><span class="pm-arrow" aria-hidden="true">→</span></button>
+              <button type="button" class="pm-item pm-account" id="pm-account" role="menuitem"><span class="pm-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.2"/><path d="M5 20c.7-3.5 3.2-5.5 7-5.5s6.3 2 7 5.5"/></svg></span><span class="pm-copy"><small id="pm-account-eyebrow">MI CUENTA</small><strong id="pm-account-label">Cuenta y seguridad</strong></span><span class="pm-arrow" aria-hidden="true">→</span></button>
               <div class="pm-sep"><span>EXCHANGES Y ENTORNOS</span></div>
               <button type="button" class="pm-item" role="menuitem" data-goto="okx" data-venue="okx-demo"><span class="pm-icon okx"><i class="pm-logo okx"></i></span><span class="pm-copy"><small>OKX · DEMO</small><strong>OKX - Demo</strong></span><span class="pm-pill pm-demo">FICTICIO</span><span class="pm-arrow" aria-hidden="true">→</span></button>
               <button type="button" class="pm-item" role="menuitem" data-goto="okx" data-venue="okx-real"><span class="pm-icon okx"><i class="pm-logo okx"></i></span><span class="pm-copy"><small>OKX · CUENTA REAL</small><strong>OKX - Cuenta Real</strong></span><span class="pm-pill pm-real">DINERO REAL</span><span class="pm-arrow" aria-hidden="true">→</span></button>
@@ -778,6 +783,137 @@
         <p>No hay ningún campo de API keys ni órdenes reales conectadas. Los depósitos y retiros se hacen siempre desde Binance, nunca desde este bot.</p>
       </div>
       <div class="modal-actions"><button id="mode-dialog-close" class="btn btn-primary" type="button">Entendido</button></div>
+    </div>
+  </dialog>
+
+  <!-- Mi cuenta y administración de usuarios (solo autenticado). -->
+  <dialog id="access-dialog" class="modal access-modal" aria-labelledby="access-title">
+    <div class="modal-card access-card">
+      <div class="access-head">
+        <div>
+          <span class="eyebrow" id="access-eyebrow">MI CUENTA</span>
+          <h3 id="access-title">Tu cuenta</h3>
+          <p id="access-copy">Gestiona tu contraseña y, si eres administrador, las cuentas de este DesDiBot.</p>
+        </div>
+        <button id="access-close" class="access-close" type="button" aria-label="Cerrar mi cuenta" title="Cerrar">×</button>
+      </div>
+      <div class="access-identity">
+        <span class="user-avatar" id="access-avatar" aria-hidden="true">A</span>
+        <div class="access-who"><strong id="access-username">@admin</strong><small>Cada usuario tiene su propio espacio aislado</small></div>
+        <span class="role-pill" id="access-role-pill">ADMIN</span>
+      </div>
+      <p class="access-env-note" id="access-env-note" hidden></p>
+
+      <section class="access-section" aria-labelledby="password-section-title">
+        <div class="access-section-head">
+          <span class="eyebrow">SEGURIDAD</span>
+          <h4 id="password-section-title">Cambiar mi contraseña</h4>
+          <p id="password-section-copy">Se cerrarán tus otras sesiones; esta seguirá activa.</p>
+        </div>
+        <form id="password-form" novalidate>
+          <div class="access-field">
+            <label for="pw-current">Contraseña actual</label>
+            <div class="password-wrap">
+              <input id="pw-current" type="password" autocomplete="current-password" placeholder="Tu contraseña actual" required>
+              <button class="password-eye" type="button" data-password-target="pw-current" aria-label="Mostrar contraseña actual" aria-pressed="false" title="Mostrar contraseña"><svg class="icon eye-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.8"/></svg><svg class="icon eye-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 9.5C2.8 10.5 2.5 12 2.5 12s3.5 6 9.5 6c1.5 0 2.8-.3 4-1M8 5.4c1.2-.9 2.6-1.4 4-1.4 6 0 9.5 6 9.5 6s-.7 1.2-1.9 2.4M4 4l16 16"/></svg></button>
+            </div>
+          </div>
+          <div class="access-field-grid">
+            <div class="access-field">
+              <label for="pw-new">Nueva contraseña</label>
+              <div class="password-wrap">
+                <input id="pw-new" type="password" autocomplete="new-password" placeholder="Mínimo 10, con letras y números" required>
+                <button class="password-eye" type="button" data-password-target="pw-new" aria-label="Mostrar nueva contraseña" aria-pressed="false" title="Mostrar contraseña"><svg class="icon eye-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.8"/></svg><svg class="icon eye-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 9.5C2.8 10.5 2.5 12 2.5 12s3.5 6 9.5 6c1.5 0 2.8-.3 4-1M8 5.4c1.2-.9 2.6-1.4 4-1.4 6 0 9.5 6 9.5 6s-.7 1.2-1.9 2.4M4 4l16 16"/></svg></button>
+              </div>
+            </div>
+            <div class="access-field">
+              <label for="pw-confirm">Repite la nueva</label>
+              <div class="password-wrap">
+                <input id="pw-confirm" type="password" autocomplete="new-password" placeholder="Vuelve a escribirla" required>
+                <button class="password-eye" type="button" data-password-target="pw-confirm" aria-label="Mostrar confirmación de nueva contraseña" aria-pressed="false" title="Mostrar contraseña"><svg class="icon eye-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.8"/></svg><svg class="icon eye-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 9.5C2.8 10.5 2.5 12 2.5 12s3.5 6 9.5 6c1.5 0 2.8-.3 4-1M8 5.4c1.2-.9 2.6-1.4 4-1.4 6 0 9.5 6 9.5 6s-.7 1.2-1.9 2.4M4 4l16 16"/></svg></button>
+              </div>
+            </div>
+          </div>
+          <p class="form-error" id="password-error" role="alert" hidden></p>
+          <div class="access-form-actions"><button id="password-submit" class="btn btn-primary" type="submit"><span id="password-submit-label">Guardar nueva contraseña</span></button></div>
+        </form>
+      </section>
+
+      <section class="access-section" id="users-section" aria-labelledby="users-title" hidden>
+        <div class="access-section-head access-users-head">
+          <div>
+            <span class="eyebrow">ADMINISTRACIÓN</span>
+            <h4 id="users-title">Usuarios <span class="count-badge" id="users-count">0</span></h4>
+            <p>Cada cuenta tiene su propio espacio: configuración, bots, historial y credenciales no se comparten. Las cuentas no se eliminan; se desactivan para conservar su historial y sus posiciones.</p>
+          </div>
+        </div>
+        <div id="users-list" class="users-list" aria-live="polite"></div>
+
+        <div id="user-reset-panel" class="user-reset-panel" hidden>
+          <p class="user-reset-title">Nueva contraseña temporal para <strong id="user-reset-name"></strong></p>
+          <form id="user-reset-form" novalidate>
+            <div class="access-field-grid">
+              <div class="access-field">
+                <label for="reset-user-password">Contraseña temporal</label>
+                <div class="password-wrap">
+                  <input id="reset-user-password" type="password" autocomplete="new-password" placeholder="Mínimo 10, con letras y números" required>
+                  <button class="password-eye" type="button" data-password-target="reset-user-password" aria-label="Mostrar contraseña temporal" aria-pressed="false" title="Mostrar contraseña"><svg class="icon eye-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.8"/></svg><svg class="icon eye-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 9.5C2.8 10.5 2.5 12 2.5 12s3.5 6 9.5 6c1.5 0 2.8-.3 4-1M8 5.4c1.2-.9 2.6-1.4 4-1.4 6 0 9.5 6 9.5 6s-.7 1.2-1.9 2.4M4 4l16 16"/></svg></button>
+                </div>
+              </div>
+              <div class="access-field">
+                <label for="reset-user-confirmation">Repite la temporal</label>
+                <div class="password-wrap">
+                  <input id="reset-user-confirmation" type="password" autocomplete="new-password" placeholder="Vuelve a escribirla" required>
+                  <button class="password-eye" type="button" data-password-target="reset-user-confirmation" aria-label="Mostrar confirmación de contraseña temporal" aria-pressed="false" title="Mostrar contraseña"><svg class="icon eye-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.8"/></svg><svg class="icon eye-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 9.5C2.8 10.5 2.5 12 2.5 12s3.5 6 9.5 6c1.5 0 2.8-.3 4-1M8 5.4c1.2-.9 2.6-1.4 4-1.4 6 0 9.5 6 9.5 6s-.7 1.2-1.9 2.4M4 4l16 16"/></svg></button>
+                </div>
+              </div>
+            </div>
+            <p class="form-hint">La persona deberá cambiarla en su próximo inicio de sesión. Sus sesiones actuales se cerrarán.</p>
+            <p class="form-error" id="user-reset-error" role="alert" hidden></p>
+            <div class="access-form-actions"><button id="user-reset-cancel" class="btn btn-subtle" type="button">Cancelar</button><button id="user-reset-submit" class="btn btn-primary" type="submit">Guardar temporal</button></div>
+          </form>
+        </div>
+
+        <details class="user-create" id="user-create-details">
+          <summary><span aria-hidden="true">＋</span> Crear usuario</summary>
+          <form id="user-create-form" novalidate>
+            <div class="access-field-grid">
+              <div class="access-field">
+                <label for="new-user-username">Nombre de usuario</label>
+                <input id="new-user-username" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="32" placeholder="Ej. ana.trader" required>
+              </div>
+              <div class="access-field">
+                <label for="new-user-role">Rol</label>
+                <select id="new-user-role"><option value="user">Usuario</option><option value="admin">Administrador</option></select>
+              </div>
+            </div>
+            <div class="access-field-grid">
+              <div class="access-field">
+                <label for="new-user-password">Contraseña temporal</label>
+                <div class="password-wrap">
+                  <input id="new-user-password" type="password" autocomplete="new-password" placeholder="Mínimo 10, con letras y números" required>
+                  <button class="password-eye" type="button" data-password-target="new-user-password" aria-label="Mostrar contraseña temporal del nuevo usuario" aria-pressed="false" title="Mostrar contraseña"><svg class="icon eye-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.8"/></svg><svg class="icon eye-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 9.5C2.8 10.5 2.5 12 2.5 12s3.5 6 9.5 6c1.5 0 2.8-.3 4-1M8 5.4c1.2-.9 2.6-1.4 4-1.4 6 0 9.5 6 9.5 6s-.7 1.2-1.9 2.4M4 4l16 16"/></svg></button>
+                </div>
+              </div>
+              <div class="access-field">
+                <label for="new-user-confirmation">Repite la temporal</label>
+                <div class="password-wrap">
+                  <input id="new-user-confirmation" type="password" autocomplete="new-password" placeholder="Vuelve a escribirla" required>
+                  <button class="password-eye" type="button" data-password-target="new-user-confirmation" aria-label="Mostrar confirmación de contraseña temporal del nuevo usuario" aria-pressed="false" title="Mostrar contraseña"><svg class="icon eye-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.8"/></svg><svg class="icon eye-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 9.5C2.8 10.5 2.5 12 2.5 12s3.5 6 9.5 6c1.5 0 2.8-.3 4-1M8 5.4c1.2-.9 2.6-1.4 4-1.4 6 0 9.5 6 9.5 6s-.7 1.2-1.9 2.4M4 4l16 16"/></svg></button>
+                </div>
+              </div>
+            </div>
+            <p class="form-hint">La persona recibirá una contraseña temporal que deberá cambiar al entrar. No se muestran ni almacenan contraseñas existentes en claro.</p>
+            <p class="form-error" id="user-create-error" role="alert" hidden></p>
+            <div class="access-form-actions"><button id="user-create-submit" class="btn btn-primary" type="submit">Crear usuario</button></div>
+          </form>
+        </details>
+      </section>
+
+      <div class="access-foot">
+        <span class="tiny-lock">●</span><span id="access-foot-copy">Sesión protegida con cookie HttpOnly.</span>
+        <button id="access-logout" class="text-btn" type="button">Cerrar sesión</button>
+      </div>
     </div>
   </dialog>
 

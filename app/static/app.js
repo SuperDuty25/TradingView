@@ -5,11 +5,12 @@
 const $ = (id) => document.getElementById(id);
 const clone = (value) => JSON.parse(JSON.stringify(value));
 const nf2 = new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const USERNAME_RE = /^[a-z0-9](?:[a-z0-9._-]{1,30}[a-z0-9])$/;
 const state = {
   meta: null, schema: null, defaults: null, current: null, savedConfig: null, draft: null,
   savedVersion: null, csrf: null, view: 'dashboard', sse: null, pollTimer: null,
   saveBusy: false, controlBusy: false, deferredPrompt: null, confirmResolver: null,
-  fieldSpecs: new Map(), activitySeq: 0, authMode: 'login', booted: false, authReady: false, realAccount: null, realBusy: false, okxReal: null, okxRealBusy: false,
+  fieldSpecs: new Map(), activitySeq: 0, authMode: 'login', booted: false, authReady: false, user: null, users: [], accessForced: false, resetUserId: null, realAccount: null, realBusy: false, okxReal: null, okxRealBusy: false,
   testnet: null, testnetBusy: false, testnetLoading: false, testnetTimer: null, backtestBusy: false, backtestDatasets: null,
   okx: null, okxBusy: false, okxLoading: false, okxLive: null, okxLiveBusy: false, okxLiveLoading: false, okxVenue: 'demo', binanceVenue: 'bt', binanceLive: null, binanceLiveBusy: false, binanceLiveLoading: false, provider: 'okx',
 };
@@ -97,11 +98,18 @@ async function api(path, options = {}) {
   if (response.status === 401 && errorCode === 'unauthorized' && !path.startsWith('/api/auth/')) {
     state.csrf = null;
     closeLive();
+    closeAccessDialog(true);
     if (window.DesDiChart && typeof window.DesDiChart.pause === 'function') window.DesDiChart.pause();
     // Varias consultas pueden vencer a la vez. Solo la primera muestra el acceso;
     // las respuestas tardías no deben borrar lo que el usuario ya está escribiendo.
     if (!state.authReady) showAuth(false, 'Tu sesión expiró. Vuelve a iniciar sesión.');
     throw new ApiError('Sesión expirada.', 401, 'unauthorized');
+  }
+  if (response.status === 403 && errorCode === 'password_change_required' && !path.startsWith('/api/auth/')) {
+    // Defensa adicional: el backend bloquea el resto de rutas mientras la
+    // contraseña siga siendo temporal. La interfaz solo permite cambiarla.
+    if (state.csrf) openAccessDialog({ forced: true });
+    throw new ApiError((data.detail && data.detail.message) || 'Debes cambiar tu contraseña temporal.', 403, errorCode);
   }
   if (!response.ok) {
     let detail = data.error || data.detail;
@@ -120,41 +128,54 @@ function showAuth(setup, message = '') {
   if (window.DesDiChart && typeof window.DesDiChart.pause === 'function') window.DesDiChart.pause();
   $('app-shell').hidden = true;
   $('auth-screen').hidden = false;
+  $('auth-card').hidden = false;
   state.authMode = setup ? 'setup' : 'login';
-  $('auth-eyebrow').textContent = setup ? 'PRIMER ACCESO' : 'ACCESO LOCAL';
-  $('auth-title').textContent = setup ? 'Crea tu acceso local' : 'Hola de nuevo';
+  $('auth-eyebrow').textContent = setup ? 'PRIMER ACCESO · ADMINISTRADOR' : 'ACCESO LOCAL';
+  $('auth-title').textContent = setup ? 'Crea la cuenta administradora' : 'Hola de nuevo';
   $('auth-copy').textContent = setup
-    ? 'Esta contraseña protege tu panel. Se guarda cifrada con scrypt y nunca se envía a Binance.'
-    : 'Introduce tu contraseña para abrir el centro de control. Tus sesiones y el estado del bot viven en esta computadora.';
+    ? 'Esta cuenta administrará el acceso y podrá crear las demás. Tu contraseña se guarda cifrada con scrypt y nunca se envía a la interfaz ni a un exchange.'
+    : 'Entra con tu usuario y contraseña. Cada cuenta tiene su propio espacio aislado: configuración, operaciones y credenciales no se comparten.';
   $('confirm-wrap').hidden = !setup;
   $('auth-confirmation').required = setup;
   $('auth-password').autocomplete = setup ? 'new-password' : 'current-password';
+  $('auth-username').autocomplete = 'username';
+  $('auth-username').placeholder = setup ? 'Elige un nombre de usuario' : 'Tu nombre de usuario';
   if (!alreadyAsking) {
-    $('auth-password').value = ''; $('auth-confirmation').value = '';
-    for (const button of document.querySelectorAll('.password-eye')) {
-      const input = $(button.dataset.passwordTarget);
-      if (input) input.type = 'password';
-      button.setAttribute('aria-pressed', 'false');
-      button.title = 'Mostrar contraseña';
-    }
+    resetSecretFields(['auth-password', 'auth-confirmation']);
+    let remembered = '';
+    try { remembered = localStorage.getItem('desdibot_last_user') || ''; } catch (_) { /* almacenamiento no disponible */ }
+    $('auth-username').value = setup ? 'admin' : remembered;
   }
-  $('auth-submit-label').textContent = setup ? 'Crear acceso y entrar' : 'Entrar al panel';
+  $('auth-submit-label').textContent = setup ? 'Crear administrador y entrar' : 'Entrar al panel';
   $('auth-hint').textContent = setup
-    ? 'Usa al menos 10 caracteres, con letras y números. No reutilices la contraseña de tu exchange.'
-    : 'La contraseña nunca se guarda en el navegador ni se muestra en el panel.';
+    ? 'Usuario de 3 a 32 caracteres (letras, números, punto, guion o guion bajo). Contraseña de al menos 10, con letras y números.'
+    : 'Tu contraseña nunca se guarda en el navegador. Si no la recuerdas, un administrador puede restablecerla.';
   $('auth-error').hidden = !message;
   $('auth-error').textContent = message;
   $('auth-submit').disabled = false;
   state.authReady = true;
-  window.setTimeout(() => { if (!message && !alreadyAsking) $('auth-password').focus(); }, 40);
+  window.setTimeout(() => {
+    if (!message && !alreadyAsking) {
+      const hasUser = !!$('auth-username').value;
+      $(hasUser ? 'auth-password' : 'auth-username').focus();
+    }
+  }, 40);
 }
 
 async function submitAuth(event) {
   event.preventDefault();
   const setup = state.authMode === 'setup';
+  const username = $('auth-username').value.trim().toLowerCase();
   const password = $('auth-password').value.trim();
   const confirmation = $('auth-confirmation').value.trim();
   $('auth-error').hidden = true;
+  if (!username) {
+    $('auth-error').textContent = 'Escribe tu nombre de usuario.'; $('auth-error').hidden = false; $('auth-username').focus(); return;
+  }
+  if (setup && !USERNAME_RE.test(username)) {
+    $('auth-error').textContent = 'El usuario debe tener entre 3 y 32 caracteres: letras minúsculas, números, punto, guion o guion bajo; empieza y termina con letra o número.';
+    $('auth-error').hidden = false; $('auth-username').focus(); return;
+  }
   if (setup && password !== confirmation) {
     $('auth-error').textContent = 'Las contraseñas no coinciden.'; $('auth-error').hidden = false; return;
   }
@@ -162,25 +183,30 @@ async function submitAuth(event) {
   $('auth-submit-label').textContent = setup ? 'Creando acceso…' : 'Comprobando…';
   try {
     const data = await api(setup ? '/api/auth/setup' : '/api/auth/login', {
-      method: 'POST', body: setup ? { password, confirmation } : { password },
+      method: 'POST', body: setup ? { username, password, confirmation } : { username, password },
     });
     state.csrf = data.csrf_token;
-    $('auth-password').value = ''; $('auth-confirmation').value = '';
-    await enterApp();
+    try { localStorage.setItem('desdibot_last_user', data.username); } catch (_) { /* almacenamiento no disponible */ }
+    resetSecretFields(['auth-password', 'auth-confirmation']);
+    // Recargar garantiza que ningún dato del usuario anterior quede en memoria,
+    // en el gráfico ni en el DOM (incluido el cambio obligatorio de contraseña).
+    window.location.reload();
   } catch (error) {
     $('auth-error').textContent = error.message;
     $('auth-error').hidden = false;
     $('auth-submit').disabled = false;
-    $('auth-submit-label').textContent = setup ? 'Crear acceso y entrar' : 'Entrar al panel';
+    $('auth-submit-label').textContent = setup ? 'Crear administrador y entrar' : 'Entrar al panel';
   }
 }
 
 async function enterApp() {
-  const [meta, data] = await Promise.all([api('/api/meta'), api('/api/state')]);
+  const [meta, data, status] = await Promise.all([api('/api/meta'), api('/api/state'), api('/api/auth/status')]);
   state.authReady = false;
+  setSessionUser(status);
   state.meta = meta; state.schema = meta.schema; state.defaults = clone(meta.schema.defaults);
   state.fieldSpecs = new Map();
   $('auth-screen').hidden = true; $('app-shell').hidden = false;
+  renderSessionUser();
   renderParamGroups();
   state.savedConfig = clone(data.config.config); state.draft = clone(data.config.config);
   state.savedVersion = data.config.version;
@@ -190,6 +216,7 @@ async function enterApp() {
   refreshDraftUI();
   const requested = (location.hash || '').replace('#', '');
   setView(['dashboard', 'config', 'activity', 'backtest', 'okx', 'testnet'].includes(requested) ? requested : 'dashboard', false);
+  if (window.DesDiChart && typeof window.DesDiChart.setUser === 'function') window.DesDiChart.setUser(state.user.username);
   if (window.DesDiChart) window.DesDiChart.init();
   loadRealAccount();
   loadOkxRealAccount();
@@ -203,10 +230,11 @@ async function enterApp() {
 }
 
 async function logout() {
+  closeAccessDialog(true);
   try { await api('/api/auth/logout', { method: 'POST' }); } catch (_) { /* la sesión local pudo expirar */ }
-  state.csrf = null; state.schema = null; state.current = null; state.draft = null; state.savedConfig = null;
-  $('params-groups').replaceChildren();
-  showAuth(false, 'Sesión cerrada en este dispositivo.');
+  try { sessionStorage.setItem('desdibot_flash', 'Sesión cerrada en este dispositivo.'); } catch (_) { /* almacenamiento no disponible */ }
+  // La recarga limpia por completo datos, gráfico y DOM antes de otro inicio.
+  window.location.reload();
 }
 
 /* ---------------------------------------------------------------- SSE/poll */
@@ -718,13 +746,15 @@ function setView(view, updateHash = true) {
 /* ---------------------------------------------------------------- ojos y modos */
 function bindPasswordEyes() {
   for (const button of document.querySelectorAll('.password-eye')) {
+    const baseLabel = button.dataset.passwordLabel || button.getAttribute('aria-label') || 'Mostrar contraseña';
+    button.dataset.passwordLabel = baseLabel;
     button.addEventListener('click', () => {
       const input = $(button.dataset.passwordTarget);
       if (!input) return;
       const show = input.type === 'password';
       input.type = show ? 'text' : 'password';
       button.setAttribute('aria-pressed', String(show));
-      const label = show ? 'Ocultar contraseña' : 'Mostrar contraseña';
+      const label = show ? baseLabel.replace(/^Mostrar/, 'Ocultar') : baseLabel;
       button.title = label; button.setAttribute('aria-label', label);
       input.focus();
     });
@@ -1236,6 +1266,18 @@ function bindEvents() {
   $('btn-toggle').addEventListener('click', toggleBot);
   $('btn-close-all').addEventListener('click', closeAll);
   $('btn-logout').addEventListener('click', logout); $('btn-logout-mobile').addEventListener('click', logout);
+  $('btn-account').addEventListener('click', () => openAccessDialog());
+  $('pm-account').addEventListener('click', () => { closePanelMenu(); openAccessDialog(); });
+  $('access-close').addEventListener('click', () => closeAccessDialog());
+  $('access-logout').addEventListener('click', logout);
+  $('access-dialog').addEventListener('cancel', (event) => { if (state.accessForced) event.preventDefault(); });
+  $('access-dialog').addEventListener('click', (event) => { if (event.target === $('access-dialog') && !state.accessForced) closeAccessDialog(); });
+  $('password-form').addEventListener('submit', submitPasswordChange);
+  $('users-list').addEventListener('click', onUsersListClick);
+  $('users-list').addEventListener('change', onUsersListChange);
+  $('user-reset-form').addEventListener('submit', submitUserReset);
+  $('user-reset-cancel').addEventListener('click', closeResetPanel);
+  $('user-create-form').addEventListener('submit', submitUserCreate);
   for (const button of document.querySelectorAll('.nav-item')) button.addEventListener('click', () => setView(button.dataset.view));
   $('btn-go-config').addEventListener('click', () => setView('config')); $('btn-go-activity').addEventListener('click', () => setView('activity'));
   $('btn-save-config').addEventListener('click', saveConfig); $('btn-discard-config').addEventListener('click', discardChanges); $('btn-defaults-config').addEventListener('click', loadBaseline);
@@ -1293,10 +1335,22 @@ async function init() {
   initTheme();
   bindEvents();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+  let flash = '';
+  try { flash = sessionStorage.getItem('desdibot_flash') || ''; if (flash) sessionStorage.removeItem('desdibot_flash'); } catch (_) { /* almacenamiento no disponible */ }
   try {
     const status = await api('/api/auth/status');
-    if (status.authenticated) { state.csrf = status.csrf_token; await enterApp(); }
-    else showAuth(!!status.setup_required);
+    if (status.authenticated) {
+      state.csrf = status.csrf_token;
+      setSessionUser(status);
+      if (status.must_change_password) {
+        showAuth(false);
+        $('auth-card').hidden = true;
+        openAccessDialog({ forced: true });
+      } else {
+        await enterApp();
+        if (flash) toast(flash, 'success');
+      }
+    } else showAuth(!!status.setup_required, flash);
   } catch (error) {
     showAuth(false, error.message);
   }
@@ -1531,3 +1585,293 @@ async function saveBinanceLiveRisk(event) {
   await binanceLiveRun(() => binanceLiveAction('/api/binance-live/settings', 'PATCH', { daily_loss_limit: daily, max_trades_per_day: max }), 'Límites de dinero real de Binance guardados.');
 }
 function initBinanceLiveUi() { $('bnbl-connect-form').addEventListener('submit', submitBinanceLiveConnection); $('btn-bnbl-refresh').addEventListener('click', binanceLiveRefresh); $('btn-bnbl-start').addEventListener('click', binanceLiveStart); $('btn-bnbl-stop').addEventListener('click', binanceLiveStop); $('btn-bnbl-close').addEventListener('click', binanceLiveClose); $('btn-bnbl-reconcile').addEventListener('click', binanceLiveReconcile); $('btn-bnbl-disconnect').addEventListener('click', binanceLiveDisconnect); $('bnbl-risk-form').addEventListener('submit', saveBinanceLiveRisk); }
+
+/* ------------------------------------------------ mi cuenta y usuarios */
+function setSessionUser(status) {
+  state.user = {
+    username: status.username,
+    role: status.role || 'user',
+    must_change_password: !!status.must_change_password,
+    password_managed_by_env: !!status.password_managed_by_env,
+  };
+}
+
+function resetSecretFields(ids) {
+  for (const id of ids) {
+    const input = $(id); if (!input) continue;
+    input.value = ''; input.type = 'password';
+    const button = document.querySelector(`.password-eye[data-password-target="${id}"]`);
+    if (button) {
+      const label = button.dataset.passwordLabel || 'Mostrar contraseña';
+      button.setAttribute('aria-pressed', 'false'); button.title = label; button.setAttribute('aria-label', label);
+    }
+  }
+}
+
+function setFormError(id, message = '') {
+  const node = $(id); if (!node) return;
+  node.textContent = message; node.hidden = !message;
+}
+
+function passwordProblem(password, confirmation = null) {
+  if (!password || password.length < 10) return 'La contraseña debe tener al menos 10 caracteres.';
+  if (password.length > 128) return 'La contraseña no puede superar 128 caracteres.';
+  if (!/\p{L}/u.test(password) || !/\p{Nd}/u.test(password)) return 'Usa al menos una letra y un número.';
+  if (confirmation !== null && password !== confirmation) return 'Las contraseñas no coinciden.';
+  return '';
+}
+
+function renderSessionUser() {
+  const user = state.user; if (!user) return;
+  const isAdmin = user.role === 'admin';
+  $('sidebar-username').textContent = user.username;
+  $('btn-account-label').textContent = isAdmin ? 'Usuarios y mi cuenta' : 'Mi cuenta';
+  $('pm-account-eyebrow').textContent = isAdmin ? 'ADMINISTRACIÓN' : 'MI CUENTA';
+  $('pm-account-label').textContent = isAdmin ? 'Usuarios y mi cuenta' : 'Cuenta y seguridad';
+  $('access-avatar').textContent = user.username.slice(0, 1).toUpperCase();
+  $('access-username').textContent = `@${user.username}`;
+  $('access-role-pill').textContent = isAdmin ? 'ADMIN' : 'USUARIO';
+  $('access-role-pill').classList.toggle('user', !isAdmin);
+  $('access-foot-copy').textContent = `Sesión iniciada como @${user.username}.`;
+  const envManaged = isAdmin && user.password_managed_by_env;
+  $('access-env-note').hidden = !envManaged;
+  $('access-env-note').textContent = envManaged
+    ? 'En la nube, la contraseña de admin se sincroniza desde la variable DESDIBOT_ADMIN_PASSWORD al reiniciar. Cambia esa variable si quieres que el cambio sea permanente en Railway.'
+    : '';
+}
+
+function resetAccessForms() {
+  $('password-form').reset(); $('user-create-form').reset(); $('user-reset-form').reset();
+  resetSecretFields(['pw-current', 'pw-new', 'pw-confirm', 'reset-user-password', 'reset-user-confirmation', 'new-user-password', 'new-user-confirmation']);
+  setFormError('password-error'); setFormError('user-create-error'); setFormError('user-reset-error');
+  state.resetUserId = null;
+  $('user-reset-panel').hidden = true;
+  $('user-create-details').open = false;
+  $('password-submit').disabled = false; $('user-create-submit').disabled = false; $('user-reset-submit').disabled = false;
+}
+
+function openAccessDialog({ forced = false } = {}) {
+  if (!state.user) return;
+  state.accessForced = !!forced;
+  resetAccessForms();
+  $('access-title').textContent = forced ? 'Un último paso' : 'Mi cuenta';
+  $('access-eyebrow').textContent = forced ? 'PROTEGE TU CUENTA' : (state.user.role === 'admin' ? 'CUENTA Y ADMINISTRACIÓN' : 'MI CUENTA');
+  $('access-copy').textContent = forced
+    ? 'El administrador creó tu acceso con una contraseña temporal. Elige una nueva antes de entrar a tu espacio de trabajo.'
+    : 'Gestiona tu contraseña y, si eres administrador, las cuentas de este DesDiBot.';
+  $('password-section-title').textContent = forced ? 'Elige tu nueva contraseña' : 'Cambiar mi contraseña';
+  $('password-section-copy').textContent = forced ? 'Al guardarla entrarás a tu espacio de trabajo; el resto del panel sigue bloqueado hasta entonces.' : 'Se cerrarán tus otras sesiones; esta seguirá activa.';
+  $('password-submit-label').textContent = forced ? 'Guardar y entrar' : 'Guardar nueva contraseña';
+  $('access-close').hidden = forced;
+  $('access-logout').hidden = false;
+  renderSessionUser();
+  const canManage = state.user.role === 'admin' && !forced;
+  $('users-section').hidden = !canManage;
+  if (canManage) $('access-copy').textContent = 'Gestiona tu contraseña y las cuentas de este DesDiBot. Cada usuario tiene su propio espacio aislado.';
+  const dialog = $('access-dialog');
+  if (!dialog.open) dialog.showModal();
+  if (canManage) {
+    loadUsers();
+    // En móvil el administrador entra normalmente a gestionar cuentas: se
+    // lleva la vista a esa sección; puede subir para cambiar su contraseña.
+    if (window.innerWidth <= 560) {
+      window.setTimeout(() => { if (dialog.open) $('users-section').scrollIntoView({ block: 'start' }); }, 180);
+    }
+  }
+  if (forced) window.setTimeout(() => { if (dialog.open) $('pw-current').focus(); }, 70);
+}
+
+function closeAccessDialog(force = false) {
+  const dialog = $('access-dialog'); if (!dialog) return;
+  if (state.accessForced && !force) return;
+  if (dialog.open) dialog.close();
+  if (!state.accessForced || force) { state.accessForced = false; resetAccessForms(); }
+}
+
+function closeResetPanel() {
+  state.resetUserId = null;
+  $('user-reset-panel').hidden = true;
+  $('user-reset-form').reset();
+  resetSecretFields(['reset-user-password', 'reset-user-confirmation']);
+  setFormError('user-reset-error');
+}
+
+async function loadUsers() {
+  if (!state.user || state.user.role !== 'admin') return;
+  try {
+    const data = await api('/api/users');
+    state.users = data.users || [];
+    renderUsers();
+  } catch (error) {
+    $('users-list').innerHTML = `<p class="form-hint">${escapeHtml(error.message)}</p>`;
+  }
+}
+
+function renderUsers() {
+  const list = state.users || [];
+  $('users-count').textContent = String(list.length);
+  if (!list.length) { $('users-list').innerHTML = '<p class="form-hint">No hay usuarios para mostrar.</p>'; return; }
+  $('users-list').innerHTML = list.map((user) => {
+    const isSelf = user.username === state.user.username;
+    const isAdmin = user.role === 'admin';
+    const active = !!user.is_active;
+    const created = user.created_at ? fmtTime(user.created_at) : '—';
+    const lastLogin = user.last_login_at ? fmtTime(user.last_login_at) : 'Nunca';
+    const sessions = Number(user.active_sessions) || 0;
+    const sessionText = `${sessions} ${sessions === 1 ? 'sesión activa' : 'sesiones activas'}`;
+    const pending = user.must_change_password ? ' · clave temporal pendiente' : '';
+    const initial = escapeHtml(user.username.slice(0, 1).toUpperCase());
+    const actions = isSelf ? '' : `
+      <button type="button" class="user-action" data-user-action="reset" data-user-id="${user.id}" title="Asignar una contraseña temporal a ${escapeHtml(user.username)}">Restablecer clave</button>
+      <button type="button" class="user-action ${active ? 'danger' : 'activate'}" data-user-action="toggle" data-user-id="${user.id}" data-user-active="${active ? '0' : '1'}">${active ? 'Desactivar' : 'Activar'}</button>`;
+    return `<div class="user-row ${isSelf ? 'is-current' : ''} ${active ? '' : 'is-inactive'}" data-user-id="${user.id}">
+      <span class="user-avatar small" aria-hidden="true">${initial}</span>
+      <div class="user-row-main">
+        <div class="user-row-title"><strong>${escapeHtml(user.username)}</strong><span class="role-pill ${isAdmin ? '' : 'user'}">${isAdmin ? 'ADMIN' : 'USUARIO'}</span>${isSelf ? '<span class="you-pill">TÚ</span>' : ''}${active ? '' : '<span class="role-pill user">INACTIVA</span>'}</div>
+        <small class="user-row-meta">Creada ${created} · Último acceso ${lastLogin} · ${sessionText}${pending}</small>
+      </div>
+      <div class="user-row-actions">
+        <select class="user-role-select" data-user-role="${user.id}" aria-label="Rol de ${escapeHtml(user.username)}" ${isSelf ? 'disabled' : ''}>
+          <option value="user" ${isAdmin ? '' : 'selected'}>Usuario</option><option value="admin" ${isAdmin ? 'selected' : ''}>Administrador</option>
+        </select>
+        ${actions}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+async function loadUsersAfterChange() { await loadUsers(); }
+
+async function patchUserAccess(id, changes, successMessage) {
+  try {
+    await api(`/api/users/${id}`, { method: 'PATCH', body: changes });
+    toast(successMessage, 'success');
+  } catch (error) {
+    toast(error.message, 'error');
+  }
+  await loadUsersAfterChange();
+}
+
+async function onUsersListClick(event) {
+  const button = event.target.closest('[data-user-action]'); if (!button) return;
+  const id = Number(button.dataset.userId);
+  const user = state.users.find((item) => item.id === id); if (!user) return;
+  if (button.dataset.userAction === 'reset') {
+    state.resetUserId = id;
+    $('user-reset-name').textContent = `@${user.username}`;
+    $('user-reset-form').reset(); resetSecretFields(['reset-user-password', 'reset-user-confirmation']); setFormError('user-reset-error');
+    $('user-reset-panel').hidden = false;
+    $('user-reset-panel').scrollIntoView({ block: 'nearest' });
+    window.setTimeout(() => $('reset-user-password').focus(), 40);
+    return;
+  }
+  if (button.dataset.userAction === 'toggle') {
+    const activate = button.dataset.userActive === '1';
+    if (!activate) {
+      const ok = await askConfirm({
+        eyebrow: 'ACCESO DE USUARIO', title: `¿Desactivar a @${user.username}?`,
+        message: 'No podrá iniciar sesión y se cerrarán sus sesiones. Su espacio y su historial se conservan; sus bots y posiciones actuales seguirán gestionándose para no dejarlos sin protección. Podrás reactivarla después.',
+        confirmLabel: 'Sí, desactivar',
+      });
+      if (!ok) return;
+    }
+    await patchUserAccess(id, { active: activate }, activate ? `Cuenta @${user.username} reactivada.` : `Cuenta @${user.username} desactivada y sesiones revocadas.`);
+  }
+}
+
+async function onUsersListChange(event) {
+  const select = event.target.closest('[data-user-role]'); if (!select) return;
+  const id = Number(select.dataset.userRole);
+  const user = state.users.find((item) => item.id === id); if (!user) return;
+  const role = select.value;
+  if (role === user.role) return;
+  if (user.username === state.user.username) { await loadUsers(); return; }
+  if (role === 'user') {
+    const ok = await askConfirm({
+      eyebrow: 'ROL DE ADMINISTRADOR', title: `¿Quitar administrador a @${user.username}?`,
+      message: 'Dejará de poder crear usuarios, cambiar roles o restablecer contraseñas. Su espacio, su configuración y sus operaciones no se modifican.',
+      confirmLabel: 'Sí, quitar rol',
+    });
+    if (!ok) { await loadUsers(); return; }
+  }
+  await patchUserAccess(id, { role }, role === 'admin' ? `@${user.username} ahora es administrador.` : `@${user.username} ahora es usuario.`);
+}
+
+async function submitUserCreate(event) {
+  event.preventDefault();
+  const username = $('new-user-username').value.trim().toLowerCase();
+  const password = $('new-user-password').value.trim();
+  const confirmation = $('new-user-confirmation').value.trim();
+  setFormError('user-create-error');
+  if (!USERNAME_RE.test(username)) {
+    setFormError('user-create-error', 'El usuario debe tener entre 3 y 32 caracteres: letras minúsculas, números, punto, guion o guion bajo; empieza y termina con letra o número.');
+    $('new-user-username').focus(); return;
+  }
+  const problem = passwordProblem(password, confirmation);
+  if (problem) { setFormError('user-create-error', problem); return; }
+  $('user-create-submit').disabled = true;
+  try {
+    const data = await api('/api/users', { method: 'POST', body: { username, password, confirmation, role: $('new-user-role').value } });
+    resetAccessForms();
+    toast(`Usuario @${data.user.username} creado. Debe cambiar su contraseña temporal al entrar.`, 'success');
+    await loadUsers();
+  } catch (error) {
+    setFormError('user-create-error', error.message);
+  } finally {
+    $('user-create-submit').disabled = false;
+  }
+}
+
+async function submitUserReset(event) {
+  event.preventDefault();
+  const id = state.resetUserId; if (!id) return;
+  const user = state.users.find((item) => item.id === id);
+  const password = $('reset-user-password').value.trim();
+  const confirmation = $('reset-user-confirmation').value.trim();
+  setFormError('user-reset-error');
+  const problem = passwordProblem(password, confirmation);
+  if (problem) { setFormError('user-reset-error', problem); return; }
+  $('user-reset-submit').disabled = true;
+  try {
+    await api(`/api/users/${id}/reset-password`, { method: 'POST', body: { password, confirmation } });
+    closeResetPanel();
+    toast(`Contraseña temporal guardada para @${user ? user.username : 'el usuario'}. Sus sesiones se cerraron; deberá cambiarla al entrar.`, 'success');
+    await loadUsers();
+  } catch (error) {
+    setFormError('user-reset-error', error.message);
+  } finally {
+    $('user-reset-submit').disabled = false;
+  }
+}
+
+async function submitPasswordChange(event) {
+  event.preventDefault();
+  if (!state.user) return;
+  const forced = state.accessForced;
+  const current = $('pw-current').value.trim();
+  const password = $('pw-new').value.trim();
+  const confirmation = $('pw-confirm').value.trim();
+  setFormError('password-error');
+  if (!current) { setFormError('password-error', 'Escribe tu contraseña actual.'); $('pw-current').focus(); return; }
+  const problem = passwordProblem(password, confirmation);
+  if (problem) { setFormError('password-error', problem); return; }
+  if (password === current) { setFormError('password-error', 'La nueva contraseña debe ser distinta de la actual.'); return; }
+  $('password-submit').disabled = true;
+  $('password-submit-label').textContent = 'Guardando…';
+  try {
+    await api('/api/auth/change-password', { method: 'POST', body: { current_password: current, new_password: password, confirmation } });
+    if (forced) {
+      try { sessionStorage.setItem('desdibot_flash', 'Contraseña actualizada. Ya estás dentro de tu espacio.'); } catch (_) { /* almacenamiento no disponible */ }
+      window.location.reload();
+      return;
+    }
+    state.user.must_change_password = false;
+    resetAccessForms();
+    toast('Contraseña actualizada. Tus otras sesiones se cerraron; esta sigue activa.', 'success');
+  } catch (error) {
+    setFormError('password-error', error.message);
+  } finally {
+    $('password-submit').disabled = false;
+    $('password-submit-label').textContent = forced ? 'Guardar y entrar' : 'Guardar nueva contraseña';
+  }
+}

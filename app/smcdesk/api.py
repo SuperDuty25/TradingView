@@ -13,23 +13,19 @@ from typing import Any, AsyncIterator
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from . import APP_NAME, __version__
 from . import auth
 from .config import ConfigError, public_schema
-from .market import MarketError, chart_source_label, fetch_chart, fetch_klines, fetch_paper_klines, fetch_paper_recent
-from .okx_service import OkxTradingService
-from .okx_live_service import OkxLiveTradingService
-from .binance_live_service import BinanceLiveTradingService
-from .okx_real import OkxRealAccountService
+from .market import MarketError, chart_source_label, fetch_chart, fetch_klines
 from .backtest_service import datasets as backtest_datasets, run_backtest
-from .real_account import ExchangeError, RealAccountService
-from .service import ServiceError, TradingService, iso_utc
-from .storage import Storage, now_ms
+from .real_account import ExchangeError
+from .service import ServiceError, iso_utc
+from .storage import now_ms
 from .testnet import TestnetError
-from .testnet_service import TestnetTradingService
 from .vault import VaultError, vault_info
+from .workspaces import Workspace, WorkspaceManager
 
 APP_DIR = Path(__file__).resolve().parent.parent
 STATIC_DIR = APP_DIR / "static"
@@ -37,13 +33,43 @@ STATIC_DIR = APP_DIR / "static"
 
 class PasswordBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    password: str
-    confirmation: str | None = None
+    username: str | None = Field(default=None, max_length=128)
+    password: str = Field(max_length=1024)
+    confirmation: str | None = Field(default=None, max_length=1024)
 
 
 class LoginBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    password: str
+    # Compatibilidad con clientes anteriores: sin usuario se entiende «admin».
+    username: str | None = Field(default=None, max_length=128)
+    password: str = Field(max_length=1024)
+
+
+class CreateUserBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    username: str = Field(max_length=128)
+    password: str = Field(max_length=1024)
+    confirmation: str | None = Field(default=None, max_length=1024)
+    role: str = "user"
+
+
+class ChangePasswordBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    current_password: str = Field(max_length=1024)
+    new_password: str = Field(max_length=1024)
+    confirmation: str | None = Field(default=None, max_length=1024)
+
+
+class ResetUserPasswordBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    password: str = Field(max_length=1024)
+    confirmation: str | None = Field(default=None, max_length=1024)
+
+
+class UpdateUserBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    role: str | None = None
+    active: bool | None = None
 
 
 class ConfigPatch(BaseModel):
@@ -115,58 +141,64 @@ def create_app(
         # En Railway, si hay un Volume montado, Railway expone su ruta en esta variable.
         data_dir = os.environ.get("SMC_DATA_DIR") or os.environ.get("RAILWAY_VOLUME_MOUNT_PATH") or (APP_DIR / "var")
     db_path = Path(data_dir) / "smc_control.sqlite3"
-    store = Storage(db_path)
-    if fetch is fetch_klines:
-        service = TradingService(store, auto_market=auto_market, fetch=fetch_paper_klines, fetch_recent=fetch_paper_recent, ws_connect=ws_connect)
-    else:
-        service = TradingService(store, auto_market=auto_market, fetch=fetch, ws_connect=ws_connect)
-    real_account = RealAccountService(store)
-    testnet = TestnetTradingService(store, auto_market=auto_market)
-    okx = OkxTradingService(store, auto_market=auto_market)
-    okx_live = OkxLiveTradingService(store, auto_market=auto_market)
-    binance_live = BinanceLiveTradingService(store, auto_market=auto_market)
-    okx_real_account = OkxRealAccountService(store)
-    if store.get_meta("execution_provider") is None:
-        store.set_meta("execution_provider", "okx")
-        if store.get_meta("testnet_enabled") == "1":
-            testnet.stop_bot()
+    primary = Workspace(db_path, auto_market=auto_market, fetch=fetch, ws_connect=ws_connect)
+    workspaces = WorkspaceManager(
+        data_dir, primary, auto_market=auto_market, fetch=fetch, ws_connect=ws_connect
+    )
+    # Alias del espacio principal: conserva la API pública usada por pruebas y
+    # por el resto del código. Las rutas autenticadas usan el workspace de la sesión.
+    store = primary.store
+    service = primary.service
+    real_account = primary.real_account
+    testnet = primary.testnet
+    okx = primary.okx
+    okx_live = primary.okx_live
+    binance_live = primary.binance_live
+    okx_real_account = primary.okx_real_account
     # Primera puesta en marcha en la nube: no se puede exigir que el primer setup venga de localhost.
     # El secreto se toma del entorno, se cifra con scrypt y se elimina de este proceso cuanto antes.
     bootstrap_password = os.environ.get("DESDIBOT_ADMIN_PASSWORD")
+    env_admin_password = bool(bootstrap_password)
     if bootstrap_password:
         # La variable de entorno es la fuente autoritativa para el acceso administrador.
         # Railway la inyecta en cada arranque; así un cambio de secreto restablece el acceso sin tocar el volumen.
         auth.validate_password(bootstrap_password, bootstrap_password)
         admin_user = store.get_user("admin")
-        if admin_user is None and store.user_count() == 0:
-            uid = store.create_user("admin", auth.hash_password(bootstrap_password))
+        if admin_user is None:
+            store.create_user("admin", auth.hash_password(bootstrap_password), role="admin")
             store.add_log("info", "auth.bootstrap", "Acceso inicial creado desde variable de entorno segura; la contraseña se guarda con scrypt.")
-        elif admin_user is not None and not auth.verify_password(bootstrap_password, admin_user["password_hash"]):
-            store.set_user_password("admin", auth.hash_password(bootstrap_password))
-            store.add_log("info", "auth.password_env_reset", "Contraseña del administrador sincronizada desde variable de entorno segura de Railway.")
+        else:
+            if not auth.verify_password(bootstrap_password, admin_user["password_hash"]):
+                store.set_user_password("admin", auth.hash_password(bootstrap_password))
+                store.add_log("info", "auth.password_env_reset", "Contraseña del administrador sincronizada desde variable de entorno segura de Railway.")
+            store.update_user_access(int(admin_user["id"]), role="admin", active=True)
         os.environ.pop("DESDIBOT_ADMIN_PASSWORD", None)
     attempts: dict[str, list[float]] = {}
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        await service.start()
-        await testnet.start_background()
-        await okx.start_background()
-        await okx_live.start_background()
-        await binance_live.start_background()
+        await workspaces.ensure(WorkspaceManager.PRIMARY_USER_ID)
+        # Los bots de todas las cuentas deben seguir trabajando aunque su dueño
+        # no tenga una sesión abierta en ese momento.
+        for account in store.list_users():
+            if int(account["id"]) == WorkspaceManager.PRIMARY_USER_ID:
+                continue
+            try:
+                await workspaces.ensure(int(account["id"]))
+            except Exception as exc:  # un espacio dañado no tumba al resto
+                store.add_log(
+                    "error", "workspace.start_failed",
+                    f"No se pudo iniciar el espacio de {account['username']}: {type(exc).__name__}: {exc}"[:500],
+                )
         try:
             yield
         finally:
-            await testnet.shutdown()
-            await okx.shutdown()
-            await okx_live.shutdown()
-            await binance_live.shutdown()
-            await service.shutdown()
-            store.close()
+            await workspaces.shutdown_all()
 
     app = FastAPI(title=APP_NAME, version=__version__, docs_url=None, redoc_url=None, openapi_url="/api/openapi.json", lifespan=lifespan)
     app.state.service = service
     app.state.store = store
+    app.state.workspaces = workspaces
     app.state.real_account = real_account
     app.state.testnet = testnet
     app.state.okx = okx
@@ -205,6 +237,10 @@ def create_app(
     async def password_error_handler(_: Request, exc: auth.PasswordError):
         return _error(422, "weak_password", str(exc))
 
+    @app.exception_handler(auth.UsernameError)
+    async def username_error_handler(_: Request, exc: auth.UsernameError):
+        return _error(422, "invalid_username", str(exc))
+
     @app.exception_handler(ExchangeError)
     async def exchange_error_handler(_: Request, exc: ExchangeError):
         return _error(exc.status_code, exc.code, exc.message)
@@ -224,6 +260,14 @@ def create_app(
         session = optional_session(request)
         if session is None:
             raise HTTPException(status_code=401, detail={"code": "unauthorized", "message": "Inicia sesión para continuar."})
+        # Una contraseña temporal solo permite cambiarla o cerrar sesión.
+        if session.get("must_change_password") and request.url.path not in (
+            "/api/auth/change-password", "/api/auth/logout",
+        ):
+            raise HTTPException(status_code=403, detail={
+                "code": "password_change_required",
+                "message": "Debes cambiar tu contraseña temporal antes de continuar.",
+            })
         return session
 
     def require_csrf(request: Request, session: dict[str, Any] = Depends(require_user)) -> dict[str, Any]:
@@ -232,11 +276,55 @@ def create_app(
             raise HTTPException(status_code=403, detail={"code": "invalid_csrf", "message": "Token de seguridad inválido. Recarga la página."})
         return session
 
+    async def require_workspace(session: dict[str, Any] = Depends(require_user)) -> Workspace:
+        return await workspaces.ensure(int(session["user_id"]))
+
+    async def require_workspace_csrf(session: dict[str, Any] = Depends(require_csrf)) -> Workspace:
+        return await workspaces.ensure(int(session["user_id"]))
+
+    def require_admin(session: dict[str, Any] = Depends(require_user)) -> dict[str, Any]:
+        if session.get("role") != "admin":
+            raise HTTPException(status_code=403, detail={"code": "admin_required", "message": "Solo un administrador puede gestionar usuarios."})
+        return session
+
+    def require_admin_csrf(session: dict[str, Any] = Depends(require_csrf)) -> dict[str, Any]:
+        if session.get("role") != "admin":
+            raise HTTPException(status_code=403, detail={"code": "admin_required", "message": "Solo un administrador puede gestionar usuarios."})
+        return session
+
     def _set_session_cookie(response: Response, request: Request, token: str) -> None:
         response.set_cookie(
             auth.SESSION_COOKIE, token, max_age=auth.SESSION_DAYS * 86400, httponly=True,
             secure=_is_https(request), samesite="strict", path="/",
         )
+
+    # Límite en memoria: 20 fallos por IP y 5 por usuario en una ventana de 60 s.
+    def _recent_failures(key: str, now: float) -> list[float]:
+        recent = [t for t in attempts.get(key, []) if now - t < 60]
+        if recent:
+            attempts[key] = recent
+        else:
+            attempts.pop(key, None)
+        return recent
+
+    def _login_limited(ip: str, username: str, now: float) -> bool:
+        return len(_recent_failures(f"ip:{ip}", now)) >= 20 or len(_recent_failures(f"user:{username}", now)) >= 5
+
+    def _register_login_failure(ip: str, username: str, now: float) -> None:
+        for key in (f"ip:{ip}", f"user:{username}"):
+            recent = _recent_failures(key, now)
+            recent.append(now)
+            attempts[key] = recent
+        if len(attempts) > 2000:
+            for key in list(attempts):
+                _recent_failures(key, now)
+
+    def _session_payload(user: dict[str, Any], csrf: str) -> dict[str, Any]:
+        return {
+            "ok": True, "username": user["username"], "role": user["role"],
+            "must_change_password": bool(user.get("must_change_password", 0)),
+            "csrf_token": csrf,
+        }
 
     # ------------------------------------------------------------ public/auth
     @app.get("/api/health")
@@ -252,6 +340,9 @@ def create_app(
             "setup_required": store.user_count() == 0,
             "authenticated": session is not None,
             "username": session["username"] if session else None,
+            "role": session["role"] if session else None,
+            "must_change_password": bool(session["must_change_password"]) if session else False,
+            "password_managed_by_env": bool(env_admin_password and session and session["username"] == "admin"),
             "csrf_token": session["csrf_token"] if session else None,
         }
 
@@ -262,11 +353,14 @@ def create_app(
         host = request.client.host if request.client else ""
         if host not in ("127.0.0.1", "::1", "testclient"):
             raise ServiceError("El primer acceso debe crearse desde este equipo. Hazlo antes de habilitar el acceso remoto.", 403, "setup_local_only")
+        username = auth.validate_username(body.username or "admin")
         auth.validate_password(body.password, body.confirmation)
-        user_id = store.create_user("admin", auth.hash_password(body.password))
+        user_id = store.create_user(username, auth.hash_password(body.password), role="admin")
+        store.touch_last_login(user_id)
         sess = auth.create_session(store, user_id)
-        store.add_log("info", "auth.setup", "Acceso local creado. La contraseña se guarda con scrypt; nunca se envía al frontend.")
-        response = JSONResponse({"ok": True, "username": "admin", "csrf_token": sess["csrf"]})
+        store.add_log("info", "auth.setup", f"Acceso administrador creado para {username}. La contraseña se guarda con scrypt; nunca se envía al frontend.")
+        user = store.get_user_by_id(user_id)
+        response = JSONResponse(_session_payload(user, sess["csrf"]))
         _set_session_cookie(response, request, sess["token"])
         return response
 
@@ -274,21 +368,39 @@ def create_app(
     async def auth_login(body: LoginBody, request: Request) -> Response:
         ip = request.client.host if request.client else "desconocida"
         now = time.time()
-        recent = [t for t in attempts.get(ip, []) if now - t < 60]
-        attempts[ip] = recent
-        if len(recent) >= 5:
+        username = auth.normalize_username(body.username if body.username is not None else "admin")
+        if _login_limited(ip, username, now):
             raise HTTPException(status_code=429, detail={"code": "rate_limited", "message": "Demasiados intentos. Espera un minuto."})
-        user = store.get_user("admin")
-        if user is None or not auth.verify_password(body.password, user["password_hash"]):
-            recent.append(now)
-            attempts[ip] = recent
-            raise HTTPException(status_code=401, detail={"code": "bad_credentials", "message": "Contraseña incorrecta."})
-        attempts[ip] = []
+        user = store.get_user(username) if username else None
+        stored_hash = user["password_hash"] if user is not None else auth.DUMMY_PASSWORD_HASH
+        valid = auth.verify_password(body.password, stored_hash)
+        if user is None or not valid:
+            _register_login_failure(ip, username, now)
+            raise HTTPException(status_code=401, detail={"code": "bad_credentials", "message": "Usuario o contraseña incorrectos."})
+        if not bool(user["is_active"]):
+            raise HTTPException(status_code=403, detail={"code": "account_disabled", "message": "Esta cuenta está desactivada. Contacta al administrador."})
+        attempts.pop(f"user:{username}", None)
         sess = auth.create_session(store, int(user["id"]))
-        store.add_log("info", "auth.login", "Inicio de sesión correcto.")
-        response = JSONResponse({"ok": True, "username": "admin", "csrf_token": sess["csrf"]})
+        store.touch_last_login(int(user["id"]))
+        store.add_log("info", "auth.login", f"Inicio de sesión correcto · {user['username']}.")
+        response = JSONResponse(_session_payload(user, sess["csrf"]))
         _set_session_cookie(response, request, sess["token"])
         return response
+
+    @app.post("/api/auth/change-password")
+    async def auth_change_password(body: ChangePasswordBody, session: dict[str, Any] = Depends(require_csrf)) -> dict[str, Any]:
+        user = store.get_user_by_id(int(session["user_id"]))
+        if user is None or not auth.verify_password(body.current_password, user["password_hash"]):
+            raise ServiceError("La contraseña actual no es correcta.", 400, "bad_current_password")
+        auth.validate_password(body.new_password, body.confirmation)
+        if auth.verify_password(body.new_password, user["password_hash"]):
+            raise ServiceError("La nueva contraseña debe ser distinta de la actual.", 422, "same_password")
+        store.update_user_password(
+            int(user["id"]), auth.hash_password(body.new_password), must_change_password=False,
+            keep_token_hash=session["token_hash"],
+        )
+        store.add_log("info", "auth.password_changed", f"Contraseña actualizada por {user['username']}. Se revocaron sus otras sesiones.")
+        return {"ok": True}
 
     @app.post("/api/auth/logout")
     async def auth_logout(request: Request, _: dict[str, Any] = Depends(require_csrf)) -> Response:
@@ -298,6 +410,74 @@ def create_app(
         response = JSONResponse({"ok": True})
         response.delete_cookie(auth.SESSION_COOKIE, path="/")
         return response
+
+    # ------------------------------------------------- users (solo administradores)
+    @app.get("/api/users")
+    async def list_users(_: dict[str, Any] = Depends(require_admin)) -> dict[str, Any]:
+        return {"users": store.list_users()}
+
+    @app.post("/api/users")
+    async def create_user(body: CreateUserBody, session: dict[str, Any] = Depends(require_admin_csrf)) -> dict[str, Any]:
+        username = auth.validate_username(body.username)
+        if body.role not in ("admin", "user"):
+            raise ServiceError("Rol no reconocido.", 422, "invalid_role")
+        auth.validate_password(body.password, body.confirmation)
+        if store.get_user(username) is not None:
+            raise ServiceError("Ese nombre de usuario ya está en uso.", 409, "username_taken")
+        user_id = store.create_user(
+            username, auth.hash_password(body.password), role=body.role, must_change_password=True,
+        )
+        await workspaces.ensure(user_id)
+        store.add_log(
+            "info", "users.created",
+            f"{session['username']} creó la cuenta {username} ({'administrador' if body.role == 'admin' else 'usuario'}) con espacio aislado.",
+        )
+        return {"ok": True, "user": next(u for u in store.list_users() if int(u["id"]) == user_id)}
+
+    @app.patch("/api/users/{user_id}")
+    async def update_user(
+        user_id: int, body: UpdateUserBody, session: dict[str, Any] = Depends(require_admin_csrf)
+    ) -> dict[str, Any]:
+        target = store.get_user_by_id(user_id)
+        if target is None:
+            raise ServiceError("Usuario no encontrado.", 404, "user_not_found")
+        if body.role is not None and body.role not in ("admin", "user"):
+            raise ServiceError("Rol no reconocido.", 422, "invalid_role")
+        if body.role is None and body.active is None:
+            raise ServiceError("Indica un rol o un estado para actualizar.", 422, "nothing_to_update")
+        if user_id == int(session["user_id"]):
+            if body.active is False:
+                raise ServiceError("No puedes desactivar tu propia cuenta.", 409, "cannot_change_self")
+            if body.role is not None and body.role != "admin":
+                raise ServiceError("No puedes quitarte tu propio rol de administrador.", 409, "cannot_change_self")
+        active_admins = [u for u in store.list_users() if u["role"] == "admin" and u["is_active"]]
+        loses_admin = target["role"] == "admin" and bool(target["is_active"]) and (
+            (body.role is not None and body.role != "admin") or body.active is False
+        )
+        if loses_admin and len(active_admins) <= 1:
+            raise ServiceError("Debe quedar al menos un administrador activo.", 409, "last_admin")
+        store.update_user_access(user_id, role=body.role, active=body.active)
+        changes = []
+        if body.role is not None and body.role != target["role"]:
+            changes.append(f"rol={body.role}")
+        if body.active is not None and bool(body.active) != bool(target["is_active"]):
+            changes.append("activada" if body.active else "desactivada (sesiones revocadas)")
+        store.add_log("info", "users.updated", f"{session['username']} actualizó a {target['username']}: {', '.join(changes) or 'sin cambios'}.")
+        return {"ok": True, "user": next(u for u in store.list_users() if int(u["id"]) == user_id)}
+
+    @app.post("/api/users/{user_id}/reset-password")
+    async def reset_user_password(
+        user_id: int, body: ResetUserPasswordBody, session: dict[str, Any] = Depends(require_admin_csrf)
+    ) -> dict[str, Any]:
+        target = store.get_user_by_id(user_id)
+        if target is None:
+            raise ServiceError("Usuario no encontrado.", 404, "user_not_found")
+        if user_id == int(session["user_id"]):
+            raise ServiceError("Cambia tu propia contraseña desde «Mi cuenta»; ahí se exige la contraseña actual.", 409, "use_own_password_change")
+        auth.validate_password(body.password, body.confirmation)
+        store.update_user_password(user_id, auth.hash_password(body.password), must_change_password=True)
+        store.add_log("info", "users.password_reset", f"{session['username']} restableció la contraseña de {target['username']}; sus sesiones fueron revocadas y deberá cambiarla al entrar.")
+        return {"ok": True}
 
     # ---------------------------------------------------------------- read API
     @app.get("/api/meta")
@@ -310,233 +490,234 @@ def create_app(
         }
 
     @app.get("/api/config")
-    async def get_config(_: dict[str, Any] = Depends(require_user)) -> dict[str, Any]:
-        return service.config_public()
+    async def get_config(ws: Workspace = Depends(require_workspace)) -> dict[str, Any]:
+        return ws.service.config_public()
 
     @app.get("/api/mode")
-    async def get_mode(_: dict[str, Any] = Depends(require_user)) -> dict[str, Any]:
-        return service.mode_public()
+    async def get_mode(ws: Workspace = Depends(require_workspace)) -> dict[str, Any]:
+        return ws.service.mode_public()
 
     @app.post("/api/mode")
-    async def set_mode(body: ModeBody, _: dict[str, Any] = Depends(require_csrf)) -> dict[str, Any]:
-        return service.set_account_mode(body.mode)
+    async def set_mode(body: ModeBody, ws: Workspace = Depends(require_workspace_csrf)) -> dict[str, Any]:
+        return ws.service.set_account_mode(body.mode)
 
     @app.get("/api/real-account")
-    async def get_real_account(_: dict[str, Any] = Depends(require_user)) -> dict[str, Any]:
-        return real_account.status()
+    async def get_real_account(ws: Workspace = Depends(require_workspace)) -> dict[str, Any]:
+        return ws.real_account.status()
 
     @app.post("/api/real-account/connect")
-    async def connect_real_account(body: RealCredentialsBody, _: dict[str, Any] = Depends(require_csrf)) -> dict[str, Any]:
+    async def connect_real_account(body: RealCredentialsBody, ws: Workspace = Depends(require_workspace_csrf)) -> dict[str, Any]:
         # Solo se llaman endpoints GET de Binance. Ninguna ruta de este servicio crea órdenes.
-        return await asyncio.to_thread(real_account.connect, body.api_key, body.api_secret)
+        return await asyncio.to_thread(ws.real_account.connect, body.api_key, body.api_secret)
 
     @app.post("/api/real-account/refresh")
-    async def refresh_real_account(_: dict[str, Any] = Depends(require_csrf)) -> dict[str, Any]:
-        return await asyncio.to_thread(real_account.refresh)
+    async def refresh_real_account(ws: Workspace = Depends(require_workspace_csrf)) -> dict[str, Any]:
+        return await asyncio.to_thread(ws.real_account.refresh)
 
     @app.delete("/api/real-account")
-    async def disconnect_real_account(_: dict[str, Any] = Depends(require_csrf)) -> dict[str, Any]:
-        return real_account.disconnect()
+    async def disconnect_real_account(ws: Workspace = Depends(require_workspace_csrf)) -> dict[str, Any]:
+        return ws.real_account.disconnect()
 
     # --------------------------------------- OKX cuenta real: SOLO LECTURA
     @app.get("/api/okx-real-account")
-    async def get_okx_real_account(_: dict[str, Any] = Depends(require_user)) -> dict[str, Any]:
-        return okx_real_account.status()
+    async def get_okx_real_account(ws: Workspace = Depends(require_workspace)) -> dict[str, Any]:
+        return ws.okx_real_account.status()
 
     @app.post("/api/okx-real-account/connect")
-    async def connect_okx_real_account(body: OkxCredentialsBody, _: dict[str, Any] = Depends(require_csrf)) -> dict[str, Any]:
-        return await asyncio.to_thread(okx_real_account.connect, body.api_key, body.api_secret, body.passphrase)
+    async def connect_okx_real_account(body: OkxCredentialsBody, ws: Workspace = Depends(require_workspace_csrf)) -> dict[str, Any]:
+        return await asyncio.to_thread(ws.okx_real_account.connect, body.api_key, body.api_secret, body.passphrase)
 
     @app.post("/api/okx-real-account/refresh")
-    async def refresh_okx_real_account(_: dict[str, Any] = Depends(require_csrf)) -> dict[str, Any]:
-        return await asyncio.to_thread(okx_real_account.refresh)
+    async def refresh_okx_real_account(ws: Workspace = Depends(require_workspace_csrf)) -> dict[str, Any]:
+        return await asyncio.to_thread(ws.okx_real_account.refresh)
 
     @app.delete("/api/okx-real-account")
-    async def disconnect_okx_real_account(_: dict[str, Any] = Depends(require_csrf)) -> dict[str, Any]:
-        return okx_real_account.disconnect()
+    async def disconnect_okx_real_account(ws: Workspace = Depends(require_workspace_csrf)) -> dict[str, Any]:
+        return ws.okx_real_account.disconnect()
 
     # ------------------------------------------------------------ Testnet aislado
     @app.get("/api/testnet")
-    async def get_testnet(_: dict[str, Any] = Depends(require_user)) -> dict[str, Any]:
-        return testnet.status()
+    async def get_testnet(ws: Workspace = Depends(require_workspace)) -> dict[str, Any]:
+        return ws.testnet.status()
 
     @app.post("/api/testnet/connect")
-    async def connect_testnet(body: RealCredentialsBody, _: dict[str, Any] = Depends(require_csrf)) -> dict[str, Any]:
-        return await asyncio.to_thread(testnet.connect, body.api_key, body.api_secret)
+    async def connect_testnet(body: RealCredentialsBody, ws: Workspace = Depends(require_workspace_csrf)) -> dict[str, Any]:
+        return await asyncio.to_thread(ws.testnet.connect, body.api_key, body.api_secret)
 
     @app.post("/api/testnet/refresh")
-    async def refresh_testnet(_: dict[str, Any] = Depends(require_csrf)) -> dict[str, Any]:
-        return await asyncio.to_thread(testnet.refresh_account)
+    async def refresh_testnet(ws: Workspace = Depends(require_workspace_csrf)) -> dict[str, Any]:
+        return await asyncio.to_thread(ws.testnet.refresh_account)
 
     @app.delete("/api/testnet")
-    async def disconnect_testnet(_: dict[str, Any] = Depends(require_csrf)) -> dict[str, Any]:
-        return await asyncio.to_thread(testnet.disconnect)
+    async def disconnect_testnet(ws: Workspace = Depends(require_workspace_csrf)) -> dict[str, Any]:
+        return await asyncio.to_thread(ws.testnet.disconnect)
 
     @app.patch("/api/testnet/settings")
-    async def patch_testnet_settings(body: TestnetSettingsBody, _: dict[str, Any] = Depends(require_csrf)) -> dict[str, Any]:
-        return await asyncio.to_thread(testnet.update_settings, daily_loss_limit=body.daily_loss_limit, max_trades_per_day=body.max_trades_per_day)
+    async def patch_testnet_settings(body: TestnetSettingsBody, ws: Workspace = Depends(require_workspace_csrf)) -> dict[str, Any]:
+        return await asyncio.to_thread(ws.testnet.update_settings, daily_loss_limit=body.daily_loss_limit, max_trades_per_day=body.max_trades_per_day)
 
     @app.post("/api/testnet/start")
-    async def start_testnet(_: dict[str, Any] = Depends(require_csrf)) -> dict[str, Any]:
-        if (store.get_meta("execution_provider") or "okx") != "binance":
+    async def start_testnet(ws: Workspace = Depends(require_workspace_csrf)) -> dict[str, Any]:
+        if (ws.store.get_meta("execution_provider") or "okx") != "binance":
             raise ServiceError("Binance Testnet está pausado. Cambia el proveedor activo a Binance para volver a usarlo.", 409, "binance_paused")
-        if service.position:
+        if ws.service.position:
             raise ServiceError("Hay una posición Demo abierta. Ciérrala antes de armar Testnet para no operar dos motores a la vez.", 409, "demo_position_open")
-        if service.enabled:
-            service.stop_bot()
-        return await asyncio.to_thread(testnet.start_bot)
+        if ws.service.enabled:
+            ws.service.stop_bot()
+        return await asyncio.to_thread(ws.testnet.start_bot)
 
     @app.post("/api/testnet/stop")
-    async def stop_testnet(_: dict[str, Any] = Depends(require_csrf)) -> dict[str, Any]:
-        return await asyncio.to_thread(testnet.stop_bot)
+    async def stop_testnet(ws: Workspace = Depends(require_workspace_csrf)) -> dict[str, Any]:
+        return await asyncio.to_thread(ws.testnet.stop_bot)
 
     @app.post("/api/testnet/close-all")
-    async def close_all_testnet(body: TestnetCloseBody, _: dict[str, Any] = Depends(require_csrf)) -> dict[str, Any]:
-        return await asyncio.to_thread(testnet.close_all, confirmed=body.confirm)
+    async def close_all_testnet(body: TestnetCloseBody, ws: Workspace = Depends(require_workspace_csrf)) -> dict[str, Any]:
+        return await asyncio.to_thread(ws.testnet.close_all, confirmed=body.confirm)
 
     @app.post("/api/testnet/reconcile")
-    async def reconcile_testnet(_: dict[str, Any] = Depends(require_csrf)) -> dict[str, Any]:
-        return await asyncio.to_thread(testnet.reconcile)
+    async def reconcile_testnet(ws: Workspace = Depends(require_workspace_csrf)) -> dict[str, Any]:
+        return await asyncio.to_thread(ws.testnet.reconcile)
 
     # ------------------------------------------------------------ OKX Demo Trading (aislado)
     @app.get("/api/providers")
-    async def get_providers(_: dict[str, Any] = Depends(require_user)) -> dict[str, Any]:
-        active = store.get_meta("execution_provider") or "okx"
+    async def get_providers(ws: Workspace = Depends(require_workspace)) -> dict[str, Any]:
+        active = ws.store.get_meta("execution_provider") or "okx"
         return {"active": active, "providers": [{"id": "okx", "label": "OKX Demo Trading", "active": active == "okx"}, {"id": "binance", "label": "Binance Futures Testnet", "active": active == "binance", "paused": active != "binance"}]}
 
     @app.post("/api/providers/switch")
-    async def switch_provider(body: ProviderBody, _: dict[str, Any] = Depends(require_csrf)) -> dict[str, Any]:
+    async def switch_provider(body: ProviderBody, ws: Workspace = Depends(require_workspace_csrf)) -> dict[str, Any]:
         if body.provider not in ("okx", "binance"): raise ServiceError("Proveedor no reconocido.", 422, "invalid_provider")
-        if testnet.enabled or testnet.position or okx.enabled or okx.position: raise ServiceError("Detén el bot y cierra cualquier posición antes de cambiar de exchange.", 409, "provider_in_use")
-        store.set_meta("execution_provider", body.provider)
-        store.add_log("info", "provider.switched", f"Proveedor de ejecución activo: {'OKX Demo Trading' if body.provider == 'okx' else 'Binance Futures Testnet'}. Las credenciales guardadas no se borran ni se mezclan.")
-        return await get_providers()
+        if ws.testnet.enabled or ws.testnet.position or ws.okx.enabled or ws.okx.position: raise ServiceError("Detén el bot y cierra cualquier posición antes de cambiar de exchange.", 409, "provider_in_use")
+        ws.store.set_meta("execution_provider", body.provider)
+        ws.store.add_log("info", "provider.switched", f"Proveedor de ejecución activo: {'OKX Demo Trading' if body.provider == 'okx' else 'Binance Futures Testnet'}. Las credenciales guardadas no se borran ni se mezclan.")
+        active = ws.store.get_meta("execution_provider") or "okx"
+        return {"active": active, "providers": [{"id": "okx", "label": "OKX Demo Trading", "active": active == "okx"}, {"id": "binance", "label": "Binance Futures Testnet", "active": active == "binance", "paused": active != "binance"}]}
 
     @app.get("/api/okx/snapshots/{snapshot_id}")
-    async def get_okx_snapshot(snapshot_id: str, _: dict[str, Any] = Depends(require_user)) -> Response:
-        row = await asyncio.to_thread(store.okx_entry_snapshot, snapshot_id)
+    async def get_okx_snapshot(snapshot_id: str, ws: Workspace = Depends(require_workspace)) -> Response:
+        row = await asyncio.to_thread(ws.store.okx_entry_snapshot, snapshot_id)
         if not row or len(snapshot_id) > 100: raise HTTPException(404, detail={"code": "snapshot_not_found", "message": "Captura de entrada no encontrada."})
         safe_id = "".join(c for c in str(row["snapshot_id"]) if c.isalnum() or c in "-_")[:80]
         return Response(content=bytes(row["image_svg"]), media_type="image/svg+xml", headers={"Cache-Control": "private, max-age=3600", "Content-Disposition": f'inline; filename="desdibot-entrada-{safe_id}.svg"', "X-Content-Type-Options": "nosniff"})
     # ------------------------------------------ Binance USDⓈ-M REAL: DINERO REAL (aislado)
     @app.get("/api/binance-live")
-    async def get_binance_live(_: dict[str, Any] = Depends(require_user)) -> dict[str, Any]:
-        return binance_live.status()
+    async def get_binance_live(ws: Workspace = Depends(require_workspace)) -> dict[str, Any]:
+        return ws.binance_live.status()
 
     @app.post("/api/binance-live/connect")
-    async def connect_binance_live(body: RealCredentialsBody, _: dict[str, Any] = Depends(require_csrf)) -> dict[str, Any]:
-        return await asyncio.to_thread(binance_live.connect, body.api_key, body.api_secret)
+    async def connect_binance_live(body: RealCredentialsBody, ws: Workspace = Depends(require_workspace_csrf)) -> dict[str, Any]:
+        return await asyncio.to_thread(ws.binance_live.connect, body.api_key, body.api_secret)
 
     @app.post("/api/binance-live/refresh")
-    async def refresh_binance_live(_: dict[str, Any] = Depends(require_csrf)) -> dict[str, Any]:
-        return await asyncio.to_thread(binance_live.refresh_account)
+    async def refresh_binance_live(ws: Workspace = Depends(require_workspace_csrf)) -> dict[str, Any]:
+        return await asyncio.to_thread(ws.binance_live.refresh_account)
 
     @app.delete("/api/binance-live")
-    async def disconnect_binance_live(_: dict[str, Any] = Depends(require_csrf)) -> dict[str, Any]:
-        return await asyncio.to_thread(binance_live.disconnect)
+    async def disconnect_binance_live(ws: Workspace = Depends(require_workspace_csrf)) -> dict[str, Any]:
+        return await asyncio.to_thread(ws.binance_live.disconnect)
 
     @app.patch("/api/binance-live/settings")
-    async def patch_binance_live_settings(body: TestnetSettingsBody, _: dict[str, Any] = Depends(require_csrf)) -> dict[str, Any]:
-        return await asyncio.to_thread(binance_live.update_settings, daily_loss_limit=body.daily_loss_limit, max_trades_per_day=body.max_trades_per_day)
+    async def patch_binance_live_settings(body: TestnetSettingsBody, ws: Workspace = Depends(require_workspace_csrf)) -> dict[str, Any]:
+        return await asyncio.to_thread(ws.binance_live.update_settings, daily_loss_limit=body.daily_loss_limit, max_trades_per_day=body.max_trades_per_day)
 
     @app.post("/api/binance-live/start")
-    async def start_binance_live(body: OkxLiveStartBody, _: dict[str, Any] = Depends(require_csrf)) -> dict[str, Any]:
-        return await asyncio.to_thread(binance_live.start_bot, confirm_real=body.confirm_real)
+    async def start_binance_live(body: OkxLiveStartBody, ws: Workspace = Depends(require_workspace_csrf)) -> dict[str, Any]:
+        return await asyncio.to_thread(ws.binance_live.start_bot, confirm_real=body.confirm_real)
 
     @app.post("/api/binance-live/stop")
-    async def stop_binance_live(_: dict[str, Any] = Depends(require_csrf)) -> dict[str, Any]:
-        return await asyncio.to_thread(binance_live.stop_bot)
+    async def stop_binance_live(ws: Workspace = Depends(require_workspace_csrf)) -> dict[str, Any]:
+        return await asyncio.to_thread(ws.binance_live.stop_bot)
 
     @app.post("/api/binance-live/close-all")
-    async def close_binance_live(body: TestnetCloseBody, _: dict[str, Any] = Depends(require_csrf)) -> dict[str, Any]:
-        return await asyncio.to_thread(binance_live.close_all, confirmed=body.confirm)
+    async def close_binance_live(body: TestnetCloseBody, ws: Workspace = Depends(require_workspace_csrf)) -> dict[str, Any]:
+        return await asyncio.to_thread(ws.binance_live.close_all, confirmed=body.confirm)
 
     @app.post("/api/binance-live/reconcile")
-    async def reconcile_binance_live(_: dict[str, Any] = Depends(require_csrf)) -> dict[str, Any]:
-        return await asyncio.to_thread(binance_live.reconcile)
+    async def reconcile_binance_live(ws: Workspace = Depends(require_workspace_csrf)) -> dict[str, Any]:
+        return await asyncio.to_thread(ws.binance_live.reconcile)
 
     # ------------------------------------------ OKX Cuenta REAL: DINERO REAL (aislado)
     @app.get("/api/okx-live")
-    async def get_okx_live(_: dict[str, Any] = Depends(require_user)) -> dict[str, Any]:
-        return okx_live.status()
+    async def get_okx_live(ws: Workspace = Depends(require_workspace)) -> dict[str, Any]:
+        return ws.okx_live.status()
 
     @app.post("/api/okx-live/connect")
-    async def connect_okx_live(body: OkxCredentialsBody, _: dict[str, Any] = Depends(require_csrf)) -> dict[str, Any]:
-        return await asyncio.to_thread(okx_live.connect, body.api_key, body.api_secret, body.passphrase)
+    async def connect_okx_live(body: OkxCredentialsBody, ws: Workspace = Depends(require_workspace_csrf)) -> dict[str, Any]:
+        return await asyncio.to_thread(ws.okx_live.connect, body.api_key, body.api_secret, body.passphrase)
 
     @app.post("/api/okx-live/refresh")
-    async def refresh_okx_live(_: dict[str, Any] = Depends(require_csrf)) -> dict[str, Any]:
-        return await asyncio.to_thread(okx_live.refresh_account)
+    async def refresh_okx_live(ws: Workspace = Depends(require_workspace_csrf)) -> dict[str, Any]:
+        return await asyncio.to_thread(ws.okx_live.refresh_account)
 
     @app.delete("/api/okx-live")
-    async def disconnect_okx_live(_: dict[str, Any] = Depends(require_csrf)) -> dict[str, Any]:
-        return await asyncio.to_thread(okx_live.disconnect)
+    async def disconnect_okx_live(ws: Workspace = Depends(require_workspace_csrf)) -> dict[str, Any]:
+        return await asyncio.to_thread(ws.okx_live.disconnect)
 
     @app.patch("/api/okx-live/settings")
-    async def patch_okx_live_settings(body: TestnetSettingsBody, _: dict[str, Any] = Depends(require_csrf)) -> dict[str, Any]:
-        return await asyncio.to_thread(okx_live.update_settings, daily_loss_limit=body.daily_loss_limit, max_trades_per_day=body.max_trades_per_day)
+    async def patch_okx_live_settings(body: TestnetSettingsBody, ws: Workspace = Depends(require_workspace_csrf)) -> dict[str, Any]:
+        return await asyncio.to_thread(ws.okx_live.update_settings, daily_loss_limit=body.daily_loss_limit, max_trades_per_day=body.max_trades_per_day)
 
     @app.post("/api/okx-live/start")
-    async def start_okx_live(body: OkxLiveStartBody, _: dict[str, Any] = Depends(require_csrf)) -> dict[str, Any]:
-        return await asyncio.to_thread(okx_live.start_bot, confirm_real=body.confirm_real)
+    async def start_okx_live(body: OkxLiveStartBody, ws: Workspace = Depends(require_workspace_csrf)) -> dict[str, Any]:
+        return await asyncio.to_thread(ws.okx_live.start_bot, confirm_real=body.confirm_real)
 
     @app.post("/api/okx-live/stop")
-    async def stop_okx_live(_: dict[str, Any] = Depends(require_csrf)) -> dict[str, Any]:
-        return await asyncio.to_thread(okx_live.stop_bot)
+    async def stop_okx_live(ws: Workspace = Depends(require_workspace_csrf)) -> dict[str, Any]:
+        return await asyncio.to_thread(ws.okx_live.stop_bot)
 
     @app.post("/api/okx-live/close-all")
-    async def close_okx_live(body: TestnetCloseBody, _: dict[str, Any] = Depends(require_csrf)) -> dict[str, Any]:
-        return await asyncio.to_thread(okx_live.close_all, confirmed=body.confirm)
+    async def close_okx_live(body: TestnetCloseBody, ws: Workspace = Depends(require_workspace_csrf)) -> dict[str, Any]:
+        return await asyncio.to_thread(ws.okx_live.close_all, confirmed=body.confirm)
 
     @app.post("/api/okx-live/reconcile")
-    async def reconcile_okx_live(_: dict[str, Any] = Depends(require_csrf)) -> dict[str, Any]:
-        return await asyncio.to_thread(okx_live.reconcile)
+    async def reconcile_okx_live(ws: Workspace = Depends(require_workspace_csrf)) -> dict[str, Any]:
+        return await asyncio.to_thread(ws.okx_live.reconcile)
 
     @app.get("/api/okx-live/snapshots/{snapshot_id}")
-    async def get_okx_live_snapshot(snapshot_id: str, _: dict[str, Any] = Depends(require_user)) -> Response:
-        row = await asyncio.to_thread(okx_live.snapshot, snapshot_id)
+    async def get_okx_live_snapshot(snapshot_id: str, ws: Workspace = Depends(require_workspace)) -> Response:
+        row = await asyncio.to_thread(ws.okx_live.snapshot, snapshot_id)
         if not row or len(snapshot_id) > 100: raise HTTPException(404, detail={"code": "snapshot_not_found", "message": "Captura de entrada no encontrada."})
         safe_id = "".join(c for c in str(row["snapshot_id"]) if c.isalnum() or c in "-_")[:80]
         return Response(content=bytes(row["image_svg"]), media_type="image/svg+xml", headers={"Cache-Control": "private, max-age=3600", "Content-Disposition": f'inline; filename="desdibot-real-{safe_id}.svg"', "X-Content-Type-Options": "nosniff"})
 
     @app.get("/api/okx")
-    async def get_okx(_: dict[str, Any] = Depends(require_user)) -> dict[str, Any]:
-        data = okx.status(); data["active_provider"] = (store.get_meta("execution_provider") or "okx") == "okx"; return data
+    async def get_okx(ws: Workspace = Depends(require_workspace)) -> dict[str, Any]:
+        data = ws.okx.status(); data["active_provider"] = (ws.store.get_meta("execution_provider") or "okx") == "okx"; return data
 
     @app.post("/api/okx/connect")
-    async def connect_okx(body: OkxCredentialsBody, _: dict[str, Any] = Depends(require_csrf)) -> dict[str, Any]:
-        return await asyncio.to_thread(okx.connect, body.api_key, body.api_secret, body.passphrase)
+    async def connect_okx(body: OkxCredentialsBody, ws: Workspace = Depends(require_workspace_csrf)) -> dict[str, Any]:
+        return await asyncio.to_thread(ws.okx.connect, body.api_key, body.api_secret, body.passphrase)
 
     @app.post("/api/okx/refresh")
-    async def refresh_okx(_: dict[str, Any] = Depends(require_csrf)) -> dict[str, Any]:
-        return await asyncio.to_thread(okx.refresh_account)
+    async def refresh_okx(ws: Workspace = Depends(require_workspace_csrf)) -> dict[str, Any]:
+        return await asyncio.to_thread(ws.okx.refresh_account)
 
     @app.delete("/api/okx")
-    async def disconnect_okx(_: dict[str, Any] = Depends(require_csrf)) -> dict[str, Any]:
-        return await asyncio.to_thread(okx.disconnect)
+    async def disconnect_okx(ws: Workspace = Depends(require_workspace_csrf)) -> dict[str, Any]:
+        return await asyncio.to_thread(ws.okx.disconnect)
 
     @app.patch("/api/okx/settings")
-    async def patch_okx_settings(body: TestnetSettingsBody, _: dict[str, Any] = Depends(require_csrf)) -> dict[str, Any]:
-        return await asyncio.to_thread(okx.update_settings, daily_loss_limit=body.daily_loss_limit, max_trades_per_day=body.max_trades_per_day)
+    async def patch_okx_settings(body: TestnetSettingsBody, ws: Workspace = Depends(require_workspace_csrf)) -> dict[str, Any]:
+        return await asyncio.to_thread(ws.okx.update_settings, daily_loss_limit=body.daily_loss_limit, max_trades_per_day=body.max_trades_per_day)
 
     @app.post("/api/okx/start")
-    async def start_okx(_: dict[str, Any] = Depends(require_csrf)) -> dict[str, Any]:
-        if (store.get_meta("execution_provider") or "okx") != "okx": raise ServiceError("OKX Demo está pausado porque Binance es el proveedor activo.", 409, "provider_paused")
-        if service.position: raise ServiceError("Hay una posición Demo abierta. Ciérrala antes de armar OKX Demo.", 409, "demo_position_open")
-        if service.enabled: service.stop_bot()
-        return await asyncio.to_thread(okx.start_bot)
+    async def start_okx(ws: Workspace = Depends(require_workspace_csrf)) -> dict[str, Any]:
+        if (ws.store.get_meta("execution_provider") or "okx") != "okx": raise ServiceError("OKX Demo está pausado porque Binance es el proveedor activo.", 409, "provider_paused")
+        if ws.service.position: raise ServiceError("Hay una posición Demo abierta. Ciérrala antes de armar OKX Demo.", 409, "demo_position_open")
+        if ws.service.enabled: ws.service.stop_bot()
+        return await asyncio.to_thread(ws.okx.start_bot)
 
     @app.post("/api/okx/stop")
-    async def stop_okx(_: dict[str, Any] = Depends(require_csrf)) -> dict[str, Any]:
-        return await asyncio.to_thread(okx.stop_bot)
+    async def stop_okx(ws: Workspace = Depends(require_workspace_csrf)) -> dict[str, Any]:
+        return await asyncio.to_thread(ws.okx.stop_bot)
 
     @app.post("/api/okx/close-all")
-    async def close_all_okx(body: TestnetCloseBody, _: dict[str, Any] = Depends(require_csrf)) -> dict[str, Any]:
-        return await asyncio.to_thread(okx.close_all, confirmed=body.confirm)
+    async def close_all_okx(body: TestnetCloseBody, ws: Workspace = Depends(require_workspace_csrf)) -> dict[str, Any]:
+        return await asyncio.to_thread(ws.okx.close_all, confirmed=body.confirm)
 
     @app.post("/api/okx/reconcile")
-    async def reconcile_okx(_: dict[str, Any] = Depends(require_csrf)) -> dict[str, Any]:
-        return await asyncio.to_thread(okx.reconcile)
+    async def reconcile_okx(ws: Workspace = Depends(require_workspace_csrf)) -> dict[str, Any]:
+        return await asyncio.to_thread(ws.okx.reconcile)
 
 
     # ------------------------------------------------------------ Backtesting histórico (no toca el bot)
@@ -548,29 +729,29 @@ def create_app(
     async def post_backtest_run(body: dict[str, Any], _: dict[str, Any] = Depends(require_csrf)) -> dict[str, Any]:
         return await asyncio.to_thread(run_backtest, body)
     @app.patch("/api/config")
-    async def patch_config(body: ConfigPatch, _: dict[str, Any] = Depends(require_csrf)) -> dict[str, Any]:
-        if testnet.enabled or testnet.position or okx.enabled or okx.position:
-            base = store.latest_config_info()["config"]
+    async def patch_config(body: ConfigPatch, ws: Workspace = Depends(require_workspace_csrf)) -> dict[str, Any]:
+        if ws.testnet.enabled or ws.testnet.position or ws.okx.enabled or ws.okx.position:
+            base = ws.store.latest_config_info()["config"]
             if any(k in ("symbol", "chartTf") and k in body.changes and body.changes[k] != base[k] for k in body.changes):
                 raise ServiceError("Para cambiar el par o la temporalidad hay que detener el exchange de pruebas y cerrar su posición.", 409, "testnet_market_locked")
-        return await service.update_config(body.changes)
+        return await ws.service.update_config(body.changes)
 
     @app.get("/api/state")
-    async def get_state(_: dict[str, Any] = Depends(require_user)) -> dict[str, Any]:
-        return service.snapshot()
+    async def get_state(ws: Workspace = Depends(require_workspace)) -> dict[str, Any]:
+        return ws.service.snapshot()
 
     @app.get("/api/trades")
-    async def get_trades(limit: int = Query(default=100, ge=1, le=500), _: dict[str, Any] = Depends(require_user)) -> dict[str, Any]:
+    async def get_trades(limit: int = Query(default=100, ge=1, le=500), ws: Workspace = Depends(require_workspace)) -> dict[str, Any]:
         rows = []
-        for raw in store.trades(limit):
-            row = service._public_trade(raw)
+        for raw in ws.store.trades(limit):
+            row = ws.service._public_trade(raw)
             row["config"] = json.loads(raw["config_json"])
             rows.append(row)
-        return {"trades": rows, "stats": store.all_trade_stats()}
+        return {"trades": rows, "stats": ws.store.all_trade_stats()}
 
     @app.get("/api/logs")
-    async def get_logs(limit: int = Query(default=100, ge=1, le=1000), _: dict[str, Any] = Depends(require_user)) -> dict[str, Any]:
-        return {"logs": store.logs(limit)}
+    async def get_logs(limit: int = Query(default=100, ge=1, le=1000), ws: Workspace = Depends(require_workspace)) -> dict[str, Any]:
+        return {"logs": ws.store.logs(limit)}
 
     @app.get("/api/chart/candles")
     async def chart_candles(
@@ -594,33 +775,35 @@ def create_app(
 
     # ---------------------------------------------------------------- control
     @app.post("/api/control/start")
-    async def control_start(_: dict[str, Any] = Depends(require_csrf)) -> dict[str, Any]:
-        if testnet.enabled or testnet.position:
+    async def control_start(ws: Workspace = Depends(require_workspace_csrf)) -> dict[str, Any]:
+        if ws.testnet.enabled or ws.testnet.position:
             raise ServiceError("Testnet está armado o tiene una posición. Detén Testnet antes de iniciar el bot Demo.", 409, "testnet_active")
-        if okx.enabled or okx.position:
+        if ws.okx.enabled or ws.okx.position:
             raise ServiceError("OKX Demo está armado o tiene una posición. Detén OKX antes de iniciar el bot Demo.", 409, "okx_active")
-        return service.start_bot()
+        return ws.service.start_bot()
 
     @app.post("/api/control/stop")
-    async def control_stop(_: dict[str, Any] = Depends(require_csrf)) -> dict[str, Any]:
-        return service.stop_bot()
+    async def control_stop(ws: Workspace = Depends(require_workspace_csrf)) -> dict[str, Any]:
+        return ws.service.stop_bot()
 
     @app.post("/api/control/close-all")
-    async def control_close_all(_: dict[str, Any] = Depends(require_csrf)) -> dict[str, Any]:
-        return service.close_all("Manual")
+    async def control_close_all(ws: Workspace = Depends(require_workspace_csrf)) -> dict[str, Any]:
+        return ws.service.close_all("Manual")
 
     @app.post("/api/control/reset-account")
-    async def control_reset(body: ResetBody, _: dict[str, Any] = Depends(require_csrf)) -> dict[str, Any]:
-        return service.reset_account(body.initial_capital)
+    async def control_reset(body: ResetBody, ws: Workspace = Depends(require_workspace_csrf)) -> dict[str, Any]:
+        return ws.service.reset_account(body.initial_capital)
 
     # -------------------------------------------------------------------- SSE
     @app.get("/api/stream")
-    async def stream(request: Request, _: dict[str, Any] = Depends(require_user)) -> StreamingResponse:
+    async def stream(request: Request, ws: Workspace = Depends(require_workspace)) -> StreamingResponse:
+        svc = ws.service
+
         async def generate() -> AsyncIterator[str]:
-            q = service.hub.subscribe()
+            q = svc.hub.subscribe()
             try:
                 yield "retry: 2000\n\n"
-                snapshot = service.snapshot()
+                snapshot = svc.snapshot()
                 yield f"event: state\ndata: {json.dumps(snapshot, ensure_ascii=False, separators=(',', ':'))}\n\n"
                 while True:
                     try:
@@ -631,7 +814,7 @@ def create_app(
             except asyncio.CancelledError:
                 raise
             finally:
-                service.hub.unsubscribe(q)
+                svc.hub.unsubscribe(q)
 
         return StreamingResponse(
             generate(), media_type="text/event-stream",

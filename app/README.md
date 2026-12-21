@@ -1,6 +1,6 @@
 # DesDiBot · MVP de trading y análisis local
 
-**Versión 0.13.5 · chip superior con la sección actual y menú de panel y cuentas · interfaz de 6 pestañas, safe-area iPhone, overlay de posición, feed público OKX con fallback, nomenclatura coherente y ejecutores reales OKX/Binance con confirmación**
+**Versión 0.14.0 · acceso multiusuario con usuario y contraseña, espacios aislados por cuenta y gestión de usuarios · interfaz de 6 pestañas, safe-area iPhone, overlay de posición, feed público OKX con fallback, nomenclatura coherente y ejecutores reales OKX/Binance con confirmación**
 
 DesDiBot es una PWA instalable para configurar, iniciar, detener y observar el bot desde escritorio o móvil, con un gráfico de velas profesional, indicadores y herramientas de dibujo. El backend vive en tu computadora; los precios del gráfico y del feed son públicos de **Binance USDⓈ-M perpetuos**, pero las órdenes, comisiones, saldo y resultado son **simulados en Demo**.
 
@@ -14,7 +14,7 @@ El entorno ya está instalado en `app/.venv`. Desde esta carpeta:
 .\.venv\Scripts\python.exe -B run.py
 ```
 
-También puedes hacer doble clic en [`iniciar.bat`](iniciar.bat). Se abrirá `http://127.0.0.1:8765` en el navegador. La primera vez te pedirá **crear una contraseña local de al menos 10 caracteres con letras y números**; no existe una contraseña por defecto. Esa pantalla es la que verás en la cuenta real de tu equipo.
+También puedes hacer doble clic en [`iniciar.bat`](iniciar.bat). Se abrirá `http://127.0.0.1:8765` en el navegador. La primera vez te pedirá **crear la cuenta administradora** con un nombre de usuario y una contraseña local de al menos 10 caracteres con letras y números; no existe una contraseña por defecto. Después se entra con usuario y contraseña. El acceso de un solo usuario de versiones anteriores se conserva como el administrador `admin`.
 
 Guía completa para otra PC: [`docs/INSTALACION_OTRA_PC.md`](docs/INSTALACION_OTRA_PC.md).
 
@@ -28,14 +28,15 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -B run.py
 ```
 
-La primera vez abre `http://127.0.0.1:8765` y pide crear una contraseña local. Para la nube, consulta la [preparación para Railway](docs/RAILWAY.md) (aún no publicada). Las credenciales y `app/var/` no se clonan: vuelve a conectar tus API en la PC nueva. La guía detalla requisitos, actualización, pruebas y datasets incluidos.
+La primera vez abre `http://127.0.0.1:8765` y pide crear la cuenta administradora (usuario y contraseña). Para la nube, consulta la [guía de Railway](docs/RAILWAY.md). Las credenciales y `app/var/` no se clonan: vuelve a conectar tus API en la PC nueva. La guía detalla requisitos, actualización, pruebas y datasets incluidos.
 Para las pruebas de desarrollo: instala `requirements-dev.txt`. No descargues navegadores de Playwright si ya tienes Microsoft Edge; se usó el Edge instalado.
 
 - **Captura automática de entradas OKX (v0.9.3):** al confirmar una entrada y su OCO se genera en el servidor una imagen SVG con las últimas 96 velas cerradas, volumen, entrada, SL, TP, zonas de riesgo/beneficio y vela de señal. Queda guardada en SQLite y se puede abrir desde la posición y el historial de operaciones cerradas; no depende del móvil y nunca bloquea la orden.
 
 - **OKX Real · ejecución con dinero real (v0.10.0):** pestaña separada **OKX Real**, credenciales propias cifradas, API key real con permiso trade sin retiros, cliente sin cabecera simulada, entrada a mercado + OCO TP/SL confirmado, reconciliación al reiniciar, límites de pérdida diaria/máximo diario, capturas propias y doble confirmación explícita antes de armar. Las entradas reales se desarman al reiniciar; una posición real abierta se sigue gestionando si existe. Requiere que el usuario fondee su cuenta y pulse Armar con dinero real. Guía: [docs/OKX_REAL.md](docs/OKX_REAL.md).`n`n- **Interfaz consolidada (v0.11.0):** navegación en 6 pestañas: **Resumen, Parámetros, Actividad, Backtest, OKX y Binance**. OKX agrupa **Demo · BT** y **Cuenta Real** en submódulos; Binance agrupa **BT/Testnet** y **Cuenta Real (solo lectura por ahora)**. El Resumen es un dashboard multicuenta animado con estado de las cuatro cuentas, ADN de la estrategia y gráfico de mercado. Se retiró el modal antiguo de modo paper y los avisos de «bot detenido» que no reflejaban OKX BT.\n\n## Qué ya funciona
 
-- **Acceso local:** primer uso con contraseña propia; botones de ojo para mostrar/ocultar contraseña en acceso y confirmación; hash `scrypt` con sal, sesión en cookie `HttpOnly`, `SameSite=Strict`, CSRF y límite de intentos. No hay usuario/contraseña embebidos.
+- **Acceso multiusuario (v0.14.0):** primer uso creando la cuenta administradora con usuario + contraseña; después, inicio de sesión con ambos datos. Botones de ojo para mostrar/ocultar contraseña; hash `scrypt` con sal; sesión en cookie `HttpOnly`, `SameSite=Strict`, CSRF y límite de intentos por IP y por usuario. No hay usuario/contraseña embebidos ni registro público. El administrador crea cuentas desde **Mi cuenta → Usuarios**, asigna rol y contraseña temporal; la persona debe cambiarla en su primer acceso. Ver [usuarios y acceso](docs/USUARIOS_Y_ACCESO.md).
+- **Un espacio aislado por usuario (v0.14.0):** cada cuenta tiene su propia base SQLite con configuración versionada, paper, posiciones, historial, logs y credenciales cifradas; sus bots se inician y recuperan por separado aunque el dueño no tenga sesión abierta. El `admin` existente conserva la base principal y sus datos. Desactivar una cuenta revoca sus sesiones pero no abandona sus posiciones abiertas. Es una base multiusuario local/single-instance, no un SaaS público con facturación ni auto-registro.
 - **Acceso sin borrado inesperado (v0.4.1):** al cerrar sesión o expirar, se pausa el refresco del gráfico y las respuestas `401` tardías ya no reinician la pantalla de acceso ni borran el campo de contraseña. El mensaje de cierre de sesión se conserva. Al reingresar, el gráfico reanuda sus actualizaciones. Verificado escribiendo la contraseña con pausas de un segundo durante más de seis segundos tras cerrar sesión y tras expirar la sesión.
 - **Tema claro / oscuro (v0.4.0):** botón con sol y luna en el acceso y en la barra superior. Empieza en oscuro; al pulsar cambia toda la interfaz —panel, parámetros, cuenta real, actividad, modales, avisos, gráfico, indicadores y dibujos— y recuerda la elección en `localStorage` (`desdibot_theme`). Un script mínimo aplica el tema antes de pintar para evitar parpadeos. Actualiza `theme-color`, favicon y el logotipo correspondiente. Es una preferencia de presentación: no cambia ni la estrategia ni el modo Demo/Real.
 - **Identidad propia:** logotipo horizontal y monograma DB aportados por el usuario, cada uno en variante para fondo claro (azul oscuro/turquesa) y fondo oscuro (blanco/turquesa). La barra lateral, el acceso y la cabecera móvil usan el logotipo; los iconos PWA y favicons usan el monograma. Ver [organización de marca](#marca-e-iconos).
@@ -49,17 +50,30 @@ Para las pruebas de desarrollo: instala `requirements-dev.txt`. No descargues na
 - **Panel de parámetros:** 40 campos validados organizados en siete grupos. Edición, búsqueda, detección de cambios, descartar, cargar valores baseline, guardado versionado y hash de cada versión.
 - **Controles paper:** iniciar, detener entradas, cerrar todo con confirmación y reiniciar cuenta. «Detener» no cierra la posición abierta; el siguiente precio sigue vigilando su SL/TP/tiempo. «Cerrar todo» es otra acción.
 - **Estado en vivo:** precio y mini-gráfica, conexión/última actualización, PnL abierto y realizado, comisiones, riesgo planificado, posición, configuración activa y última señal cruda. El panel se actualiza por SSE y tiene polling de respaldo.
-- **Historial y trazabilidad:** SQLite guarda configuración versionada, cuenta, posición, operaciones, usuario/sesiones y evento por cada acción. Cada trade guarda la instantánea JSON completa de la configuración con la que nació.
+- **Historial y trazabilidad:** cada espacio SQLite guarda su configuración versionada, cuenta, posición, operaciones y eventos; la base principal guarda además las cuentas, roles y sesiones. Cada trade conserva la instantánea JSON completa de la configuración con la que nació.
 - **Cambios mientras opera:** modificar riesgo u otro parámetro guarda una versión nueva para la **siguiente operación**; la posición viva conserva su snapshot y su SL/TP. Cambiar el símbolo o la temporalidad de señal exige detener el bot y estar sin posición.
 - **Persistencia:** al reiniciar el backend se recuperan la cuenta, la posición, el bot habilitado y la última vela procesada. El historial de mercado se vuelve a sincronizar y no se abren operaciones por señales atrasadas.
 
 La especificación completa de producto está en el [diario persistente](../DIARIO_AGENTE.md) §10.
 
+## Multiusuario y acceso (v0.14.0)
+
+- **Entrar:** la pantalla de acceso pide **Usuario** y **Contraseña**. El usuario se guarda y compara en minúsculas (3–32 caracteres: letras, números, punto, guion o guion bajo); el navegador recuerda solo el último nombre usado, nunca la contraseña. Los errores de credenciales no distinguen si falló el usuario o la contraseña.
+- **Administrador:** el primer usuario creado (o el `admin` migrado de v0.13.x) tiene rol `admin`. Desde el lateral **Usuarios y mi cuenta** o el menú superior **Panel y cuentas → Usuarios y mi cuenta** puede crear usuarios, designar administradores, restablecer contraseñas y activar/desactivar cuentas. No se pueden eliminar cuentas desde el panel y siempre queda al menos un administrador activo.
+- **Primer acceso de un usuario nuevo:** el administrador le asigna una contraseña temporal. Al entrar, el backend bloquea el resto de rutas (`403 password_change_required`) hasta que la cambie; ese cambio exige la temporal actual y una nueva de al menos 10 caracteres con letras y números. Después se recarga la sesión y entra a su propio espacio.
+- **Cambios de contraseña:** cada persona puede cambiar la suya desde **Mi cuenta**. Se revocan las demás sesiones de esa cuenta y se conserva la sesión actual. Restablecer la clave de otro usuario revoca todas sus sesiones y le obliga a cambiarla al entrar. Desactivar revoca las sesiones y bloquea nuevos inicios.
+- **Aislamiento:** la base principal `app/var/smc_control.sqlite3` conserva las cuentas/sesiones y el espacio del administrador original. Cada usuario adicional tiene su archivo `app/var/workspaces/u-00000002.sqlite3`, etc., con su configuración, bots, paper, credenciales OKX/Binance/Testnet, posiciones, trades, logs y capturas. El servidor resuelve el espacio desde la sesión; un usuario normal no puede listar ni administrar cuentas ajenas. Los indicadores/dibujos del gráfico en `localStorage` se separan por usuario en el navegador.
+- **Operación y desactivación:** al arrancar se recuperan todos los espacios existentes. Desactivar una cuenta no detiene sus bots ni cierra posiciones: se conserva la gestión para no dejar protecciones abandonadas. Para retirar a alguien con operaciones abiertas, primero hay que detener/cerrar desde su cuenta o coordinar la gestión; desactivar solo corta el acceso.
+- **Límites de comercialización:** esta entrega permite varias cuentas reales en una sola instancia con SQLite. No incluye auto-registro público, verificación de correo, recuperación por email, facturación, límites de plan, cuotas por usuario, aislamiento de procesos ni alta disponibilidad. Cada workspace activo mantiene su propio feed y servicios; para muchos clientes habría que separar instancias/orquestación y revisar consumo. El administrador de la instalación controla el servidor y los archivos aunque la API no le muestre los datos ajenos.
+- **Respaldo:** detén el backend y copia la carpeta `app/var` completa (incluye `workspaces/`). En Railway el mismo árbol vive bajo `/data`. No compartas ni subas esa carpeta a Git: contiene hashes y credenciales cifradas.
+- **Railway:** `DESDIBOT_ADMIN_PASSWORD` sigue siendo la fuente autoritativa de la clave de `admin` al arrancar; cámbiala en las variables de Railway para que el cambio de admin sea permanente en la nube. Las demás cuentas cambian su clave desde el panel con normalidad.
+
 ## Recorrido de la interfaz
 
 | Pantalla | Qué permite |
 |---|---|
-| Acceso | Crear la contraseña local o iniciar sesión. |
+| Acceso | Elegir usuario y contraseña; crear la cuenta administradora en el primer arranque. |
+| Mi cuenta y usuarios | Cambiar la propia contraseña; si eres administrador, crear/editar cuentas, roles, claves temporales y activación. |
 | Resumen | Estado del motor, controles, métricas, precio de futuros, posición, snapshot, última señal, operaciones y eventos. |
 | Parámetros | Editar los 40 campos, buscar, ver ayuda y qué cambió. El aside muestra versión, cambios pendientes y acciones. |
 | Actividad | Historial de trades cerrados y registro de eventos. |
@@ -67,6 +81,8 @@ La especificación completa de producto está en el [diario persistente](../DIAR
 Capturas vigentes **v0.4.0**: [acceso oscuro](docs/screenshots/20-desdibot-acceso-oscuro.png) · [acceso claro](docs/screenshots/21-desdibot-acceso-claro.png) · [dashboard oscuro](docs/screenshots/22-desdibot-dashboard-oscuro.png) · [dashboard claro](docs/screenshots/23-desdibot-dashboard-claro.png) · [dashboard claro con todos los indicadores y dibujos](docs/screenshots/24-desdibot-dashboard-claro-indicadores.png) · [parámetros en claro con Cuenta real](docs/screenshots/25-desdibot-parametros-claro.png) · [móvil claro](docs/screenshots/26-desdibot-movil-claro.png) · [móvil oscuro](docs/screenshots/27-desdibot-movil-oscuro.png).
 
 **Testnet v0.5.0 (datos ficticios con exchange simulado):** [conectar Testnet](docs/screenshots/28-desdibot-testnet-conectar-oscuro.png) · [posición protegida en oscuro](docs/screenshots/29-desdibot-testnet-posicion-oscuro.png) · [posición protegida en claro](docs/screenshots/30-desdibot-testnet-posicion-claro.png) · [vista móvil](docs/screenshots/31-desdibot-testnet-movil-claro.png). Ninguna captura corresponde a una cuenta real ni a una orden real ejecutada.
+
+**Acceso multiusuario v0.14.0 (base temporal de prueba, usuarios `admin` y `ana.trader`):** [login con usuario en oscuro](docs/screenshots/40-desdibot-login-usuario-oscuro.png) · [login en claro](docs/screenshots/41-desdibot-login-usuario-claro.png) · [gestión de usuarios del administrador](docs/screenshots/42-desdibot-usuarios-admin.png) · [cambio obligatorio de contraseña temporal](docs/screenshots/43-desdibot-cambio-obligatorio.png) · [usuarios en móvil 390 px](docs/screenshots/44-desdibot-usuarios-movil.png) · [login móvil](docs/screenshots/45-desdibot-login-movil.png) · [crear usuario en móvil](docs/screenshots/46-desdibot-crear-usuario-movil.png) · [usuarios en móvil, tema claro](docs/screenshots/47-desdibot-usuarios-movil-claro.png). Son cuentas y contraseñas de prueba, no credenciales reales.
 
 Historial de versiones anteriores (conservan la identidad previa a los logos aportados): **v0.2.0** [acceso con ojo](docs/screenshots/09-desdibot-acceso-visible.png) · [dashboard](docs/screenshots/10-desdibot-dashboard-grafico.png) · [indicadores](docs/screenshots/11-desdibot-grafico-indicadores.png) · [dibujos](docs/screenshots/12-desdibot-grafico-herramientas.png) · [modos](docs/screenshots/13-desdibot-modo-demo-real.png) · [móvil](docs/screenshots/14-desdibot-movil-grafico.png); **v0.3.0** [cuenta real sin conectar](docs/screenshots/17-desdibot-cuenta-real-desconectada.png) · [conexión de solo lectura con datos de prueba simulados](docs/screenshots/18-desdibot-cuenta-real-conectada.png). Las capturas no muestran una cuenta real del usuario ni claves reales.
 
@@ -97,10 +113,13 @@ Los nombres y defaults son los del motor Python original; `apal` admite hasta **
 
 ```text
 Navegador de escritorio / móvil
-PWA: static/index.html + styles.css + theme.css + theme-init.js + app.js + chart.js + sw.js + manifest
+PWA: static/index.html + styles.css + theme.css + theme-init.js + account.css + app.js + chart.js + sw.js + manifest
            │ HTTPS local, cookie de sesión, CSRF, SSE /api/stream
            ▼
-FastAPI local (smcdesk/api.py) ── autenticación scrypt/sesiones
+FastAPI local (smcdesk/api.py) ── autenticación scrypt/sesiones + roles
+           │  WorkspaceManager (smcdesk/workspaces.py) elige el espacio por sesión
+           ├── admin → app/var/smc_control.sqlite3 (cuentas + datos del admin original)
+           └── usuarios adicionales → app/var/workspaces/u-00000002.sqlite3, …
            │
 TradingService (smcdesk/service.py)
   controles · snapshot de config · paper broker · logs · recovery
@@ -125,18 +144,19 @@ Archivos principales:
 | `smcdesk/service.py` | Estado del bot, paper broker, snapshot de trades, persistencia, SSE, controles, feed REST. |
 | `smcdesk/storage.py` | SQLite con WAL, versiones de config, trades, logs, usuarios/sesiones. |
 | `smcdesk/api.py` | Rutas REST/SSE, autenticación, CSRF, cabeceras CSP/seguridad, estáticos. |
-| `smcdesk/auth.py` | scrypt, contraseñas, tokens de sesión. |
+| `smcdesk/auth.py` | scrypt, validación/normalización de usuario y contraseña, tokens de sesión. |
+| `smcdesk/workspaces.py` | `Workspace` y `WorkspaceManager`: un conjunto completo de servicios y SQLite por usuario; el id 1 es la base principal. |
 | `smcdesk/real_account.py` | Cliente HMAC Binance **solo GET**: time, account, openOrders; normalización de saldo/posiciones; `RealAccountService` y estado sin secretos. |
 | `smcdesk/vault.py` | Cifrado/descifrado Windows DPAPI del usuario actual; sin dependencias externas. |
 | `smcdesk/testnet.py` | Cliente REST HMAC solo para el host oficial Futures Testnet y adaptador de ejecución protegida. |
 | `smcdesk/testnet_service.py` | Servicio Testnet: credenciales separadas, feed de velas Testnet, señales SMC, límites, reconciliación, recuperación y registro local. |
 | `static/testnet.css` | Estilos de la vista Testnet, compatibles con ambos temas. |
-| `static/app.js`, `static/theme.css`, `static/theme-init.js`, `static/index.html`, `static/styles.css` | PWA, panel, modos, contraseña, tema persistente y estilos claros/oscuros sin CDN. |
+| `static/app.js`, `static/account.css`, `static/theme.css`, `static/theme-init.js`, `static/index.html`, `static/styles.css` | PWA, panel, modos, login usuario+contraseña, mi cuenta/usuarios, tema persistente y estilos claros/oscuros sin CDN. |
 | `static/chart.js` | Gráfico de velas, indicadores, dibujos y paletas sincronizadas al tema. |
 | `static/brand/`, `static/icons/`, `static/favicon.ico` | Logotipos optimizados, favicons e iconos PWA propios. |
 | `assets/brand/originals/`, `scripts/prepare_brand_assets.py` | Originales entregados sin modificar y generador reproducible de derivados. |
 | `frontend/chart-entry.mjs`, `package.json`, `static/vendor/lightweight-charts.js` | Build reproducible del gráfico (`npm install && npm run build:chart`); el bundle ya está incluido para ejecutar sin Node. |
-| `tests/` | 48 pruebas de configuración, broker, recovery, API, modos, gráfico, conexión real solo lectura, cifrado DPAPI, tema, marca, adaptador Testnet y servicio Testnet simulado. |
+| `tests/` | 86 pruebas: configuración, broker, recovery, API, modos, gráfico, conexión real solo lectura, cifrado DPAPI, tema, marca, adaptador/servicio Testnet, OKX/Binance y multiusuario (roles, migración, aislamiento, reinicio y revocación de sesiones). |
 
 ## Modelo paper: qué hace exactamente y qué no
 
@@ -156,10 +176,10 @@ Por todo esto es un **laboratorio paper**, no un simulador de ejecución de prod
 
 ## Datos, persistencia y seguridad
 
-- Base de datos: `app/var/smc_control.sqlite3` (se crea al arrancar). Para respaldar, detén el backend y copia el archivo; incluye la posición paper abierta y los hashes de contraseña. No compartas la carpeta `var` ni la subas a Git.
+- Bases de datos: `app/var/smc_control.sqlite3` (cuentas, sesiones y espacio del administrador original) y `app/var/workspaces/u-XXXXXXXX.sqlite3` para cada usuario adicional. Para respaldar, detén el backend y copia la carpeta `app/var` completa, incluida `workspaces/`; contiene posiciones abiertas, hashes de contraseña y credenciales cifradas. No compartas `var` ni la subas a Git.
 - El backend escucha en `127.0.0.1:8765`. No hay CORS abierto ni carga de scripts externos. CSP restringe todo a mismo origen. La API exige sesión y las mutaciones llevan token CSRF.
-- La contraseña local se usa solo para este panel; no debe ser la de Binance. No hay campo para API keys. El frontend no guarda la contraseña.
-- No existe aún recuperación de contraseña. Si se olvida y no hay sesión activa, se puede detener el backend, apartar/eliminar `var/smc_control.sqlite3` y volver a configurar; eso borra también el historial paper.
+- Las contraseñas de acceso son solo para este panel; no deben ser las de ningún exchange. El frontend no guarda la contraseña ni las API keys; las credenciales de exchange se introducen en sus paneles y se cifran en el backend.
+- **Recuperación:** un administrador puede restablecer la clave de otro usuario desde **Usuarios y mi cuenta**; la persona deberá cambiarla al entrar. No hay recuperación por email. Si se olvida la clave del único administrador, define `DESDIBOT_ADMIN_PASSWORD` al arrancar (en Railway, como variable del servicio) para sincronizarla; no hace falta borrar la base. Cambiar o restablecer la clave no elimina configuración, historial ni credenciales de exchange.
 - Para **acceso fuera de casa** sigue [la guía de acceso remoto privado](docs/ACCESO_REMOTO.md). La aplicación está preparada (HTTPS detrás de proxy, cookies Secure si detecta `https`, diseño móvil), pero la conexión remota no se ha activado en esta máquina porque Tailscale requiere instalar e iniciar sesión en tus dispositivos.
 - **Cuenta real:** sigue [la guía de cuenta real, depósitos y retiros](docs/CUENTA_REAL_Y_FONDOS.md). La v0.3.0 permite conectar la cuenta para **consultar saldo y posiciones**, con credenciales cifradas DPAPI y sin métodos de órdenes. El modo de ejecución Real sigue bloqueado mientras no exista un adaptador probado en testnet y el modelo de riesgo de futuros. DesDiBot nunca debe ser el medio para depositar o retirar: eso se hace en Binance.
 
@@ -167,19 +187,21 @@ Por todo esto es un **laboratorio paper**, no un simulador de ejecución de prod
 
 ```powershell
 .\.venv\Scripts\python.exe -B -m pytest -q -p no:cacheprovider tests
-# 50 passed
+# 86 passed
 ```
 
 Cubren: validación de los 40 parámetros y límites de apalancamiento; sizing por riesgo; comisión/deslizamiento; SL/TP/BE/tiempo; snapshot de config frente a edición en caliente; persistencia de posición y enabled tras reiniciar; reset protegido; autorización, CSRF, login/logout, límites; bloqueo de mercado mientras opera.
 
 Cubren además: ojo de contraseña cambia `type=password/text` y `aria-pressed`; gráfico real de futuros con velas/EMA/volumen; activación independiente de Bollinger, RSI y MACD con valores; dibujo de tendencia, horizontal, zona, Fibonacci y medición persistidos en `localStorage`; deshacer y limpieza confirmada; cambio de temporalidad/símbolo; modal de modos con cuatro bloqueos y rechazo del backend. Verificación manual automatizada con Edge 159/Playwright en **v0.4.0**: alternar tema en acceso y panel cambia `data-theme`, favicon, logotipo visible, `theme-color`, gráfico (incluidos RSI/MACD y dibujos) y persiste tras recargar; los 8 indicadores y 3 dibujos permanecieron al alternar claro→oscuro; capturas en escritorio 1440 px y móvil 390 px sin overflow horizontal ni errores de consola. Capturas vigentes en [`docs/screenshots/`](docs/screenshots/).
 
+**v0.14.0 (multiusuario):** 86 pruebas backend verdes, incluidas 8 nuevas de autenticación con usuario, migración del `admin` existente, creación con clave temporal, cambio obligatorio, roles, revocación de sesiones, restablecimiento, límite de intentos, aislamiento de configuración y logs, y recuperación de dos espacios tras reiniciar. Verificación real en Edge sin cabeza sobre una base temporal: primer acceso, crear `ana.trader` desde la UI, restablecer clave, desactivar/reactivar, cambiar rol y volver a usuario, logout con usuario recordado, cambio obligatorio (incluido rechazo de contraseña actual incorrecta y bloqueo `403` de `/api/state`), cuenta sin privilegios de administrador, y móvil a 390 px en oscuro y claro sin overflow horizontal. La prueba de navegador usa `bypass_csp` solo para que Playwright pueda evaluar esperas; la aplicación mantiene su CSP y no usa `unsafe-eval`.
+
 ## Limitaciones y siguiente iteración
 
-- **Ya:** paper local, PWA, auth, panel, persistencia y controles. **No:** dinero real ni conexión de órdenes.
+- **Ya:** paper local, PWA, auth multiusuario con espacios aislados, panel, persistencia, controles y los ejecutores separados de OKX/Binance descritos arriba. Las pruebas de esta entrega no conectaron credenciales reales ni enviaron órdenes.
 - **Pendiente para acceso remoto real:** Tailscale en PC y móvil, iniciar sesión y ejecutar `scripts/tailscale_serve.ps1`; opcionalmente inicio automático con Windows.
 - **Pendiente para fidelidad:** validar señales contra TradingView, comparar con el backtest, muestrear ticks/OHLC más fieles, incorporar modelo realista de futuros (funding, mark price, mantenimiento/cross, límites de contrato), pruebas de costes y robustez.
-- **Pendiente de producto:** ejecución real y su modelo de riesgo/credenciales (bloqueados conscientemente), notificaciones push, inicio automático, recuperación de contraseña y perfiles múltiples. No asumir que ya existen.
+- **Pendiente de producto:** auto-registro público, recuperación por email, facturación/cuotas, notificaciones push, inicio automático y orquestación multi-instancia. El multiusuario v0.14.0 es una base de espacios aislados en una sola instancia, no un SaaS terminado; los ejecutores reales siguen requiriendo confirmación explícita y sus propios límites.
 - **Conexión real v0.3.0:** no se ha probado con una API key válida del usuario; el flujo se verificó con cliente simulado y el cliente HMAC solo puede validarse realmente cuando el usuario cree e introduzca su clave. El guardado falla cerrado si Binance rechaza. Si Binance exige habilitar Futuros para consultar la cuenta, la clave tendrá esa capacidad en el exchange aunque DesDiBot no llame a órdenes; el usuario debe decidirlo informado. No activar Retiros.
 - **Tema v0.4.0:** preferencia local del navegador; no se sincroniza entre dispositivos ni cambia la sesión, el bot o el modo de cuenta. La primera visita en un navegador nuevo inicia en oscuro. Los SVG de dibujos usan colores de la paleta activa; los dibujos guardados no se pierden al cambiar de tema. Las capturas 09–19 se conservan como historial de versiones previas.
 - **Testnet v0.5.0:** probado con exchange simulado (20 pruebas nuevas entre servicio/API y adaptador y recorrido completo en Edge; total 48). Aún no se ha probado con una API key válida de Binance Futures Testnet ni se ha enviado orden alguna. El break-even automático no está soportado: desactiva `usarBE` en Parámetros antes de armar. El PnL/R del historial local es bruto estimado con la comisión configurada y no incluye funding; el saldo y posiciones del exchange son la referencia autoritativa. No usar credenciales reales en la vista Testnet. Detalles y checklist en [docs/TESTNET.md](docs/TESTNET.md).

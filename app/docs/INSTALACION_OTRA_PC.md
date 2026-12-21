@@ -50,9 +50,9 @@ Alternativa en Windows: haz doble clic en `iniciar.bat`. Si `.venv` no existe, e
 .\.venv\Scripts\python.exe -B run.py
 ```
 
-Se abrirá `http://127.0.0.1:8765` en el navegador. La primera vez te pedirá **crear una contraseña local** de al menos 10 caracteres con letras y números. No hay contraseña por defecto.
+Se abrirá `http://127.0.0.1:8765` en el navegador. La primera vez te pedirá **crear la cuenta administradora**: un nombre de usuario y una contraseña de al menos 10 caracteres con letras y números. No hay contraseña por defecto. Después se inicia sesión con usuario y contraseña.
 
-La base de datos SQLite se crea localmente en `app/var/smc_control.sqlite3`. No se descarga de GitHub.
+La base de datos SQLite se crea localmente en `app/var/smc_control.sqlite3`; cada usuario adicional que crees desde el panel tiene su propio archivo bajo `app/var/workspaces/`. Nada de eso se descarga de GitHub ni se comparte entre instalaciones. Para una copia de seguridad, detén el backend y respalda toda la carpeta `app/var`.
 
 Si quieres volver a abrirla después:
 
@@ -63,7 +63,7 @@ Si quieres volver a abrirla después:
 
 El repositorio es público y por seguridad **no incluye `app/var/`, bases de datos, sesiones, logs ni credenciales**. La API key real y las credenciales Demo/BT quedan cifradas con DPAPI para el usuario de la PC anterior; no se pueden trasladar copiando archivos.
 
-En la PC nueva, después de crear tu contraseña local:
+En la PC nueva, después de crear tu cuenta administradora:
 
 1. **Parámetros → OKX cuenta real (solo lectura):** vuelve a pegar API Key, Secret y Passphrase de una API de solo lectura si quieres consultar tu cuenta real OKX.
 2. **OKX BT:** entra a OKX Demo Trading y crea/usa una API key del entorno Demo; ingresa sus credenciales en la pestaña OKX BT. Esa cuenta Demo necesita modo neto y fondos ficticios.

@@ -5,10 +5,12 @@ from fastapi.testclient import TestClient
 
 def test_health_and_first_run_auth(client):
     health = client.get("/api/health").json()
-    assert health["mode"] == "PAPER" and health["app"] == "DesDiBot" and health["version"] == "0.13.5"
+    assert health["mode"] == "PAPER" and health["app"] == "DesDiBot" and health["version"] == "0.14.0"
     assert client.get("/api/state").status_code == 401
     st = client.get("/api/auth/status").json()
-    assert st == {"setup_required": True, "authenticated": False, "username": None, "csrf_token": None}
+    assert st["setup_required"] is True and st["authenticated"] is False
+    assert st["username"] is None and st["role"] is None and st["csrf_token"] is None
+    assert st["must_change_password"] is False and st["password_managed_by_env"] is False
     r = client.post("/api/auth/setup", json={"password": "corta", "confirmation": "corta"})
     assert r.status_code == 422 and r.json()["error"]["code"] == "weak_password"
     r = client.post("/api/auth/setup", json={"password": "PruebaSegura2026", "confirmation": "PruebaSegura2026"})
