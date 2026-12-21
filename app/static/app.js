@@ -1257,7 +1257,7 @@ function bindEvents() {
   $('btn-okx-use-binance').addEventListener('click', () => switchProvider('binance'));
   $('btn-binance-use-okx').addEventListener('click', () => switchProvider('okx'));
   $('btn-mode-sidebar').addEventListener('click', () => setView('dashboard'));
-  $('btn-mode-top').addEventListener('click', () => setView('dashboard'));
+  /* btn-mode-top: menú Panel y cuentas, conectado en initConsolidatedUi. */
   $('mode-option-demo').addEventListener('click', () => showModePanel('demo'));
   $('mode-option-real').addEventListener('click', () => showModePanel('real'));
   $('mode-dialog-close').addEventListener('click', () => $('mode-dialog').close());
@@ -1388,6 +1388,7 @@ function switchBinanceVenue(mode) {
   bt.hidden = real; realSurf.hidden = !real;
   for (const b of document.querySelectorAll('[data-binance-venue]')) { const on = b.dataset.binanceVenue === state.binanceVenue; b.classList.toggle('active', on); b.setAttribute('aria-selected', String(on)); }
 }
+function closePanelMenu() { const menu = $('panel-menu'), btn = $('btn-mode-top'); if (menu) menu.hidden = true; if (btn) btn.setAttribute('aria-expanded', 'false'); }
 function initConsolidatedUi() {
   for (const b of document.querySelectorAll('[data-okx-venue]')) b.addEventListener('click', () => switchOkxVenue(b.dataset.okxVenue));
   for (const b of document.querySelectorAll('[data-binance-venue]')) b.addEventListener('click', () => switchBinanceVenue(b.dataset.binanceVenue));
@@ -1397,7 +1398,11 @@ function initConsolidatedUi() {
     if (venue === 'okx-real') switchOkxVenue('real'); else if (venue === 'okx-demo') switchOkxVenue('demo');
     if (venue === 'binance-bt') switchBinanceVenue('bt'); else if (venue === 'binance-real') switchBinanceVenue('real');
     setView(el.dataset.goto);
+    if (el.closest('#panel-menu')) closePanelMenu();
   });
+  $('btn-mode-top').addEventListener('click', (event) => { event.stopPropagation(); const menu = $('panel-menu'), open = menu.hidden; menu.hidden = !open; $('btn-mode-top').setAttribute('aria-expanded', String(open)); });
+  document.addEventListener('click', (event) => { const menu = $('panel-menu'); if (menu && !menu.hidden && !event.target.closest('#panel-menu') && !event.target.closest('#btn-mode-top')) closePanelMenu(); });
+  document.addEventListener('keydown', (event) => { if (event.key === 'Escape') closePanelMenu(); });
   $('ov-edit-params').addEventListener('click', () => setView('config'));
   switchOkxVenue(state.okxVenue || 'demo'); switchBinanceVenue(state.binanceVenue || 'bt'); renderOverview();
 }

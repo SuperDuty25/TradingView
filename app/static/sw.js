@@ -1,10 +1,11 @@
 /* DesDiBot service worker: cachea solo el shell estático, nunca la API. */
-const CACHE = 'desdibot-shell-v26';
+const CACHE = 'desdibot-shell-v27';
 const ASSETS = [
   '/', '/index.html', '/styles.css', '/theme.css', '/testnet.css', '/theme-init.js', '/app.js', '/chart.js', '/vendor/lightweight-charts.js', '/manifest.webmanifest',
   '/favicon.ico', '/brand/favicon-light.png', '/brand/favicon-dark.png',
   '/brand/desdibot-wordmark-light.png', '/brand/desdibot-wordmark-dark.png',
   '/brand/desdibot-monogram-light.png', '/brand/desdibot-monogram-dark.png',
+  '/brand/exchanges/okx.svg', '/brand/exchanges/binance.svg',
   '/icons/icon-180.png', '/icons/icon-192.png', '/icons/icon-512.png',
 ];
 

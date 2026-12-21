@@ -9,13 +9,13 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" id="favicon" type="image/png" href="/brand/favicon-light.png">
   <link rel="apple-touch-icon" href="/icons/icon-180.png">
-  <script src="/theme-init.js?v=0.12.0"></script>
-  <link rel="stylesheet" href="/styles.css?v=0.12.0">
-  <link rel="stylesheet" href="/theme.css?v=0.12.0">
-  <link rel="stylesheet" href="/testnet.css?v=0.12.0">
+  <script src="/theme-init.js?v=0.12.1"></script>
+  <link rel="stylesheet" href="/styles.css?v=0.12.1">
+  <link rel="stylesheet" href="/theme.css?v=0.12.1">
+  <link rel="stylesheet" href="/testnet.css?v=0.12.1">
   <script src="/vendor/lightweight-charts.js" defer></script>
-  <script src="/chart.js?v=0.12.0" defer></script>
-  <script src="/app.js?v=0.12.0" defer></script>
+  <script src="/chart.js?v=0.12.1" defer></script>
+  <script src="/app.js?v=0.12.1" defer></script>
 </head>
 <body>
   <noscript>Necesitas JavaScript para usar este panel.</noscript>
@@ -114,7 +114,7 @@
         <div class="local-status"><span class="pulse-dot" id="sidebar-feed-dot"></span><div><strong id="sidebar-feed-label">Conectando…</strong><span>Binance USDⓈ-M · público</span></div></div>
         <button id="btn-install" class="text-btn accent" type="button" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M8 11l4 4 4-4M5 19h14"/></svg> Instalar como app</button>
         <button id="btn-logout" class="text-btn" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"/></svg> Cerrar sesión</button>
-        <span class="version-line" id="sidebar-version">DesDiBot · v0.12.0</span>
+        <span class="version-line" id="sidebar-version">DesDiBot · v0.12.1</span>
       </div>
     </aside>
 
@@ -127,7 +127,19 @@
             <svg class="theme-ic sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.6"/><path d="M12 2v2.2M12 19.8V22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2 12h2.2M19.8 12H22M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6"/></svg>
             <svg class="theme-ic moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.4 15.2A8.7 8.7 0 018.8 3.6 8.8 8.8 0 1020.4 15.2z"/></svg>
           </button>
-          <button id="btn-mode-top" class="mode-chip" type="button" aria-haspopup="dialog" title="Modo de cuenta: Demo o Cuenta real"><span class="mode-chip-dot"></span><span id="top-mode-label">PANEL</span><span aria-hidden="true">⌄</span></button>
+          <div class="panel-menu-wrap">
+            <button id="btn-mode-top" class="mode-chip" type="button" aria-haspopup="menu" aria-controls="panel-menu" aria-expanded="false" title="Abrir panel y accesos rápidos a las cuatro cuentas"><span class="mode-chip-dot"></span><span id="top-mode-label">PANEL</span><span aria-hidden="true">⌄</span></button>
+            <div id="panel-menu" class="panel-menu" role="menu" aria-label="Panel y cuentas" hidden>
+              <div class="panel-menu-head"><span class="eyebrow">ACCESO RÁPIDO</span><strong>Panel y cuentas</strong><small>Elige a dónde quieres entrar</small></div>
+              <button type="button" class="pm-item pm-home" role="menuitem" data-goto="dashboard"><span class="pm-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg></span><span class="pm-copy"><small>CENTRO DE CONTROL</small><strong>Resumen</strong></span><span class="pm-arrow" aria-hidden="true">→</span></button>
+              <div class="pm-sep"><span>EXCHANGES Y ENTORNOS</span></div>
+              <button type="button" class="pm-item" role="menuitem" data-goto="okx" data-venue="okx-demo"><span class="pm-icon okx"><i class="pm-logo okx"></i></span><span class="pm-copy"><small>OKX · DEMO / BT</small><strong>OKX Demo</strong></span><span class="pm-pill pm-demo">FICTICIO</span><span class="pm-arrow" aria-hidden="true">→</span></button>
+              <button type="button" class="pm-item" role="menuitem" data-goto="okx" data-venue="okx-real"><span class="pm-icon okx"><i class="pm-logo okx"></i></span><span class="pm-copy"><small>OKX · CUENTA REAL</small><strong>OKX Real</strong></span><span class="pm-pill pm-real">DINERO REAL</span><span class="pm-arrow" aria-hidden="true">→</span></button>
+              <button type="button" class="pm-item" role="menuitem" data-goto="testnet" data-venue="binance-bt"><span class="pm-icon binance"><i class="pm-logo binance"></i></span><span class="pm-copy"><small>BINANCE · BT / TESTNET</small><strong>Binance BT</strong></span><span class="pm-pill pm-bt">TESTNET</span><span class="pm-arrow" aria-hidden="true">→</span></button>
+              <button type="button" class="pm-item" role="menuitem" data-goto="testnet" data-venue="binance-real"><span class="pm-icon binance"><i class="pm-logo binance"></i></span><span class="pm-copy"><small>BINANCE · CUENTA REAL</small><strong>Binance Real</strong></span><span class="pm-pill pm-read">SOLO LECTURA</span><span class="pm-arrow" aria-hidden="true">→</span></button>
+              <div class="panel-menu-foot"><i></i><span>Cuentas aisladas · cada una se arma por separado</span></div>
+            </div>
+          </div>
           <div class="top-ticker"><span class="top-ticker-symbol" id="top-symbol">BTCUSDT</span><strong id="top-price">—</strong></div>
           <span class="feed-pill" id="feed-chip"><i class="pulse-dot" id="feed-dot"></i><span id="feed-label">Conectando…</span></span>
           <button id="btn-logout-mobile" class="icon-btn" type="button" aria-label="Cerrar sesión"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"/></svg></button>
