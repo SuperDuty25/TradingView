@@ -1,4 +1,4 @@
-"""OKX Demo Trading (dinero ficticio). Cliente y adaptador exclusivos de OKX."""
+"""OKX Trading (dinero ficticio). Cliente y adaptador exclusivos de OKX."""
 from __future__ import annotations
 
 import base64
@@ -8,6 +8,7 @@ from decimal import Decimal, ROUND_DOWN, ROUND_HALF_UP
 import hashlib
 import hmac
 import json
+import os
 import re
 import time
 from typing import Any, Callable
@@ -32,7 +33,7 @@ class OkxError(TestnetError):
 class OkxOrderNotFound(OkxError):
     __test__ = False
 
-    def __init__(self, message: str = "OKX Demo no encontró la orden indicada."):
+    def __init__(self, message: str = "OKX no encontró la orden indicada."):
         super().__init__(message, "order_not_found", 404)
 
 
@@ -82,7 +83,7 @@ def okx_bar(timeframe: str) -> str:
 
 def _okx_rules(item: dict[str, Any]) -> OkxInstrumentRules:
     if item.get("instType") != "SWAP" or item.get("ctType") != "linear" or item.get("settleCcy") != "USDT" or item.get("state") != "live":
-        raise OkxError("El instrumento no es un SWAP lineal USDT operable en OKX Demo.", "symbol_not_tradable", 409)
+        raise OkxError("El instrumento no es un SWAP lineal USDT operable en OKX.", "symbol_not_tradable", 409)
     return OkxInstrumentRules(item["instId"], dec(item["ctVal"]), dec(item.get("ctMult") or "1"), dec(item["lotSz"]), dec(item["minSz"]), dec(item["maxMktSz"]), dec(item["tickSz"]), int(float(item.get("lever") or 1)))
 
 
@@ -152,10 +153,11 @@ class OkxReadOnlyMarket:
 
 
 class OkxDemoClient:
-    """Solo OKX Demo: header x-simulated-trading=1 y credenciales creadas en Demo Trading."""
+    """Solo OKX: header x-simulated-trading=1 y credenciales creadas en Demo Trading."""
 
-    def __init__(self, api_key: str, api_secret: str, passphrase: str, *, timeout: int = 15):
+    def __init__(self, api_key: str, api_secret: str, passphrase: str, *, timeout: int = 15, simulated: bool = True):
         self.api_key, self.api_secret, self.passphrase, self.timeout = api_key, api_secret, passphrase, timeout
+        self.simulated = bool(simulated)
         self.base_url = OKX_BASE
         self._rules: dict[str, OkxInstrumentRules] = {}
         self._positions_cache: dict[str, dict[str, Any]] = {}
@@ -165,14 +167,16 @@ class OkxDemoClient:
         query = urllib.parse.urlencode({k: v for k, v in (params or {}).items() if v is not None})
         request_path = path + (("?" + query) if query else "")
         data = None if body is None else json.dumps(body, separators=(",", ":"))
-        headers = {"User-Agent": "DesDiBot-okx-demo/0.5", "Accept": "application/json"}
+        headers = {"User-Agent": "DesDiBot-okx-sim/0.5" if self.simulated else "DesDiBot-okx-live/0.9.6", "Accept": "application/json"}
         if data is not None:
             headers["Content-Type"] = "application/json"
         if signed:
             timestamp = datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
             prehash = timestamp + method.upper() + request_path + (data or "")
             sign = base64.b64encode(hmac.new(self.api_secret.encode("utf-8"), prehash.encode("utf-8"), hashlib.sha256).digest()).decode("ascii")
-            headers.update({"OK-ACCESS-KEY": self.api_key, "OK-ACCESS-SIGN": sign, "OK-ACCESS-TIMESTAMP": timestamp, "OK-ACCESS-PASSPHRASE": self.passphrase, **OKX_DEMO_HEADER})
+            headers.update({"OK-ACCESS-KEY": self.api_key, "OK-ACCESS-SIGN": sign, "OK-ACCESS-TIMESTAMP": timestamp, "OK-ACCESS-PASSPHRASE": self.passphrase})
+            if self.simulated:
+                headers.update(OKX_DEMO_HEADER)
         req = urllib.request.Request(self.base_url + request_path, data=data.encode("utf-8") if data is not None else None, headers=headers, method=method)
         try:
             with urllib.request.urlopen(req, timeout=self.timeout) as response:
@@ -184,17 +188,17 @@ class OkxDemoClient:
                 raw = {}
             code, msg = str(raw.get("code") or exc.code), str(raw.get("msg") or "OKX rechazó la solicitud.")
             if code in ("50101", "50102", "50103", "50104", "50105", "50106", "50107", "50108", "50109", "50110", "50111", "50112", "50113", "50114", "50115", "50116", "50117", "50118", "50119", "50120", "50121", "50122"):
-                raise OkxError("OKX Demo rechazó la clave, passphrase o permisos. Verifica que sea una API key creada en Demo Trading.", "okx_permissions", 400, details={"exchange_error": msg[:160]})
+                raise OkxError("OKX rechazó la clave, passphrase o permisos. Verifica que sea una API key creada en Demo Trading.", "okx_permissions", 400, details={"exchange_error": msg[:160]})
             ambiguous = mutating and (exc.code >= 500 or not code)
-            raise OkxError(f"OKX Demo respondió ({code}): {msg[:220]}", "okx_rejected", 409 if mutating else 502, uncertain=ambiguous)
+            raise OkxError(f"OKX respondió ({code}): {msg[:220]}", "okx_rejected", 409 if mutating else 502, uncertain=ambiguous)
         except (urllib.error.URLError, TimeoutError, OSError) as exc:
-            raise OkxError(f"Sin respuesta de OKX Demo ({type(exc).__name__}).", "okx_unreachable", 502, uncertain=mutating)
+            raise OkxError(f"Sin respuesta de OKX ({type(exc).__name__}).", "okx_unreachable", 502, uncertain=mutating)
         except (json.JSONDecodeError, UnicodeDecodeError):
-            raise OkxError("OKX Demo devolvió una respuesta ilegible.", "okx_bad_response", 502)
+            raise OkxError("OKX devolvió una respuesta ilegible.", "okx_bad_response", 502)
         if str(raw.get("code")) != "0":
             code, msg = str(raw.get("code")), str(raw.get("msg") or "Error de OKX")
-            if code in ("50101", "50103"): raise OkxError("OKX Demo rechazó la autenticación. Usa API key, secret y passphrase de Demo Trading.", "okx_permissions", 400, details={"exchange_error": msg[:160]})
-            raise OkxError(f"OKX Demo respondió ({code}): {msg[:220]}", "okx_rejected", 409 if mutating else 502, uncertain=mutating and False)
+            if code in ("50101", "50103"): raise OkxError("OKX rechazó la autenticación. Usa API key, secret y passphrase de Demo Trading.", "okx_permissions", 400, details={"exchange_error": msg[:160]})
+            raise OkxError(f"OKX respondió ({code}): {msg[:220]}", "okx_rejected", 409 if mutating else 502, uncertain=mutating and False)
         return raw.get("data") or []
 
     def instrument_rules(self, inst_id: str) -> OkxInstrumentRules:
@@ -207,7 +211,7 @@ class OkxDemoClient:
     def _account_config(self) -> dict[str, Any]:
         if self._config is None:
             data = self._request("GET", "/api/v5/account/config", signed=True)
-            if not data: raise OkxError("OKX Demo no devolvió configuración de cuenta.", "okx_account_error", 502)
+            if not data: raise OkxError("OKX no devolvió configuración de cuenta.", "okx_account_error", 502)
             self._config = data[0]
         return self._config
 
@@ -216,7 +220,7 @@ class OkxDemoClient:
 
     def account_snapshot(self) -> dict[str, Any]:
         bal = self._request("GET", "/api/v5/account/balance", signed=True)
-        if not bal: raise OkxError("OKX Demo no devolvió balance.", "okx_balance_error", 502)
+        if not bal: raise OkxError("OKX no devolvió balance.", "okx_balance_error", 502)
         details = bal[0].get("details") or []
         usdt = next((d for d in details if d.get("ccy") == "USDT"), {})
         positions = self._positions()
@@ -256,7 +260,7 @@ class OkxDemoClient:
         data = self._request("POST", "/api/v5/account/set-position-mode", body={"posMode": "net_mode"}, signed=True, mutating=True)
         self._config = None
         if self.position_mode() != "NET":
-            raise OkxError("OKX Demo no confirmó el cambio a modo neto.", "position_mode_not_changed", 409)
+            raise OkxError("OKX no confirmó el cambio a modo neto.", "position_mode_not_changed", 409)
         return {"position_mode": "net_mode", "confirmed": True}
     def set_leverage(self, inst_id: str, leverage: int) -> dict[str, Any]:
         data = self._request("POST", "/api/v5/account/set-leverage", body={"instId": inst_id, "lever": str(int(leverage)), "mgnMode": "cross"}, signed=True, mutating=True)
@@ -317,6 +321,14 @@ def _okx_client_id(base: str, suffix: str) -> str:
     return clean + suffix
 
 
+
+class OkxLiveClient(OkxDemoClient):
+    """Cliente de ÓRDENES REALES OKX. No incluye x-simulated-trading y usa credenciales reales."""
+    def __init__(self, api_key: str, api_secret: str, passphrase: str, *, timeout: int = 15):
+        super().__init__(api_key, api_secret, passphrase, timeout=timeout, simulated=False)
+        # Algunas cuentas usan dominios regionales (eea.okx.com/us.okx.com). Se puede sobreescribir sin tocar código.
+        self.base_url = os.environ.get("SMC_OKX_LIVE_REST", "https://www.okx.com").rstrip("/")
+
 class OkxExecutionAdapter:
     __test__ = False
 
@@ -329,7 +341,7 @@ class OkxExecutionAdapter:
         if side not in (-1, 1): raise OkxError("Señal inválida.", "invalid_signal", 422)
         ref, stop, take, eq = dec(entry_ref), dec(stop_price), dec(take_price), dec(equity)
         lev = int(cfg.get("apal", 0)); risk_pct = dec(cfg.get("riesgoPct", 0))
-        if lev < 1 or lev > rules.max_leverage or eq <= 0 or risk_pct <= 0: raise OkxError("Capital, riesgo o apalancamiento inválidos para OKX Demo.", "invalid_risk", 422)
+        if lev < 1 or lev > rules.max_leverage or eq <= 0 or risk_pct <= 0: raise OkxError("Capital, riesgo o apalancamiento inválidos para OKX.", "invalid_risk", 422)
         stop = round_to_step(stop, rules.tick_sz, ROUND_HALF_UP); take = round_to_step(take, rules.tick_sz, ROUND_HALF_UP)
         if ref <= 0 or (side == 1 and not (stop < ref < take)) or (side == -1 and not (take < ref < stop)): raise OkxError("Niveles SL/TP incoherentes con la entrada.", "invalid_signal", 422)
         risk_budget = eq * risk_pct / Decimal("100"); unit = abs(ref - stop); reward_unit = abs(take - ref)
@@ -337,15 +349,15 @@ class OkxExecutionAdapter:
         raw_contracts = raw_base / rules.base_per_contract
         if cfg.get("enteras"): raw_contracts = raw_contracts.to_integral_value(rounding=ROUND_DOWN)
         contracts = round_to_step(raw_contracts, rules.lot_sz, ROUND_DOWN)
-        if contracts < rules.min_sz or contracts > rules.max_mkt_sz: raise OkxError(f"Contratos {plain(contracts)} fuera de mínimo/máximo de {inst} en OKX Demo.", "below_minimum", 422, details={"contracts": plain(contracts), "min_sz": plain(rules.min_sz), "max_mkt_sz": plain(rules.max_mkt_sz)})
+        if contracts < rules.min_sz or contracts > rules.max_mkt_sz: raise OkxError(f"Contratos {plain(contracts)} fuera de mínimo/máximo de {inst} en OKX.", "below_minimum", 422, details={"contracts": plain(contracts), "min_sz": plain(rules.min_sz), "max_mkt_sz": plain(rules.max_mkt_sz)})
         base_qty = contracts * rules.base_per_contract; notional = base_qty * ref
         base = client_base or ("db" + uuid.uuid4().hex[:16]); _okx_client_id(base, "e")
         return OkxOrderPlan(inst, side, contracts, base_qty, ref, stop, take, lev, notional, risk_budget, base_qty * unit, base_qty * reward_unit, base, dict(meta or {}))
 
     def _assert_clean(self):
-        if self.exchange.position_mode() != "NET": raise OkxError("OKX Demo está en modo largo/corto. Configure modo neto en OKX Demo para usar DesDiBot.", "hedge_mode", 409)
-        if self.exchange.account_snapshot().get("positions"): raise OkxError("OKX Demo ya tiene una posición abierta. DesDiBot no tocará posiciones ajenas.", "not_flat", 409)
-        if self.exchange.open_orders(): raise OkxError("OKX Demo tiene órdenes abiertas. Cancélalas manualmente antes de armar.", "open_orders_present", 409)
+        if self.exchange.position_mode() != "NET": raise OkxError("OKX está en modo largo/corto. Configure modo neto en OKX para usar DesDiBot.", "hedge_mode", 409)
+        if self.exchange.account_snapshot().get("positions"): raise OkxError("OKX ya tiene una posición abierta. DesDiBot no tocará posiciones ajenas.", "not_flat", 409)
+        if self.exchange.open_orders(): raise OkxError("OKX tiene órdenes abiertas. Cancélalas manualmente antes de armar.", "open_orders_present", 409)
 
     def _position(self, inst):
         return self.exchange.position(inst)
@@ -369,7 +381,7 @@ class OkxExecutionAdapter:
         try:
             order = self.exchange.place_order(symbol=inst, side=-1 if pos["contracts"] > 0 else 1, order_type="MARKET", quantity=dec(abs(pos["contracts"])), reduce_only=True, client_order_id=closed_id)
         except OkxError as exc:
-            if not exc.uncertain: raise OkxError("Falló el cierre reduceOnly en OKX Demo; la posición sigue abierta.", "close_failed", 502, details={"cause": exc.code})
+            if not exc.uncertain: raise OkxError("Falló el cierre reduceOnly en OKX; la posición sigue abierta.", "close_failed", 502, details={"cause": exc.code})
             order = self._query_or_none(inst, closed_id)
             if order is None: raise OkxError("No se confirmó si OKX aceptó el cierre. Reconciliar antes de reintentar.", "close_uncertain", 503, uncertain=True)
         if self._position(inst) is not None: raise OkxError("OKX aún muestra posición abierta tras el cierre. Reconciliar.", "close_unconfirmed", 503, uncertain=True)
@@ -378,7 +390,7 @@ class OkxExecutionAdapter:
     def execute_entry(self, plan: OkxOrderPlan) -> dict[str, Any]:
         self._assert_clean(); inst, side, base = plan.inst_id, plan.side, plan.client_base
         try: self.exchange.set_leverage(inst, plan.leverage)
-        except OkxError as exc: raise OkxError("No se pudo fijar apalancamiento cruzado en OKX Demo; no se abrió posición.", "preflight_failed", 409, details={"cause": exc.code})
+        except OkxError as exc: raise OkxError("No se pudo fijar apalancamiento cruzado en OKX; no se abrió posición.", "preflight_failed", 409, details={"cause": exc.code})
         entry_id = _okx_client_id(base, "e")
         try: entry = self.exchange.place_order(symbol=inst, side=side, order_type="MARKET", quantity=plan.contracts, client_order_id=entry_id)
         except OkxError as exc:
@@ -386,7 +398,7 @@ class OkxExecutionAdapter:
             entry = self._query_or_none(inst, entry_id)
             if entry is None: raise OkxError("No se sabe si OKX aceptó la entrada. No se reenvió; revisar posición antes de reintentar.", "entry_uncertain", 503, uncertain=True)
         pos = self._position(inst)
-        if pos is None: raise OkxError("La entrada no dejó posición visible en OKX Demo.", "entry_not_filled", 503, uncertain=True)
+        if pos is None: raise OkxError("La entrada no dejó posición visible en OKX.", "entry_not_filled", 503, uncertain=True)
         if (float(pos["contracts"]) > 0) != (side > 0): raise OkxError("La posición OKX no coincide con la dirección de la entrada.", "position_mismatch", 503, uncertain=True)
         fill = float(entry.get("avg_price") or pos.get("entry_price") or 0)
         if fill <= 0 or (side == 1 and not (float(plan.stop_price) < fill < float(plan.take_price))) or (side == -1 and not (float(plan.take_price) < fill < float(plan.stop_price))):
@@ -397,10 +409,10 @@ class OkxExecutionAdapter:
             protection = self.exchange.place_protection(inst_id=inst, side=-side, contracts=dec(abs(pos["contracts"])), take_price=plan.take_price, stop_price=plan.stop_price, algo_client_id=algo_cid)
             working = self.exchange.open_orders(inst)
             if not any(o.get("algo_id") == protection.get("algo_id") for o in working):
-                raise OkxError("El OCO no aparece como algo pendiente en OKX Demo.", "protection_not_confirmed", 409)
+                raise OkxError("El OCO no aparece como algo pendiente en OKX.", "protection_not_confirmed", 409)
         except OkxError as exc:
             try: emergency = self._flatten(inst, base=base)
-            except OkxError as flat_exc: raise OkxError("FALLÓ LA PROTECCIÓN Y EL CIERRE DE EMERGENCIA NO SE CONFIRMÓ. Intervención manual inmediata en OKX Demo.", "emergency_unconfirmed", 503, uncertain=True, details={"protection_error": exc.code, "flatten_error": flat_exc.code})
+            except OkxError as flat_exc: raise OkxError("FALLÓ LA PROTECCIÓN Y EL CIERRE DE EMERGENCIA NO SE CONFIRMÓ. Intervención manual inmediata en OKX.", "emergency_unconfirmed", 503, uncertain=True, details={"protection_error": exc.code, "flatten_error": flat_exc.code})
             raise OkxError("No se confirmó el OCO TP/SL; la posición se cerró de emergencia.", "protection_failed", 409, details={"cause": exc.code, "flatten": emergency})
         actual_contracts = abs(float(pos["contracts"])); actual_base = dec(actual_contracts) * self.exchange.instrument_rules(inst).base_per_contract
         opened_at = int(entry.get("update_time") or 0) or int(time.time() * 1000)
@@ -411,7 +423,7 @@ class OkxExecutionAdapter:
 
     def recover(self, inst_id: str) -> dict[str, Any]:
         pos = self._position(inst_id); orders = self.exchange.open_orders(inst_id)
-        if pos is None: return {"state": "FLAT", "position": None, "open_orders": orders, "warning": "Órdenes huérfanas en OKX Demo." if orders else None}
+        if pos is None: return {"state": "FLAT", "position": None, "open_orders": orders, "warning": "Órdenes huérfanas en OKX." if orders else None}
         expected = "BUY" if pos["contracts"] < 0 else "SELL"
         algos = [o for o in orders if o.get("kind") == "algo" and o.get("type") == "OCO" and o.get("side") == expected and o.get("stop_price") and o.get("take_price")]
         return {"state": "OPEN_PROTECTED" if algos else "OPEN_UNPROTECTED", "position": pos, "protection_orders": algos, "open_orders": orders}

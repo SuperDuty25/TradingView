@@ -196,3 +196,19 @@ html[data-theme="light"] .bt-grid input, html[data-theme="light"] .bt-grid selec
 .okx-snapshot-open { color: var(--mint); font-size: 10.5px; font-weight: 600; text-decoration: none; white-space: nowrap; }
 .okx-snapshot-open:hover { text-decoration: underline; }
 @media (max-width: 700px) { .okx-snapshot-head { flex-direction: column; align-items: flex-start; gap: 8px; } }
+/* OKX Cuenta REAL · ejecución con dinero real */
+.nav-item[data-view="okx-live"] .icon { color: #ff9ba8; }
+.nav-item[data-view="okx-live"].active { border-color: rgba(255, 113, 133, .35); }
+.okx-live-chip { background: linear-gradient(135deg, #ff9ba8, #ff637b) !important; color: #310711 !important; }
+.live-warning { border-color: rgba(255, 127, 141, .45) !important; }
+.btn-live-danger { background: linear-gradient(135deg, #ff8798, #e94b65); color: #24050b; border: 1px solid #ff9ba8; font-weight: 800; }
+.btn-live-danger:hover { filter: brightness(1.08); }
+.btn-live-danger:disabled { opacity: .45; filter: grayscale(.35); }
+#okx-live-chip, #okxl-phase-pill.pill-connected { color: #ffbdc7; border-color: rgba(255, 127, 141, .35); background: rgba(255, 127, 141, .06); }
+#okxl-phase-pill.pill-connected i { background: #ff7185; box-shadow: 0 0 0 3px rgba(255, 113, 133, .12); }
+#okxl-phase-pill.pill-blocked { color: #ffc4ca; border-color: rgba(255, 127, 141, .4); background: rgba(255, 127, 141, .08); }
+#okxl-bot-state.armed { color: #ffbdc7; border-color: rgba(255, 127, 141, .42); background: rgba(255, 127, 141, .08); }
+#okxl-bot-state.position { color: #ffd2d8; background: rgba(255, 127, 141, .16); }
+.tn-help { margin: 0 0 12px; color: var(--muted); font-size: 10.5px; line-height: 1.6; }
+#okxl-risk-summary { margin: 10px 0 0; color: var(--faint); font-size: 10px; line-height: 1.55; }
+@media (max-width: 700px) { .nav .nav-item { min-width: 0; } .nav .nav-item span { font-size: 7px; } .nav .nav-item .icon { width: 15px; height: 15px; } }

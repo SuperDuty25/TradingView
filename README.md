@@ -1,6 +1,6 @@
 # TradingView · DesDiBot
 
-DesDiBot es una aplicación local de análisis y trading algorítmico con estrategia SMC Pro, backtesting histórico y ejecución únicamente en cuentas Demo/Testnet con dinero ficticio. La ejecución con dinero real está bloqueada; las cuentas reales se consultan en solo lectura.
+DesDiBot es una aplicación de análisis y trading algorítmico con estrategia SMC Pro, backtesting histórico y ejecución separada en OKX Demo/Binance Testnet o en tu cuenta real OKX. La ejecución real OKX está disponible desde v0.10.0, apagada por defecto, con confirmación explícita; las cuentas reales Binance siguen en solo lectura.
 
 | Carpeta | Contenido |
 |---|---|

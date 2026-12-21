@@ -20,6 +20,7 @@ from . import auth
 from .config import ConfigError, public_schema
 from .market import MarketError, chart_source_label, fetch_chart, fetch_klines
 from .okx_service import OkxTradingService
+from .okx_live_service import OkxLiveTradingService
 from .okx_real import OkxRealAccountService
 from .backtest_service import datasets as backtest_datasets, run_backtest
 from .real_account import ExchangeError, RealAccountService
@@ -83,6 +84,11 @@ class OkxCredentialsBody(BaseModel):
     passphrase: str
 
 
+class OkxLiveStartBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    confirm_real: bool = False
+
+
 class ProviderBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
     provider: str
@@ -113,6 +119,7 @@ def create_app(
     real_account = RealAccountService(store)
     testnet = TestnetTradingService(store, auto_market=auto_market)
     okx = OkxTradingService(store, auto_market=auto_market)
+    okx_live = OkxLiveTradingService(store, auto_market=auto_market)
     okx_real_account = OkxRealAccountService(store)
     if store.get_meta("execution_provider") is None:
         store.set_meta("execution_provider", "okx")
@@ -140,11 +147,13 @@ def create_app(
         await service.start()
         await testnet.start_background()
         await okx.start_background()
+        await okx_live.start_background()
         try:
             yield
         finally:
             await testnet.shutdown()
             await okx.shutdown()
+            await okx_live.shutdown()
             await service.shutdown()
             store.close()
 
@@ -154,6 +163,7 @@ def create_app(
     app.state.real_account = real_account
     app.state.testnet = testnet
     app.state.okx = okx
+    app.state.okx_live = okx_live
     app.state.okx_real_account = okx_real_account
 
     @app.middleware("http")
@@ -400,6 +410,50 @@ def create_app(
         if not row or len(snapshot_id) > 100: raise HTTPException(404, detail={"code": "snapshot_not_found", "message": "Captura de entrada no encontrada."})
         safe_id = "".join(c for c in str(row["snapshot_id"]) if c.isalnum() or c in "-_")[:80]
         return Response(content=bytes(row["image_svg"]), media_type="image/svg+xml", headers={"Cache-Control": "private, max-age=3600", "Content-Disposition": f'inline; filename="desdibot-entrada-{safe_id}.svg"', "X-Content-Type-Options": "nosniff"})
+    # ------------------------------------------ OKX Cuenta REAL: DINERO REAL (aislado)
+    @app.get("/api/okx-live")
+    async def get_okx_live(_: dict[str, Any] = Depends(require_user)) -> dict[str, Any]:
+        return okx_live.status()
+
+    @app.post("/api/okx-live/connect")
+    async def connect_okx_live(body: OkxCredentialsBody, _: dict[str, Any] = Depends(require_csrf)) -> dict[str, Any]:
+        return await asyncio.to_thread(okx_live.connect, body.api_key, body.api_secret, body.passphrase)
+
+    @app.post("/api/okx-live/refresh")
+    async def refresh_okx_live(_: dict[str, Any] = Depends(require_csrf)) -> dict[str, Any]:
+        return await asyncio.to_thread(okx_live.refresh_account)
+
+    @app.delete("/api/okx-live")
+    async def disconnect_okx_live(_: dict[str, Any] = Depends(require_csrf)) -> dict[str, Any]:
+        return await asyncio.to_thread(okx_live.disconnect)
+
+    @app.patch("/api/okx-live/settings")
+    async def patch_okx_live_settings(body: TestnetSettingsBody, _: dict[str, Any] = Depends(require_csrf)) -> dict[str, Any]:
+        return await asyncio.to_thread(okx_live.update_settings, daily_loss_limit=body.daily_loss_limit, max_trades_per_day=body.max_trades_per_day)
+
+    @app.post("/api/okx-live/start")
+    async def start_okx_live(body: OkxLiveStartBody, _: dict[str, Any] = Depends(require_csrf)) -> dict[str, Any]:
+        return await asyncio.to_thread(okx_live.start_bot, confirm_real=body.confirm_real)
+
+    @app.post("/api/okx-live/stop")
+    async def stop_okx_live(_: dict[str, Any] = Depends(require_csrf)) -> dict[str, Any]:
+        return await asyncio.to_thread(okx_live.stop_bot)
+
+    @app.post("/api/okx-live/close-all")
+    async def close_okx_live(body: TestnetCloseBody, _: dict[str, Any] = Depends(require_csrf)) -> dict[str, Any]:
+        return await asyncio.to_thread(okx_live.close_all, confirmed=body.confirm)
+
+    @app.post("/api/okx-live/reconcile")
+    async def reconcile_okx_live(_: dict[str, Any] = Depends(require_csrf)) -> dict[str, Any]:
+        return await asyncio.to_thread(okx_live.reconcile)
+
+    @app.get("/api/okx-live/snapshots/{snapshot_id}")
+    async def get_okx_live_snapshot(snapshot_id: str, _: dict[str, Any] = Depends(require_user)) -> Response:
+        row = await asyncio.to_thread(okx_live.snapshot, snapshot_id)
+        if not row or len(snapshot_id) > 100: raise HTTPException(404, detail={"code": "snapshot_not_found", "message": "Captura de entrada no encontrada."})
+        safe_id = "".join(c for c in str(row["snapshot_id"]) if c.isalnum() or c in "-_")[:80]
+        return Response(content=bytes(row["image_svg"]), media_type="image/svg+xml", headers={"Cache-Control": "private, max-age=3600", "Content-Disposition": f'inline; filename="desdibot-real-{safe_id}.svg"', "X-Content-Type-Options": "nosniff"})
+
     @app.get("/api/okx")
     async def get_okx(_: dict[str, Any] = Depends(require_user)) -> dict[str, Any]:
         data = okx.status(); data["active_provider"] = (store.get_meta("execution_provider") or "okx") == "okx"; return data

@@ -315,8 +315,12 @@ class OkxTradingService:
         if not pos: return None
         p = {k: v for k, v in pos.items() if k not in ("config_json", "base", "entry_client_id", "algo_client_id", "meta")}
         p.update({"side_label": "LARGO" if int(pos["side"]) > 0 else "CORTO", "opened_at_iso": iso_utc(pos.get("opened_at")), "stop_price": float(pos["stop_price"]), "take_price": float(pos["take_price"]), "entry_price": float(pos["entry_price"]), "quantity": float(pos["quantity"]), "contracts": float(pos["contracts"])})
-        if p.get("snapshot_id"): p["snapshot_url"] = "/api/okx/snapshots/" + quote(str(p["snapshot_id"]), safe="")
+        if p.get("snapshot_id"): p["snapshot_url"] = self._snapshot_url(str(p["snapshot_id"]))
         return p
+
+    @staticmethod
+    def _snapshot_url(snapshot_id: str) -> str:
+        return "/api/okx/snapshots/" + quote(str(snapshot_id), safe="")
 
     def status(self) -> dict[str, Any]:
         with self._lock:
@@ -329,7 +333,7 @@ class OkxTradingService:
             else: phase, label = "idle", "OKX conectado · detenido"
             trades = []
             for row in self.store.okx_trades(30):
-                t = dict(row); t["side_label"] = "LARGO" if int(t["side"]) > 0 else "CORTO"; t["entry_time"] = iso_utc(t["entry_ts"]); t["exit_time"] = iso_utc(t["exit_ts"]); sid = self.store.okx_snapshot_id_for_order(t.get("entry_order_id")); t["snapshot_url"] = ("/api/okx/snapshots/" + quote(sid, safe="")) if sid else None; trades.append(t)
+                t = dict(row); t["side_label"] = "LARGO" if int(t["side"]) > 0 else "CORTO"; t["entry_time"] = iso_utc(t["entry_ts"]); t["exit_time"] = iso_utc(t["exit_ts"]); sid = self.store.okx_snapshot_id_for_order(t.get("entry_order_id")); t["snapshot_url"] = self._snapshot_url(sid) if sid else None; trades.append(t)
             logs = [x for x in self.store.logs(120) if str(x.get("event", "")).startswith("okx.")][:12]
             inst = okx_inst_id(cfg["symbol"])
             return {"provider": "okx", "provider_label": "OKX Demo Trading", "connected": connected, "api_key_hint": meta.get("api_key_hint") if meta else None, "fingerprint": meta.get("fingerprint") if meta else None, "verified_at": meta.get("verified_at") if meta else None, "updated_at": meta.get("updated_at") if meta else None, "enabled": self.enabled, "blocked_reason": self.blocked_reason or None, "phase": phase, "phase_label": label, "account": meta.get("account") if meta else None, "position": self._public_position(), "trades": trades, "risk": risk, "logs": logs, "market": {"connected": self.market.get("connected"), "symbol": inst, "chart_tf": cfg["chartTf"], "price": self.market.get("price"), "last_update": iso_utc(self.market.get("last_update")), "error": self.market.get("error")}, "execution": {"venue": "OKX Demo Trading", "money": "ficticio", "max_positions": 1, "break_even_supported": False, "uses_okx_swaps": True}, "notice": "Solo OKX Demo Trading con dinero ficticio. El símbolo de exchange es BTC-USDT-SWAP/ETH-USDT-SWAP; una orden se expresa en contratos. PnL local estimado sin funding; saldo/posiciones de OKX son autoritativos."}
