@@ -386,6 +386,19 @@ html[data-theme="light"] .pm-icon.okx { color:#0d251e; background:rgba(7,33,26,.
 .pm-copy { flex:1; min-width:0; display:flex; flex-direction:column; gap:1px; }
 .pm-copy small { color:var(--faint); font-size:7.5px; font-weight:700; letter-spacing:.075em; line-height:1.25; }
 .pm-copy strong { font-size:11.5px; font-weight:700; }
+/* Cada entorno tiñe su etiqueta, su kicker y su pill con el mismo acento. */
+.pm-item[data-venue="okx-demo"] { --acc:#7ee6ff; }
+.pm-item[data-venue="okx-real"], .pm-item[data-venue="binance-real"] { --acc:#ff9bab; }
+.pm-item[data-venue="binance-bt"] { --acc:#f4d078; }
+html[data-theme="light"] .pm-item[data-venue="okx-demo"] { --acc:#076f8f; }
+html[data-theme="light"] .pm-item[data-venue="okx-real"], html[data-theme="light"] .pm-item[data-venue="binance-real"] { --acc:#b02f48; }
+html[data-theme="light"] .pm-item[data-venue="binance-bt"] { --acc:#765507; }
+.pm-item[data-venue] .pm-copy strong { color:var(--acc); }
+.pm-item[data-venue] .pm-copy small { color:color-mix(in srgb,var(--acc) 72%,var(--faint)); }
+.pm-item[data-venue]:hover, .pm-item[data-venue]:focus-visible { background:color-mix(in srgb,var(--acc) 9%,transparent); border-color:color-mix(in srgb,var(--acc) 30%,transparent); }
+.pm-item[data-venue]:hover .pm-arrow, .pm-item[data-venue]:focus-visible .pm-arrow { color:var(--acc); }
+.pm-item[data-venue]:hover .pm-icon, .pm-item[data-venue]:focus-visible .pm-icon { border-color:color-mix(in srgb,var(--acc) 32%,var(--line)); }
+.pm-item[data-venue] .pm-pill { color:var(--acc); background:color-mix(in srgb,var(--acc) 12%,transparent); border:1px solid color-mix(in srgb,var(--acc) 30%,transparent); }
 .pm-arrow { color:var(--faint); font-size:13px; margin-left:1px; transition:transform .16s ease,color .16s ease; }
 .pm-item:hover .pm-arrow { color:var(--mint); transform:translateX(2px); }
 .pm-pill { flex:0 0 auto; padding:3px 5px; border-radius:5px; font:700 6.5px var(--mono); letter-spacing:.04em; white-space:nowrap; }

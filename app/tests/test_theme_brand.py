@@ -15,7 +15,7 @@ def png_size(path: Path) -> tuple[int, int]:
 
 def test_theme_shell_assets_and_toggle_controls(client):
     html = client.get("/").text
-    for expected in ['data-theme="dark"', 'id="btn-theme"', 'id="btn-theme-auth"', 'id="theme-color-meta"', 'href="/theme.css?v=0.14.2"', 'src="/theme-init.js?v=0.14.2"', 'id="favicon"']:
+    for expected in ['data-theme="dark"', 'id="btn-theme"', 'id="btn-theme-auth"', 'id="theme-color-meta"', 'href="/theme.css?v=0.14.3"', 'src="/theme-init.js?v=0.14.3"', 'id="favicon"']:
         assert expected in html
     assert html.count('class="logo-for-light"') == 3 and html.count('class="logo-for-dark"') == 3
     for path in ["/styles.css", "/theme.css", "/theme-init.js", "/brand/favicon-light.png", "/brand/favicon-dark.png", "/brand/desdibot-wordmark-light.png", "/brand/desdibot-wordmark-dark.png", "/favicon.ico"]:
@@ -26,10 +26,10 @@ def test_theme_shell_assets_and_toggle_controls(client):
     css = client.get("/theme.css").text
     assert 'html[data-theme="light"] .theme-toggle .sun' in css and 'html[data-theme="dark"] .theme-toggle .moon' in css
     assert 'html[data-theme="light"] .chart-panel' in css and 'html[data-theme="light"] .real-panel' in css
-    assert "const CACHE = 'desdibot-shell-v37'" in client.get("/sw.js").text
+    assert "const CACHE = 'desdibot-shell-v38'" in client.get("/sw.js").text
     # cache-busting de app.js y testnet.css explícitamente
-    assert 'src="/app.js?v=0.14.2"' in html and 'href="/testnet.css?v=0.14.2"' in html
-    assert 'href="/account.css?v=0.14.2"' in html and '/account.css' in client.get("/sw.js").text
+    assert 'src="/app.js?v=0.14.3"' in html and 'href="/testnet.css?v=0.14.3"' in html
+    assert 'href="/account.css?v=0.14.3"' in html and '/account.css' in client.get("/sw.js").text
     assert "ignoreSearch: true" in client.get("/sw.js").text
     # Regresión v0.4.1: una respuesta 401 tardía no reinicia el acceso ni borra lo escrito.
     app_js = client.get("/app.js").text
@@ -56,6 +56,12 @@ def test_theme_shell_assets_and_toggle_controls(client):
     for needle in ['@keyframes authGlowDriftA', '@keyframes authLineFlow', '@keyframes authDotPulse', '@keyframes authRingPulse', '@keyframes authBarPulse', '@keyframes authButtonSheen', 'prefers-reduced-motion: reduce', '.auth-screen::before', '.auth-story .brand-large .brand-logo img { height: 38px; }']:
         assert needle in account_css, needle
     assert 'animation: none !important;' in account_css
+    # v0.14.3: etiquetas del menú de cuentas con el acento de su entorno y pill DEMO en vez de FICTICIO.
+    testnet_css = client.get("/testnet.css").text
+    assert 'class="pm-pill pm-demo">DEMO</span>' in html
+    assert 'class="pm-pill pm-demo">FICTICIO</span>' not in html
+    for needle in ['.pm-item[data-venue="okx-demo"] { --acc:#7ee6ff; }', '.pm-item[data-venue="okx-real"], .pm-item[data-venue="binance-real"] { --acc:#ff9bab; }', '.pm-item[data-venue="binance-bt"] { --acc:#f4d078; }', '.pm-item[data-venue] .pm-copy strong { color:var(--acc); }', '.pm-item[data-venue] .pm-copy small { color:color-mix(in srgb,var(--acc) 72%,var(--faint)); }', 'html[data-theme="light"] .pm-item[data-venue="okx-demo"] { --acc:#076f8f; }', 'html[data-theme="light"] .pm-item[data-venue="okx-real"], html[data-theme="light"] .pm-item[data-venue="binance-real"] { --acc:#b02f48; }', 'html[data-theme="light"] .pm-item[data-venue="binance-bt"] { --acc:#765507; }']:
+        assert needle in testnet_css, needle
     # el lateral del feed público no debe sugerir una cuenta Binance conectada
     assert 'id="sidebar-feed-copy"' in html and 'Binance USDⓈ-M · público' not in html
     assert 'Mercado público activo' in app_js and 'Solo precios · no opera' in app_js
