@@ -9,13 +9,13 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" id="favicon" type="image/png" href="/brand/favicon-light.png">
   <link rel="apple-touch-icon" href="/icons/icon-180.png">
-  <script src="/theme-init.js?v=0.13.2"></script>
-  <link rel="stylesheet" href="/styles.css?v=0.13.2">
-  <link rel="stylesheet" href="/theme.css?v=0.13.2">
-  <link rel="stylesheet" href="/testnet.css?v=0.13.2">
+  <script src="/theme-init.js?v=0.13.3"></script>
+  <link rel="stylesheet" href="/styles.css?v=0.13.3">
+  <link rel="stylesheet" href="/theme.css?v=0.13.3">
+  <link rel="stylesheet" href="/testnet.css?v=0.13.3">
   <script src="/vendor/lightweight-charts.js" defer></script>
-  <script src="/chart.js?v=0.13.2" defer></script>
-  <script src="/app.js?v=0.13.2" defer></script>
+  <script src="/chart.js?v=0.13.3" defer></script>
+  <script src="/app.js?v=0.13.3" defer></script>
 </head>
 <body>
   <noscript>Necesitas JavaScript para usar este panel.</noscript>
@@ -114,7 +114,7 @@
         <div class="local-status"><span class="pulse-dot" id="sidebar-feed-dot"></span><div><strong id="sidebar-feed-label">Conectando mercado…</strong><span id="sidebar-feed-copy">Solo precios · no opera</span></div></div>
         <button id="btn-install" class="text-btn accent" type="button" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M8 11l4 4 4-4M5 19h14"/></svg> Instalar como app</button>
         <button id="btn-logout" class="text-btn" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"/></svg> Cerrar sesión</button>
-        <span class="version-line" id="sidebar-version">DesDiBot · v0.13.2</span>
+        <span class="version-line" id="sidebar-version">DesDiBot · v0.13.3</span>
       </div>
     </aside>
 
@@ -288,8 +288,9 @@
                 <rect class="volbar" x="468.4" y="227.8" width="7.6" height="18.2" rx=".8" fill="#38d8ad" opacity="0.31"/>
                 <rect class="volbar" x="481.1" y="228.7" width="7.6" height="17.3" rx=".8" fill="#ff6b80" opacity="0.31"/>
                 <rect class="volbar" x="493.8" y="227.0" width="7.6" height="19.0" rx=".8" fill="#38d8ad" opacity="0.31"/>
-                <line class="last-line" x1="12" y1="40.2" x2="510" y2="40.2"/><circle cx="500.4" cy="40.2" r="3" fill="#9af4df"/>
+                <line class="last-line" x1="12" y1="40.2" x2="510" y2="40.2"/><g class="last-beacon"><circle class="last-ring ring-one" cx="500.4" cy="40.2" r="4"/><circle class="last-ring ring-two" cx="500.4" cy="40.2" r="4"/><circle class="last-dot" cx="500.4" cy="40.2" r="3.2" fill="#9af4df"/></g>
                 </svg>
+                <span class="ov-art-glow" aria-hidden="true"></span><span class="ov-art-scan" aria-hidden="true"></span>
               </div>
               <div class="ov-visual-foot"><span class="ov-live-chip"><i></i><span id="ov-visual-label">EN ESPERA</span></span><span id="ov-visual-note">Sin órdenes en curso</span></div>
             </div>

@@ -409,3 +409,101 @@ html[data-theme="light"] .panel-menu { box-shadow:0 24px 60px rgba(8,44,34,.18);
 .bnbl-readonly > summary::after { content:"Abrir consulta de solo lectura ⌄"; margin-top:5px; color:var(--muted); font-size:9.5px; }
 .bnbl-readonly[open] > summary::after { content:"Cerrar consulta de solo lectura ⌃"; }
 .bnbl-readonly > .real-panel { border:0; border-top:1px solid var(--line); border-radius:0; }
+
+/* Visual de mercado · movimiento vivo dentro del SVG (siempre decorativo) */
+.ov-art-svg .candle { animation:ovCandleLive 3.8s cubic-bezier(.43,.02,.38,1) infinite; will-change:transform,opacity; }
+@keyframes ovCandleLive { 0%,100% { transform:translateY(0) scaleY(.965); opacity:.9; } 22% { transform:translateY(-.9px) scaleY(1.028); opacity:1; } 48% { transform:translateY(.35px) scaleY(.992); opacity:.94; } 73% { transform:translateY(-.45px) scaleY(1.04); opacity:1; } }
+.ov-art-svg .candle.down { animation-name:ovCandleLiveDown; }
+@keyframes ovCandleLiveDown { 0%,100% { transform:translateY(.25px) scaleY(.975); opacity:.92; } 26% { transform:translateY(.8px) scaleY(1.035); opacity:1; } 52% { transform:translateY(-.3px) scaleY(.985); opacity:.93; } 78% { transform:translateY(.55px) scaleY(1.015); opacity:1; } }
+.ov-art-svg > .volbar { transform-box:fill-box; transform-origin:center bottom; animation:ovVolumeLive 2.9s ease-in-out infinite; will-change:transform,opacity; }
+@keyframes ovVolumeLive { 0%,100% { transform:scaleY(.68); opacity:.18; } 45% { transform:scaleY(1.12); opacity:.5; } 70% { transform:scaleY(.92); opacity:.32; } }
+.ov-art-scan { height:68px; background:linear-gradient(180deg,transparent 0%,rgba(82,242,211,.025) 24%,rgba(82,242,211,.17) 76%,rgba(82,242,211,.04) 96%,transparent 100%); border-bottom:1px solid rgba(145,249,225,.32); box-shadow:0 10px 24px rgba(47,221,183,.08); animation:ovScanLive 5.2s cubic-bezier(.45,.05,.55,.95) infinite; }
+@keyframes ovScanLive { 0%,6% { top:-22%; opacity:0; } 16% { opacity:.92; } 68% { opacity:.8; } 84%,100% { top:104%; opacity:0; } }
+.ov-art-svg .last-line { stroke-dasharray:4 5; opacity:.55; animation:ovTape 1.3s linear infinite, ovLastPulse 2.6s ease-in-out infinite; }
+@keyframes ovTape { to { stroke-dashoffset:-18; } }
+.ov-art-svg .last-dot { transform-box:fill-box; transform-origin:center; animation:ovDotGlow 1.8s ease-in-out infinite; }
+@keyframes ovDotGlow { 0%,100% { transform:scale(.9); opacity:.84; filter:drop-shadow(0 0 2px #9af4df); } 50% { transform:scale(1.18); opacity:1; filter:drop-shadow(0 0 7px #9af4df); } }
+.ov-art-svg .last-ring { fill:none; stroke:#8de8d2; stroke-width:1.15; transform-box:fill-box; transform-origin:center; opacity:0; animation:ovRingPulse 2.5s ease-out infinite; }
+.ov-art-svg .last-ring.ring-two { animation-delay:1.25s; }
+@keyframes ovRingPulse { 0% { transform:scale(.72); opacity:.72; } 58% { opacity:.22; } 100% { transform:scale(3.1); opacity:0; } }
+
+/* Desfases individuales: velas y volumen no laten al mismo tiempo */
+.ov-art-svg .candle:nth-of-type(1) { animation-delay:-0.17s; animation-duration:3.42s; }
+.ov-art-svg > .volbar:nth-of-type(1) { animation-delay:-0.10s; animation-duration:2.48s; }
+.ov-art-svg .candle:nth-of-type(2) { animation-delay:-0.35s; animation-duration:3.54s; }
+.ov-art-svg > .volbar:nth-of-type(2) { animation-delay:-0.19s; animation-duration:2.57s; }
+.ov-art-svg .candle:nth-of-type(3) { animation-delay:-0.52s; animation-duration:3.66s; }
+.ov-art-svg > .volbar:nth-of-type(3) { animation-delay:-0.29s; animation-duration:2.65s; }
+.ov-art-svg .candle:nth-of-type(4) { animation-delay:-0.69s; animation-duration:3.78s; }
+.ov-art-svg > .volbar:nth-of-type(4) { animation-delay:-0.39s; animation-duration:2.73s; }
+.ov-art-svg .candle:nth-of-type(5) { animation-delay:-0.86s; animation-duration:3.89s; }
+.ov-art-svg > .volbar:nth-of-type(5) { animation-delay:-0.48s; animation-duration:2.81s; }
+.ov-art-svg .candle:nth-of-type(6) { animation-delay:-1.04s; animation-duration:4.01s; }
+.ov-art-svg > .volbar:nth-of-type(6) { animation-delay:-0.58s; animation-duration:2.90s; }
+.ov-art-svg .candle:nth-of-type(7) { animation-delay:-1.21s; animation-duration:4.13s; }
+.ov-art-svg > .volbar:nth-of-type(7) { animation-delay:-0.68s; animation-duration:2.98s; }
+.ov-art-svg .candle:nth-of-type(8) { animation-delay:-1.38s; animation-duration:4.25s; }
+.ov-art-svg > .volbar:nth-of-type(8) { animation-delay:-0.78s; animation-duration:3.06s; }
+.ov-art-svg .candle:nth-of-type(9) { animation-delay:-1.56s; animation-duration:4.37s; }
+.ov-art-svg > .volbar:nth-of-type(9) { animation-delay:-0.87s; animation-duration:3.15s; }
+.ov-art-svg .candle:nth-of-type(10) { animation-delay:-1.73s; animation-duration:4.49s; }
+.ov-art-svg > .volbar:nth-of-type(10) { animation-delay:-0.97s; animation-duration:3.23s; }
+.ov-art-svg .candle:nth-of-type(11) { animation-delay:-1.90s; animation-duration:4.61s; }
+.ov-art-svg > .volbar:nth-of-type(11) { animation-delay:-1.07s; animation-duration:3.31s; }
+.ov-art-svg .candle:nth-of-type(12) { animation-delay:-2.08s; animation-duration:4.73s; }
+.ov-art-svg > .volbar:nth-of-type(12) { animation-delay:-1.16s; animation-duration:3.40s; }
+.ov-art-svg .candle:nth-of-type(13) { animation-delay:-2.25s; animation-duration:4.85s; }
+.ov-art-svg > .volbar:nth-of-type(13) { animation-delay:-1.26s; animation-duration:3.48s; }
+.ov-art-svg .candle:nth-of-type(14) { animation-delay:-2.42s; animation-duration:4.97s; }
+.ov-art-svg > .volbar:nth-of-type(14) { animation-delay:-1.36s; animation-duration:3.56s; }
+.ov-art-svg .candle:nth-of-type(15) { animation-delay:-2.59s; animation-duration:5.08s; }
+.ov-art-svg > .volbar:nth-of-type(15) { animation-delay:-1.46s; animation-duration:3.65s; }
+.ov-art-svg .candle:nth-of-type(16) { animation-delay:-2.77s; animation-duration:5.20s; }
+.ov-art-svg > .volbar:nth-of-type(16) { animation-delay:-1.55s; animation-duration:3.73s; }
+.ov-art-svg .candle:nth-of-type(17) { animation-delay:-2.94s; animation-duration:5.32s; }
+.ov-art-svg > .volbar:nth-of-type(17) { animation-delay:-1.65s; animation-duration:3.81s; }
+.ov-art-svg .candle:nth-of-type(18) { animation-delay:-3.11s; animation-duration:3.34s; }
+.ov-art-svg > .volbar:nth-of-type(18) { animation-delay:-1.75s; animation-duration:3.89s; }
+.ov-art-svg .candle:nth-of-type(19) { animation-delay:-3.29s; animation-duration:3.46s; }
+.ov-art-svg > .volbar:nth-of-type(19) { animation-delay:-1.84s; animation-duration:3.98s; }
+.ov-art-svg .candle:nth-of-type(20) { animation-delay:-3.46s; animation-duration:3.58s; }
+.ov-art-svg > .volbar:nth-of-type(20) { animation-delay:-1.94s; animation-duration:4.06s; }
+.ov-art-svg .candle:nth-of-type(21) { animation-delay:-3.63s; animation-duration:3.70s; }
+.ov-art-svg > .volbar:nth-of-type(21) { animation-delay:-2.04s; animation-duration:4.14s; }
+.ov-art-svg .candle:nth-of-type(22) { animation-delay:-0.01s; animation-duration:3.82s; }
+.ov-art-svg > .volbar:nth-of-type(22) { animation-delay:-2.13s; animation-duration:2.43s; }
+.ov-art-svg .candle:nth-of-type(23) { animation-delay:-0.18s; animation-duration:3.94s; }
+.ov-art-svg > .volbar:nth-of-type(23) { animation-delay:-2.23s; animation-duration:2.51s; }
+.ov-art-svg .candle:nth-of-type(24) { animation-delay:-0.35s; animation-duration:4.06s; }
+.ov-art-svg > .volbar:nth-of-type(24) { animation-delay:-2.33s; animation-duration:2.59s; }
+.ov-art-svg .candle:nth-of-type(25) { animation-delay:-0.52s; animation-duration:4.17s; }
+.ov-art-svg > .volbar:nth-of-type(25) { animation-delay:-2.43s; animation-duration:2.67s; }
+.ov-art-svg .candle:nth-of-type(26) { animation-delay:-0.70s; animation-duration:4.29s; }
+.ov-art-svg > .volbar:nth-of-type(26) { animation-delay:-2.52s; animation-duration:2.76s; }
+.ov-art-svg .candle:nth-of-type(27) { animation-delay:-0.87s; animation-duration:4.41s; }
+.ov-art-svg > .volbar:nth-of-type(27) { animation-delay:-2.62s; animation-duration:2.84s; }
+.ov-art-svg .candle:nth-of-type(28) { animation-delay:-1.04s; animation-duration:4.53s; }
+.ov-art-svg > .volbar:nth-of-type(28) { animation-delay:-2.72s; animation-duration:2.92s; }
+.ov-art-svg .candle:nth-of-type(29) { animation-delay:-1.22s; animation-duration:4.65s; }
+.ov-art-svg > .volbar:nth-of-type(29) { animation-delay:-2.81s; animation-duration:3.01s; }
+.ov-art-svg .candle:nth-of-type(30) { animation-delay:-1.39s; animation-duration:4.77s; }
+.ov-art-svg > .volbar:nth-of-type(30) { animation-delay:-0.01s; animation-duration:3.09s; }
+.ov-art-svg .candle:nth-of-type(31) { animation-delay:-1.56s; animation-duration:4.89s; }
+.ov-art-svg > .volbar:nth-of-type(31) { animation-delay:-0.11s; animation-duration:3.17s; }
+.ov-art-svg .candle:nth-of-type(32) { animation-delay:-1.74s; animation-duration:5.01s; }
+.ov-art-svg > .volbar:nth-of-type(32) { animation-delay:-0.20s; animation-duration:3.26s; }
+.ov-art-svg .candle:nth-of-type(33) { animation-delay:-1.91s; animation-duration:5.13s; }
+.ov-art-svg > .volbar:nth-of-type(33) { animation-delay:-0.30s; animation-duration:3.34s; }
+.ov-art-svg .candle:nth-of-type(34) { animation-delay:-2.08s; animation-duration:5.25s; }
+.ov-art-svg > .volbar:nth-of-type(34) { animation-delay:-0.40s; animation-duration:3.42s; }
+.ov-art-svg .candle:nth-of-type(35) { animation-delay:-2.25s; animation-duration:5.37s; }
+.ov-art-svg > .volbar:nth-of-type(35) { animation-delay:-0.50s; animation-duration:3.50s; }
+.ov-art-svg .candle:nth-of-type(36) { animation-delay:-2.43s; animation-duration:3.38s; }
+.ov-art-svg > .volbar:nth-of-type(36) { animation-delay:-0.59s; animation-duration:3.59s; }
+.ov-art-svg .candle:nth-of-type(37) { animation-delay:-2.60s; animation-duration:3.50s; }
+.ov-art-svg > .volbar:nth-of-type(37) { animation-delay:-0.69s; animation-duration:3.67s; }
+.ov-art-svg .candle:nth-of-type(38) { animation-delay:-2.77s; animation-duration:3.62s; }
+.ov-art-svg > .volbar:nth-of-type(38) { animation-delay:-0.79s; animation-duration:3.75s; }
+@media (prefers-reduced-motion:reduce) { .ov-art-svg .volbar,.ov-art-svg .last-dot,.ov-art-svg .last-ring,.ov-art-scan { animation:none !important; } .ov-art-svg .candle { animation:none !important; transform:none !important; opacity:1 !important; } }
+
+.ov-art-glow { z-index:1; }

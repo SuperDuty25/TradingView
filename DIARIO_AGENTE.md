@@ -558,3 +558,5 @@ No confundir esta visión con lo existente: Pine no permite a una app externa ca
 - **v0.13.1 · pestañas reales:** OKX Real y Binance Real usan nombre corto y cápsula DINERO REAL separada; la clase enue-real también se aplicó a la pestaña Binance Real. Probado sin solapamientos en 390px.
 
 - **v0.13.2 · nomenclatura:** etiquetas visibles unificadas como OKX - Demo, OKX - Cuenta Real, Binance - Testnet y Binance - Cuenta Real en pestañas, tarjetas, menú, encabezados, avisos y estados backend. Mantener insignias DINERO REAL separadas. En móvil las pestañas usan ancho intrínseco (no 50/50) y caben ambas; 74 passed.
+
+- **v0.13.3 · visual animado:** 38 velas y 38 volúmenes SVG con animaciones desfasadas, línea de último precio en movimiento, doble anillo de pulso en último precio y scanline restaurado. Todo confinado al viewBox; prefers-reduced-motion deja 0 animaciones. Verificado en Playwright que los transforms cambian entre instantes. 74 passed.
