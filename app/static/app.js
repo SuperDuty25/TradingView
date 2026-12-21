@@ -11,7 +11,7 @@ const state = {
   saveBusy: false, controlBusy: false, deferredPrompt: null, confirmResolver: null,
   fieldSpecs: new Map(), activitySeq: 0, authMode: 'login', booted: false, authReady: false, realAccount: null, realBusy: false, okxReal: null, okxRealBusy: false,
   testnet: null, testnetBusy: false, testnetLoading: false, testnetTimer: null, backtestBusy: false, backtestDatasets: null,
-  okx: null, okxBusy: false, okxLoading: false, okxLive: null, okxLiveBusy: false, okxLiveLoading: false, provider: 'okx',
+  okx: null, okxBusy: false, okxLoading: false, okxLive: null, okxLiveBusy: false, okxLiveLoading: false, okxVenue: 'demo', binanceVenue: 'bt', provider: 'okx',
 };
 
 class ApiError extends Error {
@@ -189,7 +189,7 @@ async function enterApp() {
   renderParamValues();
   refreshDraftUI();
   const requested = (location.hash || '').replace('#', '');
-  setView(['dashboard', 'config', 'activity', 'backtest', 'okx', 'okx-live', 'testnet'].includes(requested) ? requested : 'dashboard', false);
+  setView(['dashboard', 'config', 'activity', 'backtest', 'okx', 'testnet'].includes(requested) ? requested : 'dashboard', false);
   if (window.DesDiChart) window.DesDiChart.init();
   loadRealAccount();
   loadOkxRealAccount();
@@ -198,7 +198,7 @@ async function enterApp() {
   loadOkxLiveStatus();
   loadProviders();
   startLive();
-  state.testnetTimer = window.setInterval(() => { if (state.schema && !document.hidden) { loadTestnetStatus(); loadOkxStatus(); if (state.view === 'okx-live' || (state.okxLive && (state.okxLive.enabled || state.okxLive.position))) loadOkxLiveStatus(); } }, 3000);
+  state.testnetTimer = window.setInterval(() => { if (state.schema && !document.hidden) { loadTestnetStatus(); loadOkxStatus(); if (state.view === 'okx' || (state.okxLive && (state.okxLive.enabled || state.okxLive.position))) loadOkxLiveStatus(); } }, 3000);
 }
 
 async function logout() {
@@ -264,7 +264,7 @@ function applyState(data) {
 
 function renderChrome(data) {
   const titles = {
-    dashboard: ['CENTRO DE CONTROL', 'Resumen'], config: ['ESTRATEGIA Y RIESGO', 'Parámetros'], activity: ['REGISTRO Y OPERACIONES', 'Actividad'], 'okx-live': ['OKX CUENTA REAL · DINERO REAL', 'OKX Real'],
+    dashboard: ['CENTRO DE CONTROL', 'Resumen'], config: ['ESTRATEGIA Y RIESGO', 'Parámetros'], activity: ['REGISTRO Y OPERACIONES', 'Actividad'],
   };
   $('page-eyebrow').textContent = titles[state.view][0]; $('page-title').textContent = titles[state.view][1];
   const market = data.market;
@@ -277,9 +277,8 @@ function renderChrome(data) {
   }
   const sideDot = $('sidebar-feed-dot'); sideDot.classList.toggle('warn', !live && !!market.connecting); sideDot.classList.toggle('off', !live && !market.connecting);
   $('top-symbol').textContent = market.symbol; $('top-price').textContent = fmtPrice(market.price);
-  const mode = data.app.account_mode === 'real' ? 'REAL' : 'DEMO';
-  $('top-mode-label').textContent = mode;
-  $('sidebar-mode-label').textContent = data.app.account_mode === 'real' ? 'CUENTA REAL' : 'DEMO · PAPER';
+  if (!(state.okx && (state.okx.enabled || state.okx.position)) && !(state.okxLive && (state.okxLive.enabled || state.okxLive.position)) && !(state.testnet && state.testnet.enabled && state.provider === 'binance')) { $('top-mode-label').textContent = 'PANEL'; $('sidebar-mode-label').textContent = 'MULTICUENTA'; }
+  renderOverview();
 }
 
 function renderDashboard(data) {
@@ -679,15 +678,16 @@ async function loadActivity() {
 }
 
 function setView(view, updateHash = true) {
-  if (!['dashboard', 'config', 'activity', 'backtest', 'okx', 'okx-live', 'testnet'].includes(view)) view = 'dashboard';
+  if (view === 'okx-live') view = 'okx';
+  if (!['dashboard', 'config', 'activity', 'backtest', 'okx', 'testnet'].includes(view)) view = 'dashboard';
   state.view = view;
-  for (const name of ['dashboard', 'config', 'activity', 'backtest', 'okx', 'okx-live', 'testnet']) $('view-' + name).hidden = name !== view;
+  for (const name of ['dashboard', 'config', 'activity', 'backtest', 'okx', 'testnet']) $('view-' + name).hidden = name !== view;
   for (const button of document.querySelectorAll('.nav-item')) {
     const active = button.dataset.view === view; button.classList.toggle('active', active);
     if (active) button.setAttribute('aria-current', 'page'); else button.removeAttribute('aria-current');
   }
   if (state.current) {
-    const titles = { dashboard: ['CENTRO DE CONTROL', 'Resumen'], config: ['ESTRATEGIA Y RIESGO', 'Parámetros'], activity: ['REGISTRO Y OPERACIONES', 'Actividad'], backtest: ['LABORATORIO HISTÓRICO · SIN ÓRDENES', 'Backtesting'], okx: ['OKX BT · BACKTESTING · DINERO FICTICIO', 'OKX BT'], 'okx-live': ['OKX CUENTA REAL · DINERO REAL · RIESGO DE PÉRDIDA', 'OKX Real'], testnet: ['BINANCE BT · OPCIÓN PAUSADA', 'Binance BT'] };
+    const titles = { dashboard: ['CENTRO DE CONTROL', 'Resumen'], config: ['ESTRATEGIA Y RIESGO', 'Parámetros'], activity: ['REGISTRO Y OPERACIONES', 'Actividad'], backtest: ['LABORATORIO HISTÓRICO · SIN ÓRDENES', 'Backtesting'], okx: ['TRADING MULTICUENTA · OKX', 'OKX'], testnet: ['TRADING MULTICUENTA · BINANCE', 'Binance'] };
     $('page-eyebrow').textContent = titles[view][0]; $('page-title').textContent = titles[view][1];
   }
   if (updateHash) history.replaceState(null, '', '#' + view);
@@ -695,8 +695,8 @@ function setView(view, updateHash = true) {
   if (view === 'config') { loadRealAccount(); loadOkxRealAccount(); }
   if (view === 'backtest') loadBacktestOptions();
   if (view === 'testnet') loadTestnetStatus(true);
-  if (view === 'okx') loadOkxStatus(true);
-  if (view === 'okx-live') loadOkxLiveStatus(true);
+  if (view === 'okx') { loadOkxStatus(true); loadOkxLiveStatus(true); switchOkxVenue(localStorage.getItem('desdibot_okx_venue') || state.okxVenue || 'demo'); }
+  if (view === 'testnet') { loadTestnetStatus(true); switchBinanceVenue(localStorage.getItem('desdibot_binance_venue') || state.binanceVenue || 'bt'); }
   if (view === 'dashboard' && window.DesDiChart) window.DesDiChart.refresh();
   window.scrollTo({ top: 0, behavior: 'auto' });
 }
@@ -889,7 +889,7 @@ function renderTestnet() {
   const binPaused = state.provider !== 'binance';
   $('binance-paused-note').hidden = !binPaused;
   if (binPaused) { $('btn-tn-start').disabled = true; $('btn-tn-stop').disabled = true; }
-  if (!okxActive) { $('top-mode-label').textContent = active && !binPaused ? 'TESTNET' : 'DEMO'; $('btn-mode-top').classList.toggle('testnet-active', active && !binPaused); $('sidebar-mode-label').textContent = active && !binPaused ? 'TESTNET · PRUEBA' : 'DEMO · PAPER'; }
+  if (!okxActive) { $('top-mode-label').textContent = active && !binPaused ? 'TESTNET' : 'PANEL'; $('btn-mode-top').classList.toggle('testnet-active', active && !binPaused); $('sidebar-mode-label').textContent = active && !binPaused ? 'BINANCE · BT' : 'MULTICUENTA'; }
   if (!connected) return;
   const acct = d.account || {}, s = acct.summary || {}, exch = acct.positions || [], p = d.position, risk = d.risk || {};
   $('tn-key-hint').textContent = d.api_key_hint || '—'; $('tn-verified-at').textContent = fmtTime(d.verified_at);
@@ -1056,7 +1056,7 @@ function renderOkx() {
   const binActive = !!(state.testnet && (state.testnet.enabled || state.testnet.position) && state.provider === 'binance');
   if (state.okxLive && (state.okxLive.enabled || state.okxLive.position)) { $('top-mode-label').textContent = 'REAL'; $('btn-mode-top').classList.add('testnet-active'); $('sidebar-mode-label').textContent = 'OKX · REAL'; } else if (active) { $('top-mode-label').textContent = 'OKX'; $('btn-mode-top').classList.add('testnet-active'); $('sidebar-mode-label').textContent = 'OKX · DEMO'; }
   else if (binActive) { $('top-mode-label').textContent = 'TESTNET'; $('btn-mode-top').classList.add('testnet-active'); $('sidebar-mode-label').textContent = 'TESTNET · PRUEBA'; }
-  else { $('top-mode-label').textContent = 'DEMO'; $('btn-mode-top').classList.remove('testnet-active'); $('sidebar-mode-label').textContent = 'DEMO · PAPER'; }
+  else { $('top-mode-label').textContent = 'PANEL'; $('btn-mode-top').classList.remove('testnet-active'); $('sidebar-mode-label').textContent = 'MULTICUENTA'; }
   if (!connected) return;
   const acct = d.account || {}, s = acct.summary || {}, exch = acct.positions || [], p = d.position, risk = d.risk || {};
   $('okx-key-hint').textContent = d.api_key_hint || '—'; $('okx-verified-at').textContent = fmtTime(d.verified_at);
@@ -1256,8 +1256,8 @@ function bindEvents() {
   $('okx-risk-form').addEventListener('submit', saveOkxRisk);
   $('btn-okx-use-binance').addEventListener('click', () => switchProvider('binance'));
   $('btn-binance-use-okx').addEventListener('click', () => switchProvider('okx'));
-  $('btn-mode-sidebar').addEventListener('click', () => openModeDialog('demo'));
-  $('btn-mode-top').addEventListener('click', () => openModeDialog('demo'));
+  $('btn-mode-sidebar').addEventListener('click', () => setView('dashboard'));
+  $('btn-mode-top').addEventListener('click', () => setView('dashboard'));
   $('mode-option-demo').addEventListener('click', () => showModePanel('demo'));
   $('mode-option-real').addEventListener('click', () => showModePanel('real'));
   $('mode-dialog-close').addEventListener('click', () => $('mode-dialog').close());
@@ -1271,6 +1271,7 @@ function bindEvents() {
   window.addEventListener('appinstalled', () => { $('btn-install').hidden = true; toast('DesDiBot se instaló como aplicación.', 'success'); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && state.schema) pollState(); });
   initOkxLiveUi();
+  initConsolidatedUi();
 }
 
 async function init() {
@@ -1366,4 +1367,59 @@ async function saveOkxLiveRisk(event) {
 }
 function initOkxLiveUi() {
   $('okxl-connect-form').addEventListener('submit', submitOkxLiveConnection); $('btn-okxl-refresh').addEventListener('click', okxLiveRefresh); $('btn-okxl-start').addEventListener('click', okxLiveStart); $('btn-okxl-stop').addEventListener('click', okxLiveStop); $('btn-okxl-close').addEventListener('click', okxLiveClose); $('btn-okxl-reconcile').addEventListener('click', okxLiveReconcile); $('btn-okxl-disconnect').addEventListener('click', okxLiveDisconnect); $('okxl-risk-form').addEventListener('submit', saveOkxLiveRisk);
+}
+/* ================= INTERFAZ CONSOLIDADA · RESUMEN MULTICUENTA ================= */
+function switchOkxVenue(mode) {
+  const real = mode === 'real'; state.okxVenue = real ? 'real' : 'demo';
+  try { localStorage.setItem('desdibot_okx_venue', state.okxVenue); } catch (_) {}
+  const demoSurf = $('okx-surface-demo'), realSurf = $('okx-surface-real'); if (!demoSurf || !realSurf) return;
+  demoSurf.hidden = real; realSurf.hidden = !real;
+  for (const b of document.querySelectorAll('[data-okx-venue]')) { const on = b.dataset.okxVenue === state.okxVenue; b.classList.toggle('active', on); b.setAttribute('aria-selected', String(on)); }
+  if (real) loadOkxLiveStatus(); else loadOkxStatus();
+}
+function switchBinanceVenue(mode) {
+  const real = mode === 'real'; state.binanceVenue = real ? 'real' : 'bt';
+  try { localStorage.setItem('desdibot_binance_venue', state.binanceVenue); } catch (_) {}
+  const bt = $('binance-surface-bt'), realSurf = $('binance-surface-real'); if (!bt || !realSurf) return;
+  bt.hidden = real; realSurf.hidden = !real;
+  for (const b of document.querySelectorAll('[data-binance-venue]')) { const on = b.dataset.binanceVenue === state.binanceVenue; b.classList.toggle('active', on); b.setAttribute('aria-selected', String(on)); }
+}
+function initConsolidatedUi() {
+  for (const b of document.querySelectorAll('[data-okx-venue]')) b.addEventListener('click', () => switchOkxVenue(b.dataset.okxVenue));
+  for (const b of document.querySelectorAll('[data-binance-venue]')) b.addEventListener('click', () => switchBinanceVenue(b.dataset.binanceVenue));
+  document.addEventListener('click', (event) => {
+    const el = event.target.closest('[data-goto]'); if (!el) return;
+    const venue = el.dataset.venue || '';
+    if (venue === 'okx-real') switchOkxVenue('real'); else if (venue === 'okx-demo') switchOkxVenue('demo');
+    if (venue === 'binance-bt') switchBinanceVenue('bt'); else if (venue === 'binance-real') switchBinanceVenue('real');
+    setView(el.dataset.goto);
+  });
+  switchOkxVenue(state.okxVenue || 'demo'); switchBinanceVenue(state.binanceVenue || 'bt'); renderOverview();
+}
+function renderOverview() {
+  if (!$('ov-headline')) return;
+  const d = state.okx || {}, l = state.okxLive || {}, t = state.testnet || {}, b = state.realAccount || {};
+  const cfg = state.savedConfig || state.current?.config?.config || state.draft || state.defaults || {}, ver = state.savedVersion || state.current?.config?.version || '—';
+  const liveActive = !!(l.enabled || l.position), demoActive = !!(d.enabled || d.position), btActive = !!(t.enabled && state.provider === 'binance');
+  let statePill = 'MESA DE CONTROL', headline = 'Tu mesa de trading, en una sola vista', description = 'Revisa el estado de OKX Demo, OKX Real, Binance BT y tu cuenta Binance de solo lectura. Cada cuenta está aislada; solo las que armes podrán buscar entradas.', visualLabel = 'EN ESPERA', visualNote = 'Sin órdenes en curso';
+  if (liveActive) { statePill = 'DINERO REAL EN VIGILANCIA'; headline = 'Tu cuenta real está en juego'; description = `OKX Real está ${l.position ? 'gestionando una posición abierta' : 'armado y esperando una nueva señal'}. Cada entrada puede ser una orden a mercado con dinero real y su OCO protector.`; visualLabel = l.position ? 'POSICIÓN REAL' : 'ARMADO REAL'; visualNote = l.enabled ? 'Órdenes con dinero real habilitadas' : 'Entradas nuevas detenidas'; }
+  else if (demoActive) { statePill = 'MESA EN VIGILANCIA'; headline = 'Mercado bajo vigilancia'; description = `OKX Demo está ${d.position ? 'gestionando una posición Demo' : 'armado y esperando señales'}. Opera con dinero ficticio usando datos públicos de OKX SWAP.`; visualLabel = d.position ? 'POSICIÓN DEMO' : 'ARMADO DEMO'; visualNote = d.enabled ? 'Dinero ficticio · riesgo controlado' : 'Entradas Demo detenidas'; }
+  else if (btActive) { statePill = 'TESTNET EN VIGILANCIA'; headline = 'Binance Testnet está activo'; description = 'El bot está armado en Binance Futures Testnet. Las órdenes son reales del entorno de pruebas, sin dinero real.'; visualLabel = t.position ? 'POSICIÓN TESTNET' : 'ARMADO TESTNET'; visualNote = 'Dinero ficticio · entorno de pruebas'; }
+  else if (l.connected) { statePill = 'CUENTA REAL CONECTADA · DETENIDA'; headline = 'Cuenta real lista, bot detenido'; description = 'OKX Real está conectada pero no armada. Revisa tu saldo y límites antes de pulsar «Armar con dinero real». Nada se enviará hasta que lo confirmes.'; visualLabel = 'REAL EN ESPERA'; visualNote = 'Sin órdenes reales habilitadas'; }
+  $('ov-market-state').textContent = statePill; $('ov-headline').textContent = headline; $('ov-description').textContent = description; $('ov-visual-label').textContent = visualLabel; $('ov-visual-note').textContent = visualNote; $('ov-cfg-version').textContent = `Config v${ver}`; $('ov-visual-code').textContent = liveActive ? 'DESDIBOT / LIVE DESK' : 'DESDIBOT / TRADING DESK';
+  $('ov-hero').classList.toggle('is-real', liveActive); $('ov-hero').classList.toggle('is-active', demoActive || btActive || liveActive);
+  $('ov-asset').textContent = cfg.symbol || '—'; $('ov-signal-tf').textContent = cfg.chartTf || '—'; $('ov-htf').textContent = cfg.htfTf || '—'; $('ov-risk-top').textContent = cfg.riesgoPct != null ? `${cfg.riesgoPct} %` : '—';
+  $('ov-strategy-sub').textContent = `${cfg.symbol || '—'} · ${cfg.chartTf || '—'} → ${cfg.htfTf || '—'} · v${ver}`; $('ov-strategy-risk').textContent = cfg.riesgoPct != null ? `${cfg.riesgoPct} %` : '—'; $('ov-strategy-lev').textContent = cfg.apal != null ? `${cfg.apal}x` : '—'; const rr = cfg.rr != null ? Number(cfg.rr) : null, minRR = cfg.minRR != null ? Number(cfg.minRR) : null; $('ov-strategy-tp').textContent = rr == null ? '—' : minRR != null && minRR !== rr ? `${minRR}R–${rr}R` : `${rr}R`; $('ov-strategy-hold').textContent = Number(cfg.maxHoras) === 0 ? 'Sin límite' : (cfg.maxHoras != null ? `${cfg.maxHoras} h` : '—'); $('ov-strategy-confirm').textContent = cfg.soloChoch ? 'Solo CHoCH' : 'CHoCH o BOS';
+  const okxBal = Number(d.account?.summary?.wallet_balance), liveBal = Number(l.account?.summary?.wallet_balance), testBal = Number(t.account?.summary?.wallet_balance), realBal = Number(b.account?.summary?.wallet_balance);
+  const cards = [
+    { goto:'okx', venue:'okx-demo', tone:'demo', mark:'Oₓ', kicker:'OKX · DEMO / BT', title:'OKX Demo', status: d.connected ? (d.phase_label || 'Conectada') : 'Sin conectar', sub: d.connected ? `Saldo ficticio ${fmtUsdt(okxBal)} USDT · ${d.risk?.max_trades_per_day ?? '—'} ops/día` : 'Conecta tu cuenta OKX Demo para operar con dinero ficticio.', action:'Abrir OKX Demo →' },
+    { goto:'okx', venue:'okx-real', tone:'real', mark:'R$', kicker:'OKX · CUENTA REAL', title:'OKX Real', status: l.connected ? (l.phase_label || 'Conectada') : 'No conectada', sub: l.connected ? `Saldo real ${fmtUsdt(liveBal)} USDT · riesgo real habilitado solo al armar` : 'Fondea tu cuenta y conecta una API real con trading cuando lo decidas.', action:'Abrir OKX Real →' },
+    { goto:'testnet', venue:'binance-bt', tone:'bt', mark:'Bₜ', kicker:'BINANCE · BT / TESTNET', title:'Binance BT', status: t.connected ? (t.phase_label || 'Conectada') : 'Sin conectar', sub: t.connected ? `Saldo Testnet ${fmtUsdt(testBal)} USDT · dinero ficticio` : 'Opera en Binance Futures Testnet con dinero ficticio y órdenes de prueba.', action:'Abrir Binance BT →' },
+    { goto:'testnet', venue:'binance-real', tone:'read', mark:'Bᵣ', kicker:'BINANCE · CUENTA REAL', title:'Binance Real', status: b.connected ? 'Solo lectura · conectada' : 'No conectada', sub: b.connected ? `Saldo ${fmtUsdt(realBal)} USDT · ejecución real pendiente` : 'Consulta saldo y posiciones reales. La ejecución real aún no está implementada.', action:'Abrir cuenta Binance →' },
+  ];
+  $('ov-accounts').innerHTML = cards.map((x) => `<button type="button" class="ov-venue ${x.tone}" data-goto="${x.goto}" data-venue="${x.venue}"><div class="ov-venue-top"><span class="ov-monogram">${x.mark}</span><span class="ov-venue-state">${escapeHtml(x.status)}</span></div><span class="ov-venue-kicker">${x.kicker}</span><strong>${x.title}</strong><p>${escapeHtml(x.sub)}</p><span class="ov-venue-link">${x.action}</span></button>`).join('');
+  if (liveActive) { $('top-mode-label').textContent = 'REAL'; $('btn-mode-top').classList.add('testnet-active'); $('sidebar-mode-label').textContent = 'OKX · REAL'; }
+  else if (demoActive) { $('top-mode-label').textContent = 'OKX'; $('btn-mode-top').classList.add('testnet-active'); $('sidebar-mode-label').textContent = 'OKX · DEMO'; }
+  else if (btActive) { $('top-mode-label').textContent = 'TESTNET'; $('btn-mode-top').classList.add('testnet-active'); $('sidebar-mode-label').textContent = 'BINANCE · BT'; }
+  else { $('top-mode-label').textContent = 'PANEL'; $('btn-mode-top').classList.remove('testnet-active'); $('sidebar-mode-label').textContent = 'MULTICUENTA'; }
 }

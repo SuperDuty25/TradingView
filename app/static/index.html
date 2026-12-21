@@ -90,9 +90,9 @@
         </span>
         <span class="brand-sub">Trading con disciplina</span>
       </div>
-      <button class="sidebar-mode mode-launch" id="btn-mode-sidebar" type="button" aria-haspopup="dialog" title="Ver o cambiar el modo de cuenta">
-        <span class="status-pill paper-pill"><i class="paper-dot"></i> <span id="sidebar-mode-label">DEMO · PAPER</span></span>
-        <span class="sidebar-mode-note">Sin órdenes reales · cambiar modo →</span>
+      <button class="sidebar-mode mode-launch" id="btn-mode-sidebar" type="button" aria-haspopup="dialog" title="Ir al resumen multicuenta">
+        <span class="status-pill paper-pill"><i class="paper-dot"></i> <span id="sidebar-mode-label">MULTICUENTA</span></span>
+        <span class="sidebar-mode-note">Vista global · 4 cuentas</span>
       </button>
       <nav class="nav" aria-label="Navegación principal">
         <button class="nav-item active" data-view="dashboard" type="button" aria-current="page">
@@ -106,19 +106,15 @@
         </button>
         <button class="nav-item" data-view="backtest" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5M4 19h16M7 16v-5m4 5V7m4 9v-3m4 3V4"/></svg><span>Backtest</span></button>
         <button class="nav-item" data-view="okx" type="button">
-          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.5 12h7M12 8.5v7"/></svg><span>OKX BT</span><span class="testnet-nav-dot" id="okx-nav-dot" hidden></span>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.5 12h7M12 8.5v7"/></svg><span>OKX</span><span class="testnet-nav-dot" id="okx-nav-dot" hidden></span><span class="testnet-nav-dot" id="okxl-nav-dot" hidden></span>
         </button>
-        <button class="nav-item nav-live" data-view="okx-live" type="button">
-          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4v5c0 5-3.4 7.8-8 9-4.6-1.2-8-4-8-9V7z"/><path d="M12 8v5m0 3v.1"/></svg><span>OKX Real</span><span class="testnet-nav-dot" id="okxl-nav-dot" hidden></span>
-        </button>        <button class="nav-item" data-view="testnet" type="button">
-          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v6l-5 9a2 2 0 001.8 3h10.4A2 2 0 0019 18l-5-9V3M7.5 14h9"/></svg><span>Binance BT</span><span class="testnet-nav-dot" id="testnet-nav-dot" hidden></span>
-        </button>
+        <button class="nav-item" data-view="testnet" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v6l-5 9a2 2 0 001.8 3h10.4A2 2 0 0019 18l-5-9V3M7.5 14h9"/></svg><span>Binance</span><span class="testnet-nav-dot" id="testnet-nav-dot" hidden></span></button>
       </nav>
       <div class="sidebar-foot">
         <div class="local-status"><span class="pulse-dot" id="sidebar-feed-dot"></span><div><strong id="sidebar-feed-label">Conectando…</strong><span>Binance USDⓈ-M · público</span></div></div>
         <button id="btn-install" class="text-btn accent" type="button" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M8 11l4 4 4-4M5 19h14"/></svg> Instalar como app</button>
         <button id="btn-logout" class="text-btn" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"/></svg> Cerrar sesión</button>
-        <span class="version-line" id="sidebar-version">DesDiBot · v0.10.0</span>
+        <span class="version-line" id="sidebar-version">DesDiBot · v0.11.0</span>
       </div>
     </aside>
 
@@ -131,7 +127,7 @@
             <svg class="theme-ic sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.6"/><path d="M12 2v2.2M12 19.8V22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2 12h2.2M19.8 12H22M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6"/></svg>
             <svg class="theme-ic moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.4 15.2A8.7 8.7 0 018.8 3.6 8.8 8.8 0 1020.4 15.2z"/></svg>
           </button>
-          <button id="btn-mode-top" class="mode-chip" type="button" aria-haspopup="dialog" title="Modo de cuenta: Demo o Cuenta real"><span class="mode-chip-dot"></span><span id="top-mode-label">DEMO</span><span aria-hidden="true">⌄</span></button>
+          <button id="btn-mode-top" class="mode-chip" type="button" aria-haspopup="dialog" title="Modo de cuenta: Demo o Cuenta real"><span class="mode-chip-dot"></span><span id="top-mode-label">PANEL</span><span aria-hidden="true">⌄</span></button>
           <div class="top-ticker"><span class="top-ticker-symbol" id="top-symbol">BTCUSDT</span><strong id="top-price">—</strong></div>
           <span class="feed-pill" id="feed-chip"><i class="pulse-dot" id="feed-dot"></i><span id="feed-label">Conectando…</span></span>
           <button id="btn-logout-mobile" class="icon-btn" type="button" aria-label="Cerrar sesión"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"/></svg></button>
@@ -186,7 +182,30 @@
             </article>
           </div>
 
-          <!-- Gráfico de velas con indicadores y dibujos; datos públicos de futuros. -->
+          <div class="overview-hero" id="ov-hero">
+            <div class="ov-copy">
+              <div class="hero-eyebrow"><span class="status-pill ov-status-pill"><i class="pulse-dot"></i><span id="ov-market-state">MESA DE CONTROL</span></span><span id="ov-cfg-version">Config —</span></div>
+              <h2 id="ov-headline">Tu mesa de trading, en una sola vista</h2>
+              <p id="ov-description">Revisa el estado de OKX Demo, OKX Real, Binance BT y tu cuenta Binance de solo lectura. Cada cuenta está aislada; solo las que armes podrán buscar entradas.</p>
+              <div class="ov-actions"><button class="btn btn-primary" type="button" data-goto="okx">Ir a OKX</button><button class="btn btn-quiet" type="button" data-goto="testnet">Ir a Binance</button><button class="btn btn-quiet" type="button" data-goto="backtest">Laboratorio de backtesting</button></div>
+              <div class="ov-facts"><span><i class="ov-dot"></i> Activo <b id="ov-asset">—</b></span><span>Señal <b id="ov-signal-tf">—</b></span><span>Contexto <b id="ov-htf">—</b></span><span>Riesgo por trade <b id="ov-risk-top">—</b></span></div>
+            </div>
+            <div class="ov-visual" aria-hidden="true">
+              <div class="ov-visual-top"><span><i></i> FLUJO DE MERCADO</span><span id="ov-visual-code">DESDIBOT / LIVE DESK</span></div>
+              <div class="ov-art">
+                <span class="ov-art-grid"></span><span class="ov-art-glow"></span><span class="ov-art-scan"></span>
+                <i class="up"></i><i class="up"></i><i class="down"></i><i class="up"></i><i class="down"></i><i class="up"></i><i class="up"></i><i class="down"></i><i class="up"></i><i class="up"></i><i class="down"></i><i class="up"></i><i class="up"></i><i class="down"></i>
+              </div>
+              <div class="ov-visual-foot"><span class="ov-live-chip"><i></i><span id="ov-visual-label">EN ESPERA</span></span><span id="ov-visual-note">Sin órdenes en curso</span></div>
+            </div>
+          </div>
+          <div class="ov-section-label"><span>CUENTAS Y ENTORNOS</span><small>Cuatro cuentas aisladas · un solo lugar para supervisarlas</small></div>
+          <div class="ov-accounts" id="ov-accounts"></div>
+          <div class="ov-strategy" id="ov-strategy">
+            <div class="ov-strategy-title"><span class="eyebrow">ADN DE LA ESTRATEGIA</span><strong>Reglas activas del bot</strong><small id="ov-strategy-sub">—</small></div>
+            <div class="ov-strategy-grid"><div><span>Riesgo / trade</span><b id="ov-strategy-risk">—</b></div><div><span>Apalancamiento</span><b id="ov-strategy-lev">—</b></div><div><span>Objetivo TP</span><b id="ov-strategy-tp">—</b></div><div><span>Duración máxima</span><b id="ov-strategy-hold">—</b></div><div><span>Confirmación</span><b id="ov-strategy-confirm">—</b></div></div>
+          </div>
+          <div class="ov-chart-title"><span class="eyebrow">RADAR DE MERCADO</span><h3>Contexto de precio</h3><small>Velas públicas · dibujo e indicadores</small></div>          <!-- Gráfico de velas con indicadores y dibujos; datos públicos de futuros. -->
           <article class="panel chart-panel" aria-labelledby="chart-heading">
             <header class="chart-head">
               <div class="chart-title">
@@ -316,54 +335,7 @@
         <section id="view-config" class="view" hidden aria-labelledby="page-title">
           <div class="view-intro"><div><h2>Estrategia y riesgo</h2><p>Todo lo que afecta al motor, en un solo lugar. Los cambios se validan antes de guardarse y se aplican desde la siguiente operación.</p></div><div class="version-chip">Versión guardada <strong id="params-version">v1</strong></div></div>
           <!-- Cuenta real: conexión local de solo lectura, sin rutas de órdenes. -->
-          <article class="panel real-panel" id="real-account-panel" aria-labelledby="real-panel-title">
-            <header class="real-panel-head">
-              <div class="real-panel-title"><span class="real-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 9h16v11H4zM7 9V7a5 5 0 0110 0v2M12 13v3"/></svg></span><div><span class="eyebrow">BINANCE USDⓈ-M · CUENTA REAL</span><h3 id="real-panel-title">Conectar cuenta real <span class="read-only-badge">SOLO LECTURA</span></h3><p>Consulta tu saldo y posiciones reales. Esta conexión no envía órdenes, no cambia tu modo Demo y no autoriza retiros.</p></div></div>
-              <span class="real-status-pill disconnected" id="real-status-pill"><i></i><span id="real-status-text">Sin conectar</span></span>
-            </header>
-            <div id="real-disconnected">
-              <div class="real-security-row"><span><b>1</b> Credenciales cifradas con Windows DPAPI</span><span><b>2</b> Solo endpoints de consulta</span><span><b>3</b> Nunca se muestran de vuelta en el panel</span></div>
-              <details class="real-guide" open>
-                <summary>Guía paso a paso para crear tu API key en Binance <span aria-hidden="true">⌄</span></summary>
-                <ol>
-                  <li><strong>Entra en Binance</strong> con tu cuenta verificada y abre <em>Perfil → Gestión de API</em> (los nombres pueden variar ligeramente según la versión o país).</li>
-                  <li><strong>Crea una API key</strong> de tipo «Generada por el sistema», con un nombre reconocible como <code>DesDiBot Solo Lectura</code>. Completa la verificación de seguridad que solicite Binance.</li>
-                  <li><strong>Revisa los permisos:</strong> activa lectura de información. No actives <strong>Retiros</strong>, transferencias internas ni permisos que no necesites. Para consultar la cuenta USDⓈ-M, Binance puede exigir habilitar también <em>Futuros</em>; si lo pide, esa clave tendrá capacidad de trading en el exchange aunque DesDiBot solo use lectura. Si prefieres una clave estrictamente sin esa capacidad, revisa primero las opciones de permisos que te ofrece tu cuenta.</li>
-                  <li><strong>Protege la clave:</strong> si tienes una IP fija de confianza, puedes restringir el acceso a esa IP. No compartas el API Secret: Binance normalmente lo muestra una sola vez.</li>
-                  <li><strong>Copia ambos valores</strong> y pégalos abajo, directamente en este panel local. No los envíes por chat, correo ni capturas. DesDiBot los cifra antes de guardarlos y nunca los devuelve al navegador.</li>
-                  <li><strong>Pulsa «Validar y conectar»</strong>. Si Binance acepta la consulta, verás el saldo y las posiciones. La ejecución de órdenes seguirá bloqueada en esta fase.</li>
-                </ol>
-                <p class="real-guide-note">Los depósitos y retiros nunca se hacen desde DesDiBot: se realizan directamente en Binance. Para más detalle, consulta la guía local <code>docs/CUENTA_REAL_Y_FONDOS.md</code>.</p>
-              </details>
-              <form id="real-connect-form" class="real-form" autocomplete="off" novalidate>
-                <div class="real-field">
-                  <label for="real-api-key">API Key</label>
-                  <div class="password-wrap"><input id="real-api-key" class="real-input" type="password" inputmode="text" autocomplete="off" spellcheck="false" placeholder="Pega aquí la API Key de tu cuenta" maxlength="256" required><button class="password-eye" type="button" data-password-target="real-api-key" aria-label="Mostrar API Key" aria-pressed="false" title="Mostrar API Key"><svg class="icon eye-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.8"/></svg><svg class="icon eye-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 9.5C2.8 10.5 2.5 12 2.5 12s3.5 6 9.5 6c1.5 0 2.8-.3 4-1M8 5.4c1.2-.9 2.6-1.4 4-1.4 6 0 9.5 6 9.5 6s-.7 1.2-1.9 2.4M4 4l16 16"/></svg></button></div>
-                </div>
-                <div class="real-field">
-                  <label for="real-api-secret">API Secret</label>
-                  <div class="password-wrap"><input id="real-api-secret" class="real-input" type="password" inputmode="text" autocomplete="off" spellcheck="false" placeholder="Pega aquí el API Secret completo" maxlength="256" required><button class="password-eye" type="button" data-password-target="real-api-secret" aria-label="Mostrar API Secret" aria-pressed="false" title="Mostrar API Secret"><svg class="icon eye-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.8"/></svg><svg class="icon eye-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 9.5C2.8 10.5 2.5 12 2.5 12s3.5 6 9.5 6c1.5 0 2.8-.3 4-1M8 5.4c1.2-.9 2.6-1.4 4-1.4 6 0 9.5 6 9.5 6s-.7 1.2-1.9 2.4M4 4l16 16"/></svg></button></div>
-                </div>
-                <label class="real-consent"><input id="real-consent" type="checkbox"><span>Entiendo que esta conexión es de <strong>solo lectura</strong>: DesDiBot consultará mi cuenta, no enviará órdenes ni podrá retirar fondos.</span></label>
-                <p id="real-connect-error" class="form-error" role="alert" hidden></p>
-                <button id="real-connect-submit" class="btn btn-primary" type="submit"><span aria-hidden="true">◈</span><span id="real-connect-label">Validar y conectar · solo lectura</span></button>
-                <p class="real-privacy-note">La comprobación se hace desde tu backend local hacia Binance. Si falla, no se guarda ninguna credencial.</p>
-              </form>
-            </div>
-            <div id="real-connected" hidden>
-              <div class="real-banner"><span class="real-banner-icon">✓</span><div><strong>Cuenta real conectada en modo SOLO LECTURA</strong><span>Saldo y posiciones se consultan en Binance. <b>La ejecución de órdenes sigue bloqueada.</b></span></div></div>
-              <div class="real-summary-grid">
-                <div><span>Saldo total de la cuenta</span><strong id="real-wallet">—</strong><small>USDT</small></div>
-                <div><span>Saldo de margen</span><strong id="real-margin">—</strong><small>USDT</small></div>
-                <div><span>Disponible</span><strong id="real-available">—</strong><small>USDT</small></div>
-                <div><span>PnL no realizado</span><strong id="real-unrealized">—</strong><small>USDT</small></div>
-              </div>
-              <div class="real-account-meta"><span>API Key <b id="real-key-hint">—</b></span><span>Verificado <b id="real-verified-at">—</b></span><span>Última lectura <b id="real-fetched-at">—</b></span><span>Mantenimiento <b id="real-maintenance">—</b></span></div>
-              <div class="real-positions-head"><h4>Posiciones abiertas <span class="count-badge" id="real-positions-count">0</span></h4><span>Ajenas a DesDiBot: aquí solo se muestran.</span></div>
-              <div id="real-positions" class="real-positions"></div>
-              <div class="real-connected-actions"><button id="btn-real-refresh" class="btn btn-subtle" type="button">↻ Actualizar lectura</button><button id="btn-real-disconnect" class="btn btn-danger-ghost" type="button">Desconectar y borrar credenciales</button><span class="real-readonly-lock">Ejecución real: bloqueada</span></div>
-            </div>
-          </article>
+
           <article class="panel real-panel" id="okx-real-account-panel" aria-labelledby="okx-real-title">
             <header class="real-panel-head"><div class="real-panel-title"><span class="real-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.5 12h7M12 8.5v7"/></svg></span><div><span class="eyebrow">CUENTA REAL · OKX · SOLO LECTURA</span><h3 id="okx-real-title">OKX — consulta de cuenta real</h3><p>La cuenta donde operarás en real. Por ahora DesDiBot solo consulta saldo, posiciones y órdenes; no hay ninguna ruta para enviar órdenes reales.</p></div></div><span class="real-status-pill disconnected" id="okx-real-status-pill"><i></i><span id="okx-real-status-text">Sin conectar</span></span></header>
             <div id="okx-real-disconnected">
@@ -439,6 +411,8 @@
         </section>
         <!-- OKX DEMO: cuenta ficticia separada, proveedor activo por defecto -->
         <section id="view-okx" class="view" hidden aria-labelledby="page-title">
+          <div class="venue-switch" role="tablist" aria-label="Cuenta OKX"><button type="button" class="venue-tab active" id="venue-okx-demo" data-okx-venue="demo" role="tab" aria-selected="true">OKX Demo · BT</button><button type="button" class="venue-tab venue-real" id="venue-okx-real" data-okx-venue="real" role="tab" aria-selected="false">OKX Cuenta Real <span>DINERO REAL</span></button></div>
+          <div id="okx-surface-demo" class="venue-surface">
           <div class="view-intro testnet-intro">
             <div><div class="testnet-kicker"><span class="testnet-chip okx-chip">OKX DEMO TRADING</span><span>DINERO FICTICIO · SWAP LINEAL USDT</span></div><h2>OKX BT</h2><p>Backtesting (BT) con dinero ficticio sobre OKX Demo Trading. El bot opera contratos SWAP de OKX con dinero ficticio y credenciales propias del entorno Demo. No usa tu cuenta real ni las claves de Binance.</p></div>
             <span class="testnet-phase pill-disconnected" id="okx-phase-pill"><i></i><span id="okx-phase-label">Sin conectar</span></span>
@@ -477,10 +451,8 @@
             <div class="tn-grid tn-lower-grid"><article class="panel tn-log-card"><header class="panel-head"><div><span class="eyebrow">REGISTRO OKX DEMO</span><h3>Eventos OKX</h3></div></header><div id="okx-logs" class="log-list"></div></article><article class="panel tn-trades-card"><header class="panel-head"><div><span class="eyebrow">HISTORIAL LOCAL · ESTIMADO</span><h3>Operaciones cerradas <span class="count-badge" id="okx-trades-count">0</span></h3></div></header><div class="table-wrap wide-scroll"><table><thead><tr><th>Instrumento</th><th>Lado</th><th>Cantidad base</th><th>Entrada</th><th>Salida</th><th>Motivo</th><th>PnL estimado</th><th>R</th><th>Captura</th></tr></thead><tbody id="okx-trades-body"></tbody></table></div><p id="okx-trades-empty" class="table-empty">Aún no hay operaciones cerradas en OKX Demo.</p><p class="table-caption">PnL/R local = bruto menos comisión configurada estimada; no incluye funding ni comisiones reales del exchange. El saldo y las posiciones autoritativas son los de OKX Demo. Para cierres por SL/TP la salida local puede ser aproximada con el último precio de vela.</p></article></div>
             <div class="tn-danger-row"><span>OKX Demo usa credenciales propias y aisladas. Puedes borrarlas cuando el bot esté detenido y sin posición. Binance y la cuenta real no se modifican.</span><button id="btn-okx-disconnect" class="btn btn-danger-outline" type="button">Desconectar OKX Demo y borrar credenciales</button></div>
           </div>
-        </section>
-
-        <!-- TESTNET: cuenta ficticia separada de Demo y de la cuenta real -->
-        <section id="view-okx-live" class="view" hidden aria-labelledby="page-title">
+          </div>
+          <div id="okx-surface-real" class="venue-surface" hidden>
           <div class="view-intro testnet-intro">
             <div><div class="testnet-kicker"><span class="testnet-chip okx-live-chip">OKX CUENTA REAL</span><span>DINERO REAL · RIESGO DE PÉRDIDA</span></div><p>Servicio completamente separado de OKX BT. Solo enviará órdenes después de que conectes una API real con trading y confirmes manualmente. DesDiBot nunca puede retirar fondos.</p></div>
             <span class="testnet-phase" id="okxl-phase-pill"><i></i><span id="okxl-phase-label">Sin conectar</span></span>
@@ -511,8 +483,14 @@
             <div class="tn-grid tn-lower-grid"><article class="panel tn-log-card"><header class="panel-head"><div><span class="eyebrow">REGISTRO OKX CUENTA REAL</span><h3>Eventos reales</h3></div></header><div id="okxl-logs" class="log-list"></div></article><article class="panel tn-trades-card"><header class="panel-head"><div><span class="eyebrow">HISTORIAL LOCAL · PnL ESTIMADO</span><h3>Operaciones reales cerradas <span class="count-badge" id="okxl-trades-count">0</span></h3></div></header><div class="table-wrap wide-scroll"><table><thead><tr><th>Instrumento</th><th>Lado</th><th>Entrada</th><th>Salida</th><th>Motivo</th><th>PnL estimado</th><th>R</th><th>Captura</th></tr></thead><tbody id="okxl-trades-body"></tbody></table></div><p id="okxl-trades-empty" class="table-empty">Aún no hay operaciones reales cerradas.</p><p class="table-caption">El saldo y las posiciones reales autoritativos son los de OKX. El PnL local es una estimación con la comisión configurada; no incluye funding, impuestos ni comisiones reales si tu nivel cambia. El historial local puede perderse si se pierde el volumen.</p></article></div>
             <div class="tn-danger-row"><span>La cuenta real se borra solo de DesDiBot. Detén las entradas y cierra cualquier posición real antes de desconectar. Las órdenes ya enviadas a OKX no se cancelan al borrar credenciales.</span><button id="btn-okxl-disconnect" class="btn btn-danger-outline" type="button">Desconectar cuenta real de DesDiBot</button></div>
           </div>
+                  </div>
         </section>
+
+        <!-- TESTNET: cuenta ficticia separada de Demo y de la cuenta real -->
+
         <section id="view-testnet" class="view" hidden aria-labelledby="page-title">
+          <div class="venue-switch" role="tablist" aria-label="Cuenta Binance"><button type="button" class="venue-tab active" id="venue-binance-bt" data-binance-venue="bt" role="tab" aria-selected="true">Binance BT · Testnet</button><button type="button" class="venue-tab" id="venue-binance-real" data-binance-venue="real" role="tab" aria-selected="false">Binance Cuenta Real <span>SOLO LECTURA</span></button></div>
+          <div id="binance-surface-bt" class="venue-surface">
           <div class="tn-provider-note" id="binance-paused-note"><strong>Binance Futures Testnet está pausado.</strong><span>Se conservan tus credenciales y configuración para futuros casos, pero el exchange activo es OKX Demo. No se enviarán órdenes a Binance mientras esté pausado.</span><button id="btn-binance-use-okx" class="btn btn-subtle" type="button">Volver a OKX Demo</button></div>
           <div class="view-intro testnet-intro">
             <div><div class="testnet-kicker"><span class="testnet-chip">BINANCE FUTURES TESTNET</span><span>DINERO FICTICIO · NO ES TU CUENTA REAL</span></div><h2>Binance BT</h2><p>Backtesting (BT) con dinero ficticio sobre Binance Futures Testnet. Usa velas, saldo y posiciones exclusivos de Testnet. Nunca envía dinero real.</p></div>
@@ -589,7 +567,55 @@
             </div>
             <div class="tn-danger-row"><span>Las credenciales Testnet son independientes de tu cuenta real. Puedes borrarlas cuando el bot esté detenido y sin posición.</span><button id="btn-tn-disconnect" class="btn btn-danger-outline" type="button">Desconectar Testnet y borrar credenciales</button></div>
           </div>
-        </section>
+          </div>
+          <div id="binance-surface-real" class="venue-surface" hidden><div class="view-intro testnet-intro"><div><div class="testnet-kicker"><span class="testnet-chip bt-chip">BINANCE CUENTA REAL</span><span>SOLO LECTURA · EJECUCIÓN REAL PENDIENTE</span></div><p>Consulta aquí tu saldo y posiciones reales de Binance. El ejecutor de órdenes reales de Binance todavía no está implementado: esta conexión solo usa endpoints GET y no puede operar ni retirar fondos.</p></div><span class="testnet-phase"><i></i><span>Sin capacidad de ejecución</span></span></div>          <article class="panel real-panel" id="real-account-panel" aria-labelledby="real-panel-title">
+            <header class="real-panel-head">
+              <div class="real-panel-title"><span class="real-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 9h16v11H4zM7 9V7a5 5 0 0110 0v2M12 13v3"/></svg></span><div><span class="eyebrow">BINANCE USDⓈ-M · CUENTA REAL</span><h3 id="real-panel-title">Conectar cuenta real <span class="read-only-badge">SOLO LECTURA</span></h3><p>Consulta tu saldo y posiciones reales. Esta conexión no envía órdenes, no cambia tu modo Demo y no autoriza retiros.</p></div></div>
+              <span class="real-status-pill disconnected" id="real-status-pill"><i></i><span id="real-status-text">Sin conectar</span></span>
+            </header>
+            <div id="real-disconnected">
+              <div class="real-security-row"><span><b>1</b> Credenciales cifradas con Windows DPAPI</span><span><b>2</b> Solo endpoints de consulta</span><span><b>3</b> Nunca se muestran de vuelta en el panel</span></div>
+              <details class="real-guide" open>
+                <summary>Guía paso a paso para crear tu API key en Binance <span aria-hidden="true">⌄</span></summary>
+                <ol>
+                  <li><strong>Entra en Binance</strong> con tu cuenta verificada y abre <em>Perfil → Gestión de API</em> (los nombres pueden variar ligeramente según la versión o país).</li>
+                  <li><strong>Crea una API key</strong> de tipo «Generada por el sistema», con un nombre reconocible como <code>DesDiBot Solo Lectura</code>. Completa la verificación de seguridad que solicite Binance.</li>
+                  <li><strong>Revisa los permisos:</strong> activa lectura de información. No actives <strong>Retiros</strong>, transferencias internas ni permisos que no necesites. Para consultar la cuenta USDⓈ-M, Binance puede exigir habilitar también <em>Futuros</em>; si lo pide, esa clave tendrá capacidad de trading en el exchange aunque DesDiBot solo use lectura. Si prefieres una clave estrictamente sin esa capacidad, revisa primero las opciones de permisos que te ofrece tu cuenta.</li>
+                  <li><strong>Protege la clave:</strong> si tienes una IP fija de confianza, puedes restringir el acceso a esa IP. No compartas el API Secret: Binance normalmente lo muestra una sola vez.</li>
+                  <li><strong>Copia ambos valores</strong> y pégalos abajo, directamente en este panel local. No los envíes por chat, correo ni capturas. DesDiBot los cifra antes de guardarlos y nunca los devuelve al navegador.</li>
+                  <li><strong>Pulsa «Validar y conectar»</strong>. Si Binance acepta la consulta, verás el saldo y las posiciones. La ejecución de órdenes seguirá bloqueada en esta fase.</li>
+                </ol>
+                <p class="real-guide-note">Los depósitos y retiros nunca se hacen desde DesDiBot: se realizan directamente en Binance. Para más detalle, consulta la guía local <code>docs/CUENTA_REAL_Y_FONDOS.md</code>.</p>
+              </details>
+              <form id="real-connect-form" class="real-form" autocomplete="off" novalidate>
+                <div class="real-field">
+                  <label for="real-api-key">API Key</label>
+                  <div class="password-wrap"><input id="real-api-key" class="real-input" type="password" inputmode="text" autocomplete="off" spellcheck="false" placeholder="Pega aquí la API Key de tu cuenta" maxlength="256" required><button class="password-eye" type="button" data-password-target="real-api-key" aria-label="Mostrar API Key" aria-pressed="false" title="Mostrar API Key"><svg class="icon eye-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.8"/></svg><svg class="icon eye-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 9.5C2.8 10.5 2.5 12 2.5 12s3.5 6 9.5 6c1.5 0 2.8-.3 4-1M8 5.4c1.2-.9 2.6-1.4 4-1.4 6 0 9.5 6 9.5 6s-.7 1.2-1.9 2.4M4 4l16 16"/></svg></button></div>
+                </div>
+                <div class="real-field">
+                  <label for="real-api-secret">API Secret</label>
+                  <div class="password-wrap"><input id="real-api-secret" class="real-input" type="password" inputmode="text" autocomplete="off" spellcheck="false" placeholder="Pega aquí el API Secret completo" maxlength="256" required><button class="password-eye" type="button" data-password-target="real-api-secret" aria-label="Mostrar API Secret" aria-pressed="false" title="Mostrar API Secret"><svg class="icon eye-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.8"/></svg><svg class="icon eye-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 9.5C2.8 10.5 2.5 12 2.5 12s3.5 6 9.5 6c1.5 0 2.8-.3 4-1M8 5.4c1.2-.9 2.6-1.4 4-1.4 6 0 9.5 6 9.5 6s-.7 1.2-1.9 2.4M4 4l16 16"/></svg></button></div>
+                </div>
+                <label class="real-consent"><input id="real-consent" type="checkbox"><span>Entiendo que esta conexión es de <strong>solo lectura</strong>: DesDiBot consultará mi cuenta, no enviará órdenes ni podrá retirar fondos.</span></label>
+                <p id="real-connect-error" class="form-error" role="alert" hidden></p>
+                <button id="real-connect-submit" class="btn btn-primary" type="submit"><span aria-hidden="true">◈</span><span id="real-connect-label">Validar y conectar · solo lectura</span></button>
+                <p class="real-privacy-note">La comprobación se hace desde tu backend local hacia Binance. Si falla, no se guarda ninguna credencial.</p>
+              </form>
+            </div>
+            <div id="real-connected" hidden>
+              <div class="real-banner"><span class="real-banner-icon">✓</span><div><strong>Cuenta real conectada en modo SOLO LECTURA</strong><span>Saldo y posiciones se consultan en Binance. <b>La ejecución de órdenes sigue bloqueada.</b></span></div></div>
+              <div class="real-summary-grid">
+                <div><span>Saldo total de la cuenta</span><strong id="real-wallet">—</strong><small>USDT</small></div>
+                <div><span>Saldo de margen</span><strong id="real-margin">—</strong><small>USDT</small></div>
+                <div><span>Disponible</span><strong id="real-available">—</strong><small>USDT</small></div>
+                <div><span>PnL no realizado</span><strong id="real-unrealized">—</strong><small>USDT</small></div>
+              </div>
+              <div class="real-account-meta"><span>API Key <b id="real-key-hint">—</b></span><span>Verificado <b id="real-verified-at">—</b></span><span>Última lectura <b id="real-fetched-at">—</b></span><span>Mantenimiento <b id="real-maintenance">—</b></span></div>
+              <div class="real-positions-head"><h4>Posiciones abiertas <span class="count-badge" id="real-positions-count">0</span></h4><span>Ajenas a DesDiBot: aquí solo se muestran.</span></div>
+              <div id="real-positions" class="real-positions"></div>
+              <div class="real-connected-actions"><button id="btn-real-refresh" class="btn btn-subtle" type="button">↻ Actualizar lectura</button><button id="btn-real-disconnect" class="btn btn-danger-ghost" type="button">Desconectar y borrar credenciales</button><span class="real-readonly-lock">Ejecución real: bloqueada</span></div>
+            </div>
+          </article></div>
       </main>
     </div>
   </div>
