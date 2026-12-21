@@ -6,6 +6,16 @@ const $ = (id) => document.getElementById(id);
 const clone = (value) => JSON.parse(JSON.stringify(value));
 const nf2 = new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const USERNAME_RE = /^[a-z0-9](?:[a-z0-9._-]{1,30}[a-z0-9])$/;
+// Única fuente de los títulos de cabecera para las seis vistas. Tanto setView
+// como renderChrome (que corre con cada evento SSE) deben conocerlas todas.
+const VIEW_TITLES = {
+  dashboard: ['CENTRO DE CONTROL', 'Resumen'],
+  config: ['ESTRATEGIA Y RIESGO', 'Parámetros'],
+  activity: ['REGISTRO Y OPERACIONES', 'Actividad'],
+  backtest: ['LABORATORIO HISTÓRICO · SIN ÓRDENES', 'Backtesting'],
+  okx: ['TRADING MULTICUENTA · OKX', 'OKX'],
+  testnet: ['TRADING MULTICUENTA · BINANCE', 'Binance'],
+};
 const state = {
   meta: null, schema: null, defaults: null, current: null, savedConfig: null, draft: null,
   savedVersion: null, csrf: null, view: 'dashboard', sse: null, pollTimer: null,
@@ -286,16 +296,16 @@ function applyState(data) {
     refreshDraftUI();
   }
   renderChrome(data);
-  renderDashboard(data);
+  // La interfaz consolidada v0.11 oculta el dashboard paper clásico; no se
+  // recalculan sus ~59 nodos ocultos en cada SSE. Sus acciones heredadas
+  // conservan su render propio si se invocan.
   renderConfigMeta(data);
   if (state.view === 'activity') scheduleActivityReload();
 }
 
 function renderChrome(data) {
-  const titles = {
-    dashboard: ['CENTRO DE CONTROL', 'Resumen'], config: ['ESTRATEGIA Y RIESGO', 'Parámetros'], activity: ['REGISTRO Y OPERACIONES', 'Actividad'],
-  };
-  $('page-eyebrow').textContent = titles[state.view][0]; $('page-title').textContent = titles[state.view][1];
+  const title = VIEW_TITLES[state.view] || VIEW_TITLES.dashboard;
+  $('page-eyebrow').textContent = title[0]; $('page-title').textContent = title[1];
   const market = data.market;
   const live = !!market.connected;
   const label = live ? 'Datos en vivo' : market.connecting ? 'Conectando…' : 'Sin conexión';
@@ -729,8 +739,8 @@ function setView(view, updateHash = true) {
     if (active) button.setAttribute('aria-current', 'page'); else button.removeAttribute('aria-current');
   }
   if (state.current) {
-    const titles = { dashboard: ['CENTRO DE CONTROL', 'Resumen'], config: ['ESTRATEGIA Y RIESGO', 'Parámetros'], activity: ['REGISTRO Y OPERACIONES', 'Actividad'], backtest: ['LABORATORIO HISTÓRICO · SIN ÓRDENES', 'Backtesting'], okx: ['TRADING MULTICUENTA · OKX', 'OKX'], testnet: ['TRADING MULTICUENTA · BINANCE', 'Binance'] };
-    $('page-eyebrow').textContent = titles[view][0]; $('page-title').textContent = titles[view][1];
+    const title = VIEW_TITLES[view] || VIEW_TITLES.dashboard;
+    $('page-eyebrow').textContent = title[0]; $('page-title').textContent = title[1];
   }
   if (updateHash) history.replaceState(null, '', '#' + view);
   if (view === 'activity') loadActivity();
@@ -1461,7 +1471,17 @@ function switchBinanceVenue(mode) {
   for (const b of document.querySelectorAll('[data-binance-venue]')) { const on = b.dataset.binanceVenue === state.binanceVenue; b.classList.toggle('active', on); b.setAttribute('aria-selected', String(on)); }
   if (real) loadBinanceLiveStatus();
 }
-function closePanelMenu() { const menu = $('panel-menu'), btn = $('btn-mode-top'); if (menu) menu.hidden = true; if (btn) btn.setAttribute('aria-expanded', 'false'); }
+function positionPanelMenu() {
+  const menu = $('panel-menu'), button = $('btn-mode-top'); if (!menu || !button) return;
+  if (menu.hidden || window.innerWidth > 700) { menu.style.top = ''; menu.style.maxHeight = ''; return; }
+  // En móvil el ancla natural del botón puede dejar el menú fuera del viewport
+  // en pantallas estrechas. Se fija al viewport bajo el botón y se limita su
+  // altura para que también se pueda recorrer en horizontal/sin mucho alto.
+  const top = Math.round(button.getBoundingClientRect().bottom + 8);
+  menu.style.top = `${top}px`;
+  menu.style.maxHeight = `${Math.max(120, Math.floor(window.innerHeight - top - 12))}px`;
+}
+function closePanelMenu() { const menu = $('panel-menu'), btn = $('btn-mode-top'); if (menu) menu.hidden = true; if (btn) btn.setAttribute('aria-expanded', 'false'); positionPanelMenu(); }
 function initConsolidatedUi() {
   for (const b of document.querySelectorAll('[data-okx-venue]')) b.addEventListener('click', () => switchOkxVenue(b.dataset.okxVenue));
   for (const b of document.querySelectorAll('[data-binance-venue]')) b.addEventListener('click', () => switchBinanceVenue(b.dataset.binanceVenue));
@@ -1473,7 +1493,8 @@ function initConsolidatedUi() {
     setView(el.dataset.goto);
     if (el.closest('#panel-menu')) closePanelMenu();
   });
-  $('btn-mode-top').addEventListener('click', (event) => { event.stopPropagation(); const menu = $('panel-menu'), open = menu.hidden; menu.hidden = !open; $('btn-mode-top').setAttribute('aria-expanded', String(open)); });
+  $('btn-mode-top').addEventListener('click', (event) => { event.stopPropagation(); const menu = $('panel-menu'), open = menu.hidden; menu.hidden = !open; $('btn-mode-top').setAttribute('aria-expanded', String(open)); if (open) positionPanelMenu(); });
+  window.addEventListener('resize', positionPanelMenu);
   document.addEventListener('click', (event) => { const menu = $('panel-menu'); if (menu && !menu.hidden && !event.target.closest('#panel-menu') && !event.target.closest('#btn-mode-top')) closePanelMenu(); });
   document.addEventListener('keydown', (event) => { if (event.key === 'Escape') closePanelMenu(); });
   $('ov-edit-params').addEventListener('click', () => setView('config'));
@@ -1502,7 +1523,27 @@ function renderOverview() {
     { goto:'testnet', venue:'binance-bt', tone:'bt', logo:'binance', kicker:'BINANCE · TESTNET', title:'Binance - Testnet', status: t.connected ? (t.phase_label || 'Conectada') : 'Sin conectar', sub: t.connected ? `Saldo Testnet ${fmtUsdt(testBal)} USDT · dinero ficticio` : 'Opera en Binance - Testnet con dinero ficticio y órdenes de prueba.', action:'Abrir Binance - Testnet →' },
     { goto:'testnet', venue:'binance-real', tone:'real', logo:'binance', kicker:'BINANCE · CUENTA REAL', title:'Binance - Cuenta Real', status: n.connected ? (n.phase_label || 'Conectada') : 'No conectada', sub: n.connected ? `Saldo real ${fmtUsdt(binanceLiveBal)} USDT · riesgo real habilitado solo al armar` : 'Fondea tu cuenta de Futuros y conecta una API real con trading cuando lo decidas.', action:'Abrir Binance - Cuenta Real →' },
   ];
-  $('ov-accounts').innerHTML = cards.map((x) => `<button type="button" class="ov-venue ${x.tone}" data-goto="${x.goto}" data-venue="${x.venue}"><div class="ov-venue-top"><span class="ov-logo ${x.logo}">${ovLogoSvg(x.logo)}</span><span class="ov-venue-state">${escapeHtml(x.status)}</span></div><span class="ov-venue-kicker">${x.kicker}</span><strong>${x.title}</strong><p>${escapeHtml(x.sub)}</p><span class="ov-venue-link">${x.action}</span></button>`).join('');
+  const host = $('ov-accounts');
+  const cardSignature = cards.map((x) => `${x.venue}:${x.goto}:${x.tone}:${x.logo}`).join('|');
+  // Los SSE llegan cada pocos segundos. Reconstruir estos botones en cada
+  // evento hacía perder el foco del teclado y el hover; solo se recrean si
+  // cambia su estructura y el texto se actualiza en los nodos existentes.
+  if (host.dataset.cards !== cardSignature || host.children.length !== cards.length) {
+    host.innerHTML = cards.map((x) => `<button type="button" class="ov-venue ${x.tone}" data-goto="${x.goto}" data-venue="${x.venue}"><div class="ov-venue-top"><span class="ov-logo ${x.logo}">${ovLogoSvg(x.logo)}</span><span class="ov-venue-state">${escapeHtml(x.status)}</span></div><span class="ov-venue-kicker">${x.kicker}</span><strong>${x.title}</strong><p>${escapeHtml(x.sub)}</p><span class="ov-venue-link">${x.action}</span></button>`).join('');
+    host.dataset.cards = cardSignature;
+  }
+  const setCardText = (card, selector, value) => {
+    const node = card.querySelector(selector), text = String(value ?? '');
+    if (node.textContent !== text) node.textContent = text;
+  };
+  cards.forEach((x, index) => {
+    const card = host.children[index];
+    setCardText(card, '.ov-venue-state', x.status);
+    setCardText(card, '.ov-venue-kicker', x.kicker);
+    setCardText(card, 'strong', x.title);
+    setCardText(card, 'p', x.sub);
+    setCardText(card, '.ov-venue-link', x.action);
+  });
   if (okxRealActive && binanceRealActive) { $('btn-mode-top').classList.add('testnet-active'); $('sidebar-mode-label').textContent = '2 CUENTAS REALES'; }
   else if (binanceRealActive) { $('btn-mode-top').classList.add('testnet-active'); $('sidebar-mode-label').textContent = 'BINANCE · REAL'; }
   else if (okxRealActive) { $('btn-mode-top').classList.add('testnet-active'); $('sidebar-mode-label').textContent = 'OKX · REAL'; }

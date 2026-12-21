@@ -15,7 +15,7 @@ def png_size(path: Path) -> tuple[int, int]:
 
 def test_theme_shell_assets_and_toggle_controls(client):
     html = client.get("/").text
-    for expected in ['data-theme="dark"', 'id="btn-theme"', 'id="btn-theme-auth"', 'id="theme-color-meta"', 'href="/theme.css?v=0.14.3"', 'src="/theme-init.js?v=0.14.3"', 'id="favicon"']:
+    for expected in ['data-theme="dark"', 'id="btn-theme"', 'id="btn-theme-auth"', 'id="theme-color-meta"', 'href="/theme.css?v=0.14.4"', 'src="/theme-init.js?v=0.14.4"', 'id="favicon"']:
         assert expected in html
     assert html.count('class="logo-for-light"') == 3 and html.count('class="logo-for-dark"') == 3
     for path in ["/styles.css", "/theme.css", "/theme-init.js", "/brand/favicon-light.png", "/brand/favicon-dark.png", "/brand/desdibot-wordmark-light.png", "/brand/desdibot-wordmark-dark.png", "/favicon.ico"]:
@@ -26,10 +26,10 @@ def test_theme_shell_assets_and_toggle_controls(client):
     css = client.get("/theme.css").text
     assert 'html[data-theme="light"] .theme-toggle .sun' in css and 'html[data-theme="dark"] .theme-toggle .moon' in css
     assert 'html[data-theme="light"] .chart-panel' in css and 'html[data-theme="light"] .real-panel' in css
-    assert "const CACHE = 'desdibot-shell-v38'" in client.get("/sw.js").text
+    assert "const CACHE = 'desdibot-shell-v39'" in client.get("/sw.js").text
     # cache-busting de app.js y testnet.css explícitamente
-    assert 'src="/app.js?v=0.14.3"' in html and 'href="/testnet.css?v=0.14.3"' in html
-    assert 'href="/account.css?v=0.14.3"' in html and '/account.css' in client.get("/sw.js").text
+    assert 'src="/app.js?v=0.14.4"' in html and 'href="/testnet.css?v=0.14.4"' in html
+    assert 'href="/account.css?v=0.14.4"' in html and '/account.css' in client.get("/sw.js").text
     assert "ignoreSearch: true" in client.get("/sw.js").text
     # Regresión v0.4.1: una respuesta 401 tardía no reinicia el acceso ni borra lo escrito.
     app_js = client.get("/app.js").text
@@ -62,6 +62,21 @@ def test_theme_shell_assets_and_toggle_controls(client):
     assert 'class="pm-pill pm-demo">FICTICIO</span>' not in html
     for needle in ['.pm-item[data-venue="okx-demo"] { --acc:#7ee6ff; }', '.pm-item[data-venue="okx-real"], .pm-item[data-venue="binance-real"] { --acc:#ff9bab; }', '.pm-item[data-venue="binance-bt"] { --acc:#f4d078; }', '.pm-item[data-venue] .pm-copy strong { color:var(--acc); }', '.pm-item[data-venue] .pm-copy small { color:color-mix(in srgb,var(--acc) 72%,var(--faint)); }', 'html[data-theme="light"] .pm-item[data-venue="okx-demo"] { --acc:#076f8f; }', 'html[data-theme="light"] .pm-item[data-venue="okx-real"], html[data-theme="light"] .pm-item[data-venue="binance-real"] { --acc:#b02f48; }', 'html[data-theme="light"] .pm-item[data-venue="binance-bt"] { --acc:#765507; }']:
         assert needle in testnet_css, needle
+    # v0.14.4: títulos de las seis vistas compartidos, tarjetas estables ante SSE
+    # y menú de cuentas dentro del viewport en pantallas estrechas/bajas.
+    assert "const VIEW_TITLES = {" in app_js
+    for view in ['dashboard', 'config', 'activity', 'backtest', 'okx', 'testnet']:
+        assert f"  {view}: ['" in app_js, view
+    assert "const title = VIEW_TITLES[state.view] || VIEW_TITLES.dashboard;" in app_js
+    assert "const title = VIEW_TITLES[view] || VIEW_TITLES.dashboard;" in app_js
+    assert "titles[state.view]" not in app_js
+    assert "renderChrome(data);\n  // La interfaz consolidada v0.11 oculta el dashboard paper clásico; no se" in app_js
+    assert "renderChrome(data);\n  renderDashboard(data);" not in app_js
+    assert "const host = $('ov-accounts');" in app_js and "host.dataset.cards !== cardSignature || host.children.length !== cards.length" in app_js
+    assert "setCardText(card, '.ov-venue-state', x.status);" in app_js
+    assert "if (menu.hidden || window.innerWidth > 700)" in app_js and "window.addEventListener('resize', positionPanelMenu)" in app_js
+    assert "@media(max-width:700px){ .panel-menu { position:fixed; top:64px; right:12px; width:min(310px, calc(100vw - 24px)); max-height:calc(100vh - 76px); overflow-y:auto; overscroll-behavior:contain; }" in testnet_css
+    assert "@media(max-height:600px){ .panel-menu { max-height:calc(100vh - 96px); overflow-y:auto; overscroll-behavior:contain; } }" in testnet_css
     # el lateral del feed público no debe sugerir una cuenta Binance conectada
     assert 'id="sidebar-feed-copy"' in html and 'Binance USDⓈ-M · público' not in html
     assert 'Mercado público activo' in app_js and 'Solo precios · no opera' in app_js

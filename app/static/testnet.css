@@ -411,7 +411,8 @@ html[data-theme="light"] .pm-item[data-venue="binance-bt"] { --acc:#765507; }
 .panel-menu-foot { display:flex; align-items:center; gap:7px; margin:9px 6px 2px; padding-top:9px; border-top:1px solid var(--line); color:var(--faint); font-size:8px; }
 .panel-menu-foot i { width:5px; height:5px; border-radius:50%; background:var(--mint); box-shadow:0 0 0 3px rgba(53,214,164,.10); }
 html[data-theme="light"] .panel-menu { box-shadow:0 24px 60px rgba(8,44,34,.18); }
-@media(max-width:700px){ .panel-menu { width:310px; right:-3px; } .pm-item { padding:7px 7px; } .pm-pill { font-size:6px; } }
+@media(max-width:700px){ .panel-menu { position:fixed; top:64px; right:12px; width:min(310px, calc(100vw - 24px)); max-height:calc(100vh - 76px); overflow-y:auto; overscroll-behavior:contain; } .pm-item { padding:7px 7px; } .pm-pill { font-size:6px; } }
+@media(max-height:600px){ .panel-menu { max-height:calc(100vh - 96px); overflow-y:auto; overscroll-behavior:contain; } }
 @media (prefers-reduced-motion:reduce){ .panel-menu { animation:none; } .pm-item,.pm-arrow,#btn-mode-top > span[aria-hidden] { transition:none; } }
 /* Binance Cuenta Real · ejecución real */
 .bnbl-readonly { margin:14px 0 8px; border:1px solid var(--line); border-radius:14px; background:var(--panel); overflow:hidden; }
