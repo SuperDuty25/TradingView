@@ -563,8 +563,9 @@ function syncTopMenuLabel() {
   const label = $('top-mode-label'), button = $('btn-mode-top');
   if (!label || !button) return;
   const section = TOP_MENU_SECTIONS[state.view] || 'Resumen';
-  const description = `Estás en ${section}. Abrir menú de panel y cuentas`;
-  label.textContent = section.toUpperCase();
+  const sectionLabel = window.DesDiI18n ? window.DesDiI18n.translate(section) : section;
+  const description = `Estás en ${sectionLabel}. Abrir menú de panel y cuentas`;
+  label.textContent = sectionLabel.toUpperCase();
   button.title = description;
   button.setAttribute('aria-label', description);
 }

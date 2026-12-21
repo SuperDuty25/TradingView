@@ -9,14 +9,17 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" id="favicon" type="image/png" href="/brand/favicon-light.png">
   <link rel="apple-touch-icon" href="/icons/icon-180.png">
-  <script src="/theme-init.js?v=0.14.7"></script>
-  <link rel="stylesheet" href="/styles.css?v=0.14.7">
-  <link rel="stylesheet" href="/theme.css?v=0.14.7">
-  <link rel="stylesheet" href="/testnet.css?v=0.14.7">
-  <link rel="stylesheet" href="/account.css?v=0.14.7">
+  <script src="/theme-init.js?v=0.15.0"></script>
+  <script src="/locale-init.js?v=0.15.0"></script>
+  <link rel="stylesheet" href="/styles.css?v=0.15.0">
+  <link rel="stylesheet" href="/theme.css?v=0.15.0">
+  <link rel="stylesheet" href="/testnet.css?v=0.15.0">
+  <link rel="stylesheet" href="/account.css?v=0.15.0">
   <script src="/vendor/lightweight-charts.js" defer></script>
-  <script src="/chart.js?v=0.14.7" defer></script>
-  <script src="/app.js?v=0.14.7" defer></script>
+  <script src="/chart.js?v=0.15.0" defer></script>
+  <script src="/i18n-en.js?v=0.15.0" defer></script>
+  <script src="/i18n.js?v=0.15.0" defer></script>
+  <script src="/app.js?v=0.15.0" defer></script>
 </head>
 <body>
   <div id="boot-screen" class="boot-screen" role="status" aria-live="polite">
@@ -35,6 +38,7 @@
       <svg class="theme-ic sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.6"/><path d="M12 2v2.2M12 19.8V22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2 12h2.2M19.8 12H22M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6"/></svg>
       <svg class="theme-ic moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.4 15.2A8.7 8.7 0 018.8 3.6 8.8 8.8 0 1020.4 15.2z"/></svg>
     </button>
+    <button class="lang-toggle auth-lang-toggle" id="btn-lang-auth" type="button" aria-label="Cambiar a inglés" title="English">EN</button>
     <div class="auth-glow auth-glow-one"></div>
     <div class="auth-glow auth-glow-two"></div>
     <div class="auth-layout">
@@ -151,7 +155,7 @@
         <button id="btn-install" class="text-btn accent" type="button" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M8 11l4 4 4-4M5 19h14"/></svg> Instalar como app</button>
         <button id="btn-account" class="account-link" type="button" aria-haspopup="dialog" aria-controls="access-dialog" title="Abrir mi cuenta y la administración de usuarios"><span class="account-avatar" id="sidebar-avatar" aria-hidden="true">A</span><span class="account-details"><strong id="sidebar-username">—</strong><small id="btn-account-label">Cuenta y seguridad</small></span><svg class="account-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
         <button id="btn-logout" class="text-btn" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"/></svg> Cerrar sesión</button>
-        <span class="version-line" id="sidebar-version">DesDiBot · v0.14.7</span>
+        <span class="version-line" id="sidebar-version">DesDiBot · v0.15.0</span>
       </div>
     </aside>
 
@@ -163,8 +167,9 @@
           <button id="btn-theme" class="theme-toggle" type="button" aria-label="Cambiar a modo claro" title="Modo claro">
             <svg class="theme-ic sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.6"/><path d="M12 2v2.2M12 19.8V22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2 12h2.2M19.8 12H22M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6"/></svg>
             <svg class="theme-ic moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.4 15.2A8.7 8.7 0 018.8 3.6 8.8 8.8 0 1020.4 15.2z"/></svg>
-          </button>
-          <div class="panel-menu-wrap">
+    </button>
+    <button class="lang-toggle" id="btn-lang" type="button" aria-label="Cambiar a inglés" title="English">EN</button>
+    <div class="panel-menu-wrap">
             <button id="btn-mode-top" class="mode-chip" type="button" aria-haspopup="menu" aria-controls="panel-menu" aria-expanded="false" aria-label="Estás en Resumen. Abrir menú de panel y cuentas" title="Estás en Resumen. Abrir menú de panel y cuentas"><span class="mode-chip-dot"></span><span id="top-mode-label">RESUMEN</span><span aria-hidden="true">⌄</span></button>
             <div id="panel-menu" class="panel-menu" role="menu" aria-label="Panel y cuentas" hidden>
               <div class="panel-menu-head"><span class="eyebrow">ACCESO RÁPIDO</span><strong>Panel y cuentas</strong><small>Elige a dónde quieres entrar</small></div>

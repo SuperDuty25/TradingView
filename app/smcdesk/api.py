@@ -822,6 +822,12 @@ def create_app(
         )
 
     # ------------------------------------------------------------ static/PWA
+    @app.get("/en", include_in_schema=False)
+    @app.get("/en/", include_in_schema=False)
+    async def english_index() -> Response:
+        """Misma PWA; el idioma inglés se activa por la ruta /en."""
+        return Response(content=(STATIC_DIR / "index.html").read_bytes(), media_type="text/html", headers={"Cache-Control": "no-cache"})
+
     if STATIC_DIR.exists():
         app.mount("/", StaticFiles(directory=str(STATIC_DIR), html=True), name="static")
     return app

@@ -27,6 +27,10 @@ html[data-theme="dark"] .theme-toggle:hover .moon { transform: rotate(-12deg); }
 html[data-theme="light"] .theme-toggle .sun { color: #834700; opacity: 1; background: #ffdb87; }
 html[data-theme="light"] .theme-toggle:hover .sun { transform: rotate(25deg); }
 .auth-theme-toggle { position: absolute; right: clamp(18px, 3vw, 40px); top: 24px; z-index: 8; }
+.lang-toggle { display: inline-flex; align-items: center; justify-content: center; flex: none; min-width: 43px; height: 31px; padding: 0 9px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel-2); color: var(--text); font: 800 9px var(--mono); letter-spacing: .06em; cursor: pointer; transition: background .18s, border-color .18s, color .18s; }
+.lang-toggle:hover { color: var(--mint); border-color: rgba(102, 239, 209, .35); background: rgba(102, 239, 209, .07); }
+.lang-toggle:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
+.auth-lang-toggle { position: absolute; right: calc(clamp(18px, 3vw, 40px) + 61px); top: 24px; z-index: 8; }
 
 /* ==========================================================================
    TEMA CLARO
@@ -345,10 +349,20 @@ html[data-theme="light"] .version-line { color: #708c80; }
   .theme-toggle { width: 47px; height: 29px; padding: 3px; gap: 0; }
   .theme-ic { width: 21px; height: 21px; padding: 4px; }
   .auth-theme-toggle { top: 16px; right: 17px; }
+  .lang-toggle { min-width: 35px; height: 29px; padding: 0 6px; font-size: 8px; }
+  .auth-lang-toggle { top: 16px; right: 73px; }
 }
 @media (max-width: 520px) {
   html[data-theme] .feed-pill #feed-label { display: none; }
   html[data-theme] .feed-pill { padding: 6px 8px; gap: 0; }
   html[data-theme] .topbar-right { gap: 5px; }
   html[data-theme] .mobile-brand .brand-logo img { height: 23px; }
+}
+@media (max-width: 520px) {
+  .topbar { padding-left: 11px; padding-right: 11px; gap: 6px; }
+  html[data-theme] .topbar-right { gap: 4px; }
+  html[data-theme] .lang-toggle { min-width: 30px; padding: 0 5px; }
+}
+@media (max-width: 380px) {
+  html[data-theme] #feed-chip { display: none; }
 }

@@ -1,4 +1,4 @@
-# Usuarios y acceso en DesDiBot v0.14.7
+# Usuarios y acceso en DesDiBot v0.15.0
 
 ## Qué cambió
 
@@ -31,6 +31,7 @@ Solo un usuario con rol **administrador** ve la sección de usuarios:
 - **Desactivar / Activar:** desactivar cierra sus sesiones y le impide entrar. Sus datos se conservan. La cuenta no se elimina desde la interfaz.
 - **Mi cuenta:** cualquier persona puede cambiar su propia contraseña. Se exige la actual; las demás sesiones de esa persona se cierran y la sesión en uso continúa activa.
 - **Logo de inicio (v0.14.6):** pulsar el logotipo DesDiBot en el lateral de escritorio o en la cabecera móvil vuelve al **Resumen** (`#dashboard`), restablece el desplazamiento arriba y refresca el estado sin recargar la página. En la pantalla de acceso, el logo recarga el login. En el lateral, la cuenta se presenta como tarjeta con avatar, usuario y subtítulo; en móvil la entrada está en el menú superior.
+- **Idioma español / inglés (v0.15.0):** el botón **EN/ES** está junto al tema en el acceso y en la barra superior. El inglés se sirve en `/en` (y `/en/`) y el español en `/`; al cambiar se conservan sesión, tema y vista/hash. Sin preferencia guardada, un dispositivo con idioma `es-*` abre español y uno en inglés (u otro idioma no español) abre `/en`. La elección manual se recuerda en `localStorage` y en la cookie `desdibot_lang`.
 - **Comprobación de sesión al abrir (v0.14.7):** la PWA muestra primero una pantalla de arranque con la marca y «Comprobando sesión…»; el login o el panel solo aparecen cuando `/api/auth/status` responde. Evita que en móvil se vea el login durante uno o dos segundos antes de entrar a la sesión ya autenticada. La barra de progreso queda estática si el sistema pide movimiento reducido.
 - **Acceso móvil (v0.14.2):** en pantallas de hasta 900 px el login muestra el wordmark DesDiBot, el lema de la marca, una rejilla técnica, halos y un gráfico de mercado decorativo animado sobre el que se lee «Multicuenta · Paper · Demo · Testnet · Real». El formulario diario cabe en 390×844 y funciona en tema oscuro y claro; con `prefers-reduced-motion` el gráfico y los brillos quedan estáticos. Es decoración de marca: no muestra precios reales ni afecta al login.
 
