@@ -11,7 +11,7 @@ const state = {
   saveBusy: false, controlBusy: false, deferredPrompt: null, confirmResolver: null,
   fieldSpecs: new Map(), activitySeq: 0, authMode: 'login', booted: false, authReady: false, realAccount: null, realBusy: false, okxReal: null, okxRealBusy: false,
   testnet: null, testnetBusy: false, testnetLoading: false, testnetTimer: null, backtestBusy: false, backtestDatasets: null,
-  okx: null, okxBusy: false, okxLoading: false, okxLive: null, okxLiveBusy: false, okxLiveLoading: false, okxVenue: 'demo', binanceVenue: 'bt', provider: 'okx',
+  okx: null, okxBusy: false, okxLoading: false, okxLive: null, okxLiveBusy: false, okxLiveLoading: false, okxVenue: 'demo', binanceVenue: 'bt', binanceLive: null, binanceLiveBusy: false, binanceLiveLoading: false, provider: 'okx',
 };
 
 class ApiError extends Error {
@@ -196,9 +196,10 @@ async function enterApp() {
   loadTestnetStatus();
   loadOkxStatus();
   loadOkxLiveStatus();
+  loadBinanceLiveStatus();
   loadProviders();
   startLive();
-  state.testnetTimer = window.setInterval(() => { if (state.schema && !document.hidden) { loadTestnetStatus(); loadOkxStatus(); if (state.view === 'okx' || (state.okxLive && (state.okxLive.enabled || state.okxLive.position))) loadOkxLiveStatus(); } }, 3000);
+  state.testnetTimer = window.setInterval(() => { if (state.schema && !document.hidden) { loadTestnetStatus(); loadOkxStatus(); if (state.view === 'okx' || (state.okxLive && (state.okxLive.enabled || state.okxLive.position))) loadOkxLiveStatus(); if ((state.view === 'testnet' && state.binanceVenue === 'real') || (state.binanceLive && (state.binanceLive.enabled || state.binanceLive.connected))) loadBinanceLiveStatus(); } }, 3000);
 }
 
 async function logout() {
@@ -1271,6 +1272,7 @@ function bindEvents() {
   window.addEventListener('appinstalled', () => { $('btn-install').hidden = true; toast('DesDiBot se instaló como aplicación.', 'success'); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && state.schema) pollState(); });
   initOkxLiveUi();
+  initBinanceLiveUi();
   initConsolidatedUi();
 }
 
@@ -1387,6 +1389,7 @@ function switchBinanceVenue(mode) {
   const bt = $('binance-surface-bt'), realSurf = $('binance-surface-real'); if (!bt || !realSurf) return;
   bt.hidden = real; realSurf.hidden = !real;
   for (const b of document.querySelectorAll('[data-binance-venue]')) { const on = b.dataset.binanceVenue === state.binanceVenue; b.classList.toggle('active', on); b.setAttribute('aria-selected', String(on)); }
+  if (real) loadBinanceLiveStatus();
 }
 function closePanelMenu() { const menu = $('panel-menu'), btn = $('btn-mode-top'); if (menu) menu.hidden = true; if (btn) btn.setAttribute('aria-expanded', 'false'); }
 function initConsolidatedUi() {
@@ -1408,11 +1411,13 @@ function initConsolidatedUi() {
 }
 function renderOverview() {
   if (!$('ov-headline')) return;
-  const d = state.okx || {}, l = state.okxLive || {}, t = state.testnet || {}, b = state.realAccount || {};
+  const d = state.okx || {}, l = state.okxLive || {}, n = state.binanceLive || {}, t = state.testnet || {}, b = state.realAccount || {};
   const cfg = state.savedConfig || state.current?.config?.config || state.draft || state.defaults || {}, ver = state.savedVersion || state.current?.config?.version || '—';
-  const liveActive = !!(l.enabled || l.position), demoActive = !!(d.enabled || d.position), btActive = !!(t.enabled && state.provider === 'binance');
-  let statePill = 'MESA DE CONTROL', headline = 'Tu mesa de trading, en una sola vista', description = 'Revisa el estado de OKX Demo, OKX Real, Binance BT y tu cuenta Binance de solo lectura. Cada cuenta está aislada; solo las que armes podrán buscar entradas.', visualLabel = 'EN ESPERA', visualNote = 'Sin órdenes en curso';
-  if (liveActive) { statePill = 'DINERO REAL EN VIGILANCIA'; headline = 'Tu cuenta real está en juego'; description = `OKX Real está ${l.position ? 'gestionando una posición abierta' : 'armado y esperando una nueva señal'}. Cada entrada puede ser una orden a mercado con dinero real y su OCO protector.`; visualLabel = l.position ? 'POSICIÓN REAL' : 'ARMADO REAL'; visualNote = l.enabled ? 'Órdenes con dinero real habilitadas' : 'Entradas nuevas detenidas'; }
+  const okxRealActive = !!(l.enabled || l.position), binanceRealActive = !!(n.enabled || n.position), liveActive = okxRealActive || binanceRealActive, demoActive = !!(d.enabled || d.position), btActive = !!(t.enabled && state.provider === 'binance');
+  let statePill = 'MESA DE CONTROL', headline = 'Tu mesa de trading, en una sola vista', description = 'Revisa el estado de OKX Demo, OKX Real, Binance BT y Binance Real. Cada cuenta está aislada; solo las que armes podrán buscar entradas.', visualLabel = 'EN ESPERA', visualNote = 'Sin órdenes en curso';
+  if (okxRealActive && binanceRealActive) { statePill = '2 CUENTAS REALES EN VIGILANCIA'; headline = 'Dos cuentas reales en juego'; description = 'OKX Real y Binance Real están activos al mismo tiempo. Cada uno opera con su propia API, su propio saldo y su propia posición; revisa ambas cuentas reales.'; visualLabel = 'DINERO REAL ACTIVO'; visualNote = 'Dos cuentas reales en vigilancia'; }
+  else if (binanceRealActive) { statePill = 'DINERO REAL EN VIGILANCIA'; headline = 'Tu cuenta real Binance está en juego'; description = `Binance Real está ${n.position ? 'gestionando una posición abierta' : 'armado y esperando una nueva señal'}. Cada entrada puede ser una orden a mercado con dinero real y sus protecciones SL/TP.`; visualLabel = n.position ? 'POSICIÓN REAL' : 'ARMADO REAL'; visualNote = n.enabled ? 'Órdenes con dinero real habilitadas' : 'Entradas nuevas detenidas'; }
+  else if (okxRealActive) { statePill = 'DINERO REAL EN VIGILANCIA'; headline = 'Tu cuenta real está en juego'; description = `OKX Real está ${l.position ? 'gestionando una posición abierta' : 'armado y esperando una nueva señal'}. Cada entrada puede ser una orden a mercado con dinero real y su OCO protector.`; visualLabel = l.position ? 'POSICIÓN REAL' : 'ARMADO REAL'; visualNote = l.enabled ? 'Órdenes con dinero real habilitadas' : 'Entradas nuevas detenidas'; }
   else if (demoActive) { statePill = 'MESA EN VIGILANCIA'; headline = 'Mercado bajo vigilancia'; description = `OKX Demo está ${d.position ? 'gestionando una posición Demo' : 'armado y esperando señales'}. Opera con dinero ficticio usando datos públicos de OKX SWAP.`; visualLabel = d.position ? 'POSICIÓN DEMO' : 'ARMADO DEMO'; visualNote = d.enabled ? 'Dinero ficticio · riesgo controlado' : 'Entradas Demo detenidas'; }
   else if (btActive) { statePill = 'TESTNET EN VIGILANCIA'; headline = 'Binance Testnet está activo'; description = 'El bot está armado en Binance Futures Testnet. Las órdenes son reales del entorno de pruebas, sin dinero real.'; visualLabel = t.position ? 'POSICIÓN TESTNET' : 'ARMADO TESTNET'; visualNote = 'Dinero ficticio · entorno de pruebas'; }
   else if (l.connected) { statePill = 'CUENTA REAL CONECTADA · DETENIDA'; headline = 'Cuenta real lista, bot detenido'; description = 'OKX Real está conectada pero no armada. Revisa tu saldo y límites antes de pulsar «Armar con dinero real». Nada se enviará hasta que lo confirmes.'; visualLabel = 'REAL EN ESPERA'; visualNote = 'Sin órdenes reales habilitadas'; }
@@ -1420,17 +1425,96 @@ function renderOverview() {
   $('ov-hero').classList.toggle('is-real', liveActive); $('ov-hero').classList.toggle('is-active', demoActive || btActive || liveActive);
   $('ov-asset').textContent = cfg.symbol || '—'; $('ov-signal-tf').textContent = cfg.chartTf || '—'; $('ov-htf').textContent = cfg.htfTf || '—'; $('ov-risk-top').textContent = cfg.riesgoPct != null ? `${cfg.riesgoPct} %` : '—';
   $('ov-strategy-sub').textContent = `${cfg.symbol || '—'} · ${cfg.chartTf || '—'} → ${cfg.htfTf || '—'} · v${ver}`; $('ov-strategy-risk').textContent = cfg.riesgoPct != null ? `${cfg.riesgoPct} %` : '—'; $('ov-strategy-lev').textContent = cfg.apal != null ? `${cfg.apal}x` : '—'; const rr = cfg.rr != null ? Number(cfg.rr) : null, minRR = cfg.minRR != null ? Number(cfg.minRR) : null; $('ov-strategy-tp').textContent = rr == null ? '—' : minRR != null && minRR !== rr ? `${minRR}R–${rr}R` : `${rr}R`; $('ov-strategy-hold').textContent = Number(cfg.maxHoras) === 0 ? 'Sin límite' : (cfg.maxHoras != null ? `${cfg.maxHoras} h` : '—'); $('ov-strategy-confirm').textContent = cfg.soloChoch ? 'Solo CHoCH' : 'CHoCH o BOS';
-  const okxBal = Number(d.account?.summary?.wallet_balance), liveBal = Number(l.account?.summary?.wallet_balance), testBal = Number(t.account?.summary?.wallet_balance), realBal = Number(b.account?.summary?.wallet_balance);
+  const okxBal = Number(d.account?.summary?.wallet_balance), liveBal = Number(l.account?.summary?.wallet_balance), binanceLiveBal = Number(n.account?.summary?.wallet_balance), testBal = Number(t.account?.summary?.wallet_balance), realBal = Number(b.account?.summary?.wallet_balance);
   const cards = [
     { goto:'okx', venue:'okx-demo', tone:'demo', logo:'okx', kicker:'OKX · DEMO / BT', title:'OKX Demo', status: d.connected ? (d.phase_label || 'Conectada') : 'Sin conectar', sub: d.connected ? `Saldo ficticio ${fmtUsdt(okxBal)} USDT · ${d.risk?.max_trades_per_day ?? '—'} ops/día` : 'Conecta tu cuenta OKX Demo para operar con dinero ficticio.', action:'Abrir OKX Demo →' },
     { goto:'okx', venue:'okx-real', tone:'real', logo:'okx', kicker:'OKX · CUENTA REAL', title:'OKX Real', status: l.connected ? (l.phase_label || 'Conectada') : 'No conectada', sub: l.connected ? `Saldo real ${fmtUsdt(liveBal)} USDT · riesgo real habilitado solo al armar` : 'Fondea tu cuenta y conecta una API real con trading cuando lo decidas.', action:'Abrir OKX Real →' },
     { goto:'testnet', venue:'binance-bt', tone:'bt', logo:'binance', kicker:'BINANCE · BT / TESTNET', title:'Binance BT', status: t.connected ? (t.phase_label || 'Conectada') : 'Sin conectar', sub: t.connected ? `Saldo Testnet ${fmtUsdt(testBal)} USDT · dinero ficticio` : 'Opera en Binance Futures Testnet con dinero ficticio y órdenes de prueba.', action:'Abrir Binance BT →' },
-    { goto:'testnet', venue:'binance-real', tone:'read', logo:'binance', kicker:'BINANCE · CUENTA REAL', title:'Binance Real', status: b.connected ? 'Solo lectura · conectada' : 'No conectada', sub: b.connected ? `Saldo ${fmtUsdt(realBal)} USDT · ejecución real pendiente` : 'Consulta saldo y posiciones reales. La ejecución real aún no está implementada.', action:'Abrir cuenta Binance →' },
+    { goto:'testnet', venue:'binance-real', tone:'real', logo:'binance', kicker:'BINANCE · CUENTA REAL', title:'Binance Real', status: n.connected ? (n.phase_label || 'Conectada') : 'No conectada', sub: n.connected ? `Saldo real ${fmtUsdt(binanceLiveBal)} USDT · riesgo real habilitado solo al armar` : 'Fondea tu cuenta de Futuros y conecta una API real con trading cuando lo decidas.', action:'Abrir Binance Real →' },
   ];
   $('ov-accounts').innerHTML = cards.map((x) => `<button type="button" class="ov-venue ${x.tone}" data-goto="${x.goto}" data-venue="${x.venue}"><div class="ov-venue-top"><span class="ov-logo ${x.logo}">${ovLogoSvg(x.logo)}</span><span class="ov-venue-state">${escapeHtml(x.status)}</span></div><span class="ov-venue-kicker">${x.kicker}</span><strong>${x.title}</strong><p>${escapeHtml(x.sub)}</p><span class="ov-venue-link">${x.action}</span></button>`).join('');
-  if (liveActive) { $('top-mode-label').textContent = 'REAL'; $('btn-mode-top').classList.add('testnet-active'); $('sidebar-mode-label').textContent = 'OKX · REAL'; }
+  if (okxRealActive && binanceRealActive) { $('top-mode-label').textContent = 'REAL ×2'; $('btn-mode-top').classList.add('testnet-active'); $('sidebar-mode-label').textContent = '2 CUENTAS REALES'; }
+  else if (binanceRealActive) { $('top-mode-label').textContent = 'REAL'; $('btn-mode-top').classList.add('testnet-active'); $('sidebar-mode-label').textContent = 'BINANCE · REAL'; }
+  else if (okxRealActive) { $('top-mode-label').textContent = 'REAL'; $('btn-mode-top').classList.add('testnet-active'); $('sidebar-mode-label').textContent = 'OKX · REAL'; }
   else if (demoActive) { $('top-mode-label').textContent = 'OKX'; $('btn-mode-top').classList.add('testnet-active'); $('sidebar-mode-label').textContent = 'OKX · DEMO'; }
   else if (btActive) { $('top-mode-label').textContent = 'TESTNET'; $('btn-mode-top').classList.add('testnet-active'); $('sidebar-mode-label').textContent = 'BINANCE · BT'; }
   else { $('top-mode-label').textContent = 'PANEL'; $('btn-mode-top').classList.remove('testnet-active'); $('sidebar-mode-label').textContent = 'MULTICUENTA'; }
   if (window.DesDiChart && window.DesDiChart.syncPosition) window.DesDiChart.syncPosition();
 }
+/* ------------------------------------------------ BINANCE USDⓈ-M · CUENTA REAL */
+function binanceLiveFormError(message = '') { const el = $('bnbl-connect-error'); el.hidden = !message; el.textContent = message; }
+function renderBinanceLive() {
+  const d = state.binanceLive; if (!d) return;
+  $('bnbl-loading').hidden = true; const connected = !!d.connected, p = d.position;
+  $('bnbl-disconnected').hidden = connected; $('bnbl-dashboard').hidden = !connected;
+  $('bnbl-phase-pill').className = 'testnet-phase ' + (d.blocked_reason ? 'pill-blocked' : connected ? 'pill-connected' : '');
+  $('bnbl-phase-label').textContent = d.phase_label || (connected ? 'Binance Real conectado' : 'Sin conectar');
+  if (!connected) return;
+  const acct = d.account || {}, s = acct.summary || {}, risk = d.risk || {};
+  $('bnbl-key-hint').textContent = d.api_key_hint || '—'; $('bnbl-verified-at').textContent = fmtTime(d.verified_at); $('bnbl-fetched-at').textContent = acct.fetched_at ? `Leído ${fmtTime(acct.fetched_at)}` : 'Sin lectura';
+  $('bnbl-wallet').textContent = fmtUsdt(s.wallet_balance); $('bnbl-available').textContent = fmtUsdt(s.available_balance); $('bnbl-unrealized').textContent = signed(s.unrealized_pnl); setTone($('bnbl-unrealized'), s.unrealized_pnl); $('bnbl-margin').textContent = fmtUsdt(s.margin_balance);
+  $('bnbl-acct-type').textContent = acct.account_type || '—'; $('bnbl-pos-mode').textContent = acct.position_mode || '—'; $('bnbl-open-orders').textContent = String(acct.open_orders_count ?? 0);
+  const blocked = d.blocked_reason || (acct.position_mode && acct.position_mode !== 'ONE_WAY' ? 'hedge_mode' : '');
+  $('bnbl-blocked').hidden = !blocked; if (blocked) $('bnbl-blocked-text').textContent = `${blocked} — ${blocked === 'hedge_mode' ? 'Cambia la cuenta real de Binance a modo de posición unilateral (One-way) antes de armar.' : 'Revisa el registro y tu cuenta real de Binance. No se abrirán entradas hasta reconciliar.'}`;
+  const tag = $('bnbl-bot-state'); if (blocked) { tag.textContent = 'BLOQUEADO'; tag.className = 'tn-mode-tag blocked'; } else if (p) { tag.textContent = 'EN POSICIÓN REAL'; tag.className = 'tn-mode-tag position'; } else if (d.enabled) { tag.textContent = 'ARMADO · DINERO REAL'; tag.className = 'tn-mode-tag armed'; } else { tag.textContent = 'DETENIDO'; tag.className = 'tn-mode-tag'; }
+  $('bnbl-control-copy').textContent = blocked ? 'Las entradas reales están bloqueadas. Revisa la causa y pulsa Reconciliar; no fuerces una orden sin protección confirmada.' : d.enabled ? (p ? 'Bot real armado con una posición abierta: solo gestiona su SL, TP y cierre por tiempo.' : 'Bot real ARMADO: buscará señales en velas cerradas nuevas de Binance y podrá enviar órdenes reales a mercado con SL y TP protectores.') : p ? 'Entradas nuevas detenidas. La posición real abierta sigue gestionándose con sus protecciones.' : 'Bot real detenido. Puedes revisar tu saldo y límites antes de armarlo. Al reiniciar, las entradas nuevas se desarman.';
+  const busy = state.binanceLiveBusy || false;
+  $('btn-bnbl-start').disabled = busy || d.enabled || !!blocked || !!p; $('btn-bnbl-stop').disabled = busy || !d.enabled; $('btn-bnbl-close').disabled = busy || !p; $('btn-bnbl-refresh').disabled = busy; $('btn-bnbl-reconcile').disabled = busy; $('btn-bnbl-disconnect').disabled = busy || d.enabled || !!p;
+  if (document.activeElement !== $('bnbl-daily-loss')) $('bnbl-daily-loss').value = String(risk.daily_loss_limit ?? 5); if (document.activeElement !== $('bnbl-max-trades')) $('bnbl-max-trades').value = String(risk.max_trades_per_day ?? 3);
+  $('bnbl-risk-summary').textContent = `Hoy (UTC): ${risk.trades_today || 0} de ${risk.max_trades_per_day} operaciones reales · PnL neto local estimado ${signed(Number(risk.realized_pnl_today || 0))} USDT · límite de pérdida ${risk.daily_loss_limit} USDT reales${risk.loss_limit_reached ? ' · LÍMITE ALCANZADO' : risk.trade_limit_reached ? ' · MÁXIMO ALCANZADO' : ''}.`;
+  $('bnbl-position-empty').hidden = !!p; $('bnbl-position-detail').hidden = !p; $('bnbl-pos-status').textContent = p ? 'POSICIÓN REAL ABIERTA' : 'SIN POSICIÓN';
+  if (p) {
+    const sideEl = $('bnbl-pos-side'); sideEl.textContent = p.side_label; sideEl.className = `trade-side ${Number(p.side) > 0 ? 'long' : 'short'}`;
+    const baseAsset = String(p.symbol || '').replace(/USDT$/, '');
+    $('bnbl-pos-inst').textContent = p.symbol || '—'; $('bnbl-pos-qty').textContent = `${fmtQty(p.quantity)} ${baseAsset}`; $('bnbl-pos-lev').textContent = `${p.leverage || '—'}x · ${p.margin_mode === 'cross' ? 'CRUZADO' : (p.margin_mode || '—')}`;
+    $('bnbl-pos-entry').textContent = fmtPrice(p.entry_price); $('bnbl-pos-stop').textContent = fmtPrice(p.stop_price); $('bnbl-pos-take').textContent = fmtPrice(p.take_price); $('bnbl-pos-notional').textContent = fmtUsdt(p.notional);
+    $('bnbl-pos-opened').textContent = p.opened_at_iso ? fmtTime(p.opened_at) : '—'; $('bnbl-pos-config').textContent = `v${p.config_version}`; $('bnbl-pos-entry-order').textContent = p.entry_order_id || '—'; $('bnbl-pos-stop-order').textContent = p.stop_order_id || '—'; $('bnbl-pos-take-order').textContent = p.take_order_id || '—';
+  }
+  const trades = d.trades || []; $('bnbl-trades-count').textContent = String(trades.length); $('bnbl-trades-empty').hidden = trades.length > 0;
+  $('bnbl-trades-body').innerHTML = trades.map((t) => `<tr><td><strong>${escapeHtml(t.symbol)}</strong></td><td><span class="trade-side ${Number(t.side) > 0 ? 'long' : 'short'}">${escapeHtml(t.side_label)}</span></td><td>${fmtQty(t.qty)}</td><td>${fmtPrice(t.entry_price)}</td><td>${fmtPrice(t.exit_price)}</td><td>${escapeHtml(t.reason)}</td><td class="${t.pnl > 0 ? 'pos' : t.pnl < 0 ? 'neg' : ''}">${signed(t.pnl)} USDT</td><td>${signed(t.r_multiple)}</td></tr>`).join('');
+  renderLogs(d.logs || [], $('bnbl-logs'));
+  if (state.schema) renderOverview();
+}
+async function loadBinanceLiveStatus(showErrors = false) {
+  if (!state.schema || state.binanceLiveLoading) return; state.binanceLiveLoading = true;
+  try { state.binanceLive = await api('/api/binance-live'); $('bnbl-loading').hidden = true; renderBinanceLive(); }
+  catch (error) { if (showErrors) { $('bnbl-loading').hidden = false; $('bnbl-loading').textContent = `No se pudo leer Binance Real: ${error.message}`; if (error.status !== 401) toast(error.message, 'error'); } }
+  finally { state.binanceLiveLoading = false; }
+}
+async function binanceLiveAction(path, method = 'POST', body = undefined) { state.binanceLive = await api(path, { method, body }); renderBinanceLive(); return state.binanceLive; }
+async function binanceLiveRun(fn, okMessage) { if (state.binanceLiveBusy) return; state.binanceLiveBusy = true; renderBinanceLive(); try { await fn(); toast(okMessage, 'success'); } catch (error) { toast(error.message, 'error'); } finally { state.binanceLiveBusy = false; renderBinanceLive(); } }
+async function submitBinanceLiveConnection(event) {
+  event.preventDefault(); if (state.binanceLiveBusy) return; binanceLiveFormError('');
+  const key = $('bnbl-api-key').value.trim(), secret = $('bnbl-api-secret').value.trim();
+  if (key.length < 8 || secret.length < 8) { binanceLiveFormError('Revisa API Key y API Secret reales de Binance: parecen incompletos.'); return; }
+  if (!$('bnbl-connect-consent').checked) { binanceLiveFormError('Debes confirmar que usarás una API de tu cuenta real de Binance con dinero real.'); return; }
+  state.binanceLiveBusy = true; $('bnbl-connect-label').textContent = 'Validando permisos reales en Binance…'; $('bnbl-connect-submit').disabled = true;
+  try { state.binanceLive = await api('/api/binance-live/connect', { method: 'POST', body: { api_key: key, api_secret: secret } }); $('bnbl-api-key').value = ''; $('bnbl-api-secret').value = ''; $('bnbl-connect-consent').checked = false; for (const id of ['bnbl-api-key', 'bnbl-api-secret']) $(id).type = 'password'; renderBinanceLive(); toast('Cuenta real Binance conectada. El bot sigue DETENIDO hasta que lo armes con confirmación.', 'success'); }
+  catch (error) { binanceLiveFormError(error.message); toast(error.message, 'error'); }
+  finally { state.binanceLiveBusy = false; $('bnbl-connect-submit').disabled = false; $('bnbl-connect-label').textContent = 'Validar y conectar cuenta real'; renderBinanceLive(); }
+}
+async function binanceLiveStart() {
+  if (state.binanceLiveBusy || !state.binanceLive?.connected) return;
+  const ok = await askConfirm({ eyebrow: 'DINERO REAL · BINANCE USDⓈ-M', title: '¿Armar el bot en BINANCE con DINERO REAL?', message: 'A partir de ahora DesDiBot podrá enviar órdenes a mercado a tu cuenta real de Futuros Binance usando las señales y el riesgo configurados en Parámetros. Puedes perder dinero real. El bot no puede retirar fondos. Al reiniciar el proceso las entradas nuevas se desarmarán.', confirmLabel: 'Sí, operar en Binance real' });
+  if (!ok) return; state.binanceLiveBusy = true; renderBinanceLive();
+  try { state.binanceLive = await api('/api/binance-live/start', { method: 'POST', body: { confirm_real: true } }); toast('BOT REAL BINANCE ARMADO. Órdenes con dinero real habilitadas; el bot espera una señal nueva.', 'success'); }
+  catch (error) { toast(error.message, 'error'); } finally { state.binanceLiveBusy = false; renderBinanceLive(); }
+}
+function binanceLiveStop() { return binanceLiveRun(() => binanceLiveAction('/api/binance-live/stop'), 'Entradas reales Binance detenidas. La posición abierta conserva sus protecciones.'); }
+function binanceLiveRefresh() { return binanceLiveRun(() => binanceLiveAction('/api/binance-live/refresh'), 'Saldo y posiciones reales de Binance actualizados.'); }
+function binanceLiveReconcile() { return binanceLiveRun(() => binanceLiveAction('/api/binance-live/reconcile'), 'Reconciliación Binance Real completada sin órdenes nuevas.'); }
+async function binanceLiveClose() {
+  if (state.binanceLiveBusy || !state.binanceLive?.position) return;
+  const ok = await askConfirm({ eyebrow: 'DINERO REAL · CIERRE A MERCADO', title: '¿Cerrar toda la posición real en Binance?', message: 'Se cancelarán las protecciones y se enviará una orden reduceOnly a mercado a Binance real. El cierre puede tener deslizamiento y comisiones. Esta acción no puede deshacerse.', confirmLabel: 'Sí, cerrar en Binance real' }); if (!ok) return;
+  await binanceLiveRun(() => binanceLiveAction('/api/binance-live/close-all', 'POST', { confirm: true }), 'Orden de cierre real en Binance enviada y confirmada según Binance.');
+}
+async function binanceLiveDisconnect() {
+  if (state.binanceLiveBusy) return; const ok = await askConfirm({ eyebrow: 'CUENTA REAL BINANCE', title: '¿Desconectar credenciales reales de Binance?', message: 'Solo se eliminarán las credenciales guardadas para ejecución real de Binance en DesDiBot. No se cancelan órdenes ni se cierra ninguna posición en Binance. Detén las entradas y cierra primero cualquier posición.', confirmLabel: 'Desconectar credenciales reales' }); if (!ok) return;
+  await binanceLiveRun(() => binanceLiveAction('/api/binance-live', 'DELETE'), 'Credenciales reales de Binance eliminadas de DesDiBot.');
+}
+async function saveBinanceLiveRisk(event) {
+  event.preventDefault(); if (state.binanceLiveBusy) return;
+  const daily = Number($('bnbl-daily-loss').value), max = Number($('bnbl-max-trades').value);
+  await binanceLiveRun(() => binanceLiveAction('/api/binance-live/settings', 'PATCH', { daily_loss_limit: daily, max_trades_per_day: max }), 'Límites de dinero real de Binance guardados.');
+}
+function initBinanceLiveUi() { $('bnbl-connect-form').addEventListener('submit', submitBinanceLiveConnection); $('btn-bnbl-refresh').addEventListener('click', binanceLiveRefresh); $('btn-bnbl-start').addEventListener('click', binanceLiveStart); $('btn-bnbl-stop').addEventListener('click', binanceLiveStop); $('btn-bnbl-close').addEventListener('click', binanceLiveClose); $('btn-bnbl-reconcile').addEventListener('click', binanceLiveReconcile); $('btn-bnbl-disconnect').addEventListener('click', binanceLiveDisconnect); $('bnbl-risk-form').addEventListener('submit', saveBinanceLiveRisk); }

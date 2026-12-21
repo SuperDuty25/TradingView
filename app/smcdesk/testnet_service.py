@@ -102,7 +102,7 @@ class TestnetTradingService:
                 return
             try:
                 client = self._client()
-                adapter = TestnetExecutionAdapter(client)
+                adapter = self._make_adapter(client)
                 if self.position:
                     self._monitor_position(client, adapter, now_ms())
                     self._capture_account(client)
@@ -116,6 +116,9 @@ class TestnetTradingService:
                 self._block("startup_reconcile_failed", f"No se pudo reconciliar Testnet al iniciar: {getattr(exc, 'code', type(exc).__name__)}.")
 
     # --------------------------------------------------------------- utilidades
+    def _make_adapter(self, client: Any) -> TestnetExecutionAdapter:
+        return TestnetExecutionAdapter(client)
+
     def _log(self, level: str, event: str, message: str, data: dict[str, Any] | None = None) -> None:
         self.store.add_log(level, event, message, data)
 
@@ -262,7 +265,7 @@ class TestnetTradingService:
             if cfg.get("usarBE"):
                 raise ServiceError("El break-even automático todavía no está habilitado para Testnet. Desactiva «Usar break-even» en Parámetros antes de armar el bot.", 409, "testnet_be_unsupported")
             client = self._client()
-            adapter = TestnetExecutionAdapter(client)
+            adapter = self._make_adapter(client)
             self._assert_safe_to_arm(adapter)
             account = self._capture_account(client)
             wallet = float(account["summary"]["wallet_balance"])
@@ -301,7 +304,7 @@ class TestnetTradingService:
             if not self.position:
                 return self.status()
             client = self._client()
-            adapter = TestnetExecutionAdapter(client)
+            adapter = self._make_adapter(client)
             pos = self.position
             try:
                 result = adapter.close_position(pos["symbol"], client_base=pos["base"] + "-man")
@@ -318,7 +321,7 @@ class TestnetTradingService:
     def reconcile(self) -> dict[str, Any]:
         with self._lock:
             client = self._client()
-            adapter = TestnetExecutionAdapter(client)
+            adapter = self._make_adapter(client)
             if self.position:
                 self._monitor_position(client, adapter, now_ms())
             rec = adapter.recover(self.store.latest_config_info()["config"]["symbol"])
@@ -491,7 +494,7 @@ class TestnetTradingService:
             if not self.store.testnet_credential_meta():
                 return
             client = self._client()
-            adapter = TestnetExecutionAdapter(client)
+            adapter = self._make_adapter(client)
             if self.position:
                 self._monitor_position(client, adapter, int(now or now_ms()))
             cfg_info = self.store.latest_config_info(); cfg = cfg_info["config"]

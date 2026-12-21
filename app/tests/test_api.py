@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 
 def test_health_and_first_run_auth(client):
     health = client.get("/api/health").json()
-    assert health["mode"] == "PAPER" and health["app"] == "DesDiBot" and health["version"] == "0.12.2"
+    assert health["mode"] == "PAPER" and health["app"] == "DesDiBot" and health["version"] == "0.13.0"
     assert client.get("/api/state").status_code == 401
     st = client.get("/api/auth/status").json()
     assert st == {"setup_required": True, "authenticated": False, "username": None, "csrf_token": None}

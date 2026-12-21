@@ -21,6 +21,7 @@ from .config import ConfigError, public_schema
 from .market import MarketError, chart_source_label, fetch_chart, fetch_klines
 from .okx_service import OkxTradingService
 from .okx_live_service import OkxLiveTradingService
+from .binance_live_service import BinanceLiveTradingService
 from .okx_real import OkxRealAccountService
 from .backtest_service import datasets as backtest_datasets, run_backtest
 from .real_account import ExchangeError, RealAccountService
@@ -120,6 +121,7 @@ def create_app(
     testnet = TestnetTradingService(store, auto_market=auto_market)
     okx = OkxTradingService(store, auto_market=auto_market)
     okx_live = OkxLiveTradingService(store, auto_market=auto_market)
+    binance_live = BinanceLiveTradingService(store, auto_market=auto_market)
     okx_real_account = OkxRealAccountService(store)
     if store.get_meta("execution_provider") is None:
         store.set_meta("execution_provider", "okx")
@@ -148,12 +150,14 @@ def create_app(
         await testnet.start_background()
         await okx.start_background()
         await okx_live.start_background()
+        await binance_live.start_background()
         try:
             yield
         finally:
             await testnet.shutdown()
             await okx.shutdown()
             await okx_live.shutdown()
+            await binance_live.shutdown()
             await service.shutdown()
             store.close()
 
@@ -164,6 +168,7 @@ def create_app(
     app.state.testnet = testnet
     app.state.okx = okx
     app.state.okx_live = okx_live
+    app.state.binance_live = binance_live
     app.state.okx_real_account = okx_real_account
 
     @app.middleware("http")
@@ -410,6 +415,43 @@ def create_app(
         if not row or len(snapshot_id) > 100: raise HTTPException(404, detail={"code": "snapshot_not_found", "message": "Captura de entrada no encontrada."})
         safe_id = "".join(c for c in str(row["snapshot_id"]) if c.isalnum() or c in "-_")[:80]
         return Response(content=bytes(row["image_svg"]), media_type="image/svg+xml", headers={"Cache-Control": "private, max-age=3600", "Content-Disposition": f'inline; filename="desdibot-entrada-{safe_id}.svg"', "X-Content-Type-Options": "nosniff"})
+    # ------------------------------------------ Binance USDⓈ-M REAL: DINERO REAL (aislado)
+    @app.get("/api/binance-live")
+    async def get_binance_live(_: dict[str, Any] = Depends(require_user)) -> dict[str, Any]:
+        return binance_live.status()
+
+    @app.post("/api/binance-live/connect")
+    async def connect_binance_live(body: RealCredentialsBody, _: dict[str, Any] = Depends(require_csrf)) -> dict[str, Any]:
+        return await asyncio.to_thread(binance_live.connect, body.api_key, body.api_secret)
+
+    @app.post("/api/binance-live/refresh")
+    async def refresh_binance_live(_: dict[str, Any] = Depends(require_csrf)) -> dict[str, Any]:
+        return await asyncio.to_thread(binance_live.refresh_account)
+
+    @app.delete("/api/binance-live")
+    async def disconnect_binance_live(_: dict[str, Any] = Depends(require_csrf)) -> dict[str, Any]:
+        return await asyncio.to_thread(binance_live.disconnect)
+
+    @app.patch("/api/binance-live/settings")
+    async def patch_binance_live_settings(body: TestnetSettingsBody, _: dict[str, Any] = Depends(require_csrf)) -> dict[str, Any]:
+        return await asyncio.to_thread(binance_live.update_settings, daily_loss_limit=body.daily_loss_limit, max_trades_per_day=body.max_trades_per_day)
+
+    @app.post("/api/binance-live/start")
+    async def start_binance_live(body: OkxLiveStartBody, _: dict[str, Any] = Depends(require_csrf)) -> dict[str, Any]:
+        return await asyncio.to_thread(binance_live.start_bot, confirm_real=body.confirm_real)
+
+    @app.post("/api/binance-live/stop")
+    async def stop_binance_live(_: dict[str, Any] = Depends(require_csrf)) -> dict[str, Any]:
+        return await asyncio.to_thread(binance_live.stop_bot)
+
+    @app.post("/api/binance-live/close-all")
+    async def close_binance_live(body: TestnetCloseBody, _: dict[str, Any] = Depends(require_csrf)) -> dict[str, Any]:
+        return await asyncio.to_thread(binance_live.close_all, confirmed=body.confirm)
+
+    @app.post("/api/binance-live/reconcile")
+    async def reconcile_binance_live(_: dict[str, Any] = Depends(require_csrf)) -> dict[str, Any]:
+        return await asyncio.to_thread(binance_live.reconcile)
+
     # ------------------------------------------ OKX Cuenta REAL: DINERO REAL (aislado)
     @app.get("/api/okx-live")
     async def get_okx_live(_: dict[str, Any] = Depends(require_user)) -> dict[str, Any]:

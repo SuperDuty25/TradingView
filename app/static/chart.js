@@ -418,6 +418,7 @@
     if (typeof state === 'undefined' || !state || !DB.symbol) return out;
     const defs = [
       { source: 'okxLive', venue: 'OKX Real', short: 'OKX REAL', kind: 'real', provider: 'okx', accent: '#ff8b9e' },
+      { source: 'binanceLive', venue: 'Binance Real', short: 'BINANCE REAL', kind: 'real', provider: 'binance', accent: '#ffad70' },
       { source: 'okx', venue: 'OKX Demo', short: 'OKX DEMO', kind: 'demo', provider: 'okx', accent: '#5bd9f5' },
       { source: 'testnet', venue: 'Binance BT', short: 'BINANCE BT', kind: 'bt', provider: 'binance', accent: '#f3c65e' },
     ];

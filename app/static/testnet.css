@@ -398,3 +398,12 @@ html[data-theme="light"] .pm-icon.okx { color:#0d251e; background:rgba(7,33,26,.
 html[data-theme="light"] .panel-menu { box-shadow:0 24px 60px rgba(8,44,34,.18); }
 @media(max-width:700px){ .panel-menu { width:310px; right:-3px; } .pm-item { padding:7px 7px; } .pm-pill { font-size:6px; } }
 @media (prefers-reduced-motion:reduce){ .panel-menu { animation:none; } .pm-item,.pm-arrow,#btn-mode-top > span[aria-hidden] { transition:none; } }
+/* Binance Cuenta Real · ejecución real */
+.bnbl-readonly { margin:14px 0 8px; border:1px solid var(--line); border-radius:14px; background:var(--panel); overflow:hidden; }
+.bnbl-readonly > summary { display:flex; flex-direction:column; gap:3px; padding:15px 18px; cursor:pointer; list-style:none; }
+.bnbl-readonly > summary::-webkit-details-marker { display:none; }
+.bnbl-readonly > summary strong { font-size:13px; color:var(--text); }
+.bnbl-readonly > summary small { font-size:9.5px; color:var(--faint); line-height:1.5; }
+.bnbl-readonly > summary::after { content:"Abrir consulta de solo lectura ⌄"; margin-top:5px; color:var(--muted); font-size:9.5px; }
+.bnbl-readonly[open] > summary::after { content:"Cerrar consulta de solo lectura ⌃"; }
+.bnbl-readonly > .real-panel { border:0; border-top:1px solid var(--line); border-radius:0; }

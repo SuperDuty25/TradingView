@@ -37,7 +37,7 @@
 - Iniciar sesión. La base nueva en `/data/smc_control.sqlite3` se cifra/guarda en el volumen.
 - **No subir `app/var/` local**: contiene sesiones y credenciales DPAPI atadas a esta PC. En Railway hay que conectar de nuevo las APIs deseadas.
 - Las credenciales de OKX/Binance quedan cifradas con Fernet en SQLite. La clave maestra vive solo en variables de Railway. Si se pierde o cambia `DESDIBOT_VAULT_KEY`, las credenciales guardadas no se pueden descifrar y hay que reconectarlas.
-- Desde v0.10.0 existe la pestaña separada OKX Real para ejecución con dinero real tras confirmación explícita. La cuenta real OKX se consulta en solo lectura en Parámetros, pero OKX Real usa credenciales propias de trading. Binance real sigue en solo lectura. No actives OKX Real en una instancia sin supervisión.
+- Desde v0.10.0 existe la pestaña separada OKX Real para ejecución con dinero real tras confirmación explícita. La cuenta real OKX se consulta en solo lectura en Parámetros, pero OKX Real usa credenciales propias de trading. Desde v0.13.0 existe también Binance USDⓈ-M Cuenta Real con ejecutor propio, confirmación explícita y credenciales aisladas; la consulta de solo lectura sigue siendo opcional. No actives cuentas reales en una instancia sin supervisión.
 
 ## Límites y comprobaciones importantes
 

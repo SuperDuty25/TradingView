@@ -176,7 +176,7 @@ class BinanceTestnetClient:
 
     def _raw(self, method: str, path: str, query: str = "", *, body: str | None = None, signed: bool = False, mutating: bool = False) -> Any:
         url = self.base_url + path + (("?" + query) if query else "")
-        headers = {"User-Agent": "DesDiBot-testnet-executor/0.1", "Accept": "application/json"}
+        headers = {"User-Agent": getattr(self, "user_agent", "DesDiBot-testnet-executor/0.1"), "Accept": "application/json"}
         if signed:
             headers["X-MBX-APIKEY"] = self.api_key
         data = body.encode("utf-8") if body is not None else None
@@ -248,6 +248,7 @@ class BinanceTestnetClient:
             "available_balance": float(raw.get("availableBalance") or usdt.get("availableBalance") or 0),
             "unrealized_pnl": float(raw.get("totalUnrealizedProfit") or 0),
             "positions": _normalize_positions(raw.get("positions") or []),
+            "can_trade": _truthy(raw.get("canTrade", True)),
         }
 
     def position_mode(self) -> str:
@@ -319,50 +320,55 @@ class TestnetExecutionAdapter:
 
     __test__ = False
 
-    def __init__(self, exchange: Any, *, query_attempts: int = 2):
+    def __init__(self, exchange: Any, *, query_attempts: int = 2, venue_label: str = "Testnet"):
         self.exchange = exchange
         self.query_attempts = max(1, int(query_attempts))
+        self.venue_label = venue_label
+
+    def _error(self, message: str, code: str = "testnet_error", status_code: int = 502, **details: Any) -> TestnetError:
+        """Errores del motor con el nombre del entorno que realmente se está usando."""
+        return TestnetError(message.replace("Testnet", self.venue_label), code, status_code, **details)
 
     def prepare_entry(self, *, symbol: str, side: int, entry_ref: float, stop_price: float, take_price: float, equity: float, cfg: dict[str, Any], client_base: str | None = None, meta: dict[str, Any] | None = None) -> TestOrderPlan:
         rules = self.exchange.instrument_rules(symbol)
         side = int(side)
         if side not in (-1, 1):
-            raise TestnetError("La señal debe ser larga o corta.", "invalid_signal", 422)
+            raise self._error("La señal debe ser larga o corta.", "invalid_signal", 422)
         ref, stop, take, eq = dec(entry_ref), dec(stop_price), dec(take_price), dec(equity)
         leverage = int(cfg.get("apal", 0)); risk_pct = dec(cfg.get("riesgoPct", 0))
         if leverage < 1 or leverage > 50 or eq <= 0 or risk_pct <= 0:
-            raise TestnetError("Capital, riesgo o apalancamiento inválidos para Testnet.", "invalid_risk", 422)
+            raise self._error("Capital, riesgo o apalancamiento inválidos para Testnet.", "invalid_risk", 422)
         # Niveles deben respetar la dirección de la operación después de redondear.
         stop = round_to_step(stop, rules.tick_size, ROUND_HALF_UP)
         take = round_to_step(take, rules.tick_size, ROUND_HALF_UP)
         if ref <= 0 or (side == 1 and not (stop < ref < take)) or (side == -1 and not (take < ref < stop)):
-            raise TestnetError("La señal tiene niveles SL/TP incoherentes con la entrada.", "invalid_signal", 422)
+            raise self._error("La señal tiene niveles SL/TP incoherentes con la entrada.", "invalid_signal", 422)
         risk_unit = abs(ref - stop); reward_unit = abs(take - ref)
         if risk_unit <= 0 or reward_unit <= 0:
-            raise TestnetError("La distancia de riesgo o beneficio es cero.", "invalid_signal", 422)
+            raise self._error("La distancia de riesgo o beneficio es cero.", "invalid_signal", 422)
         risk_budget = eq * risk_pct / Decimal("100")
         raw_qty = min(risk_budget / risk_unit, eq * Decimal(leverage) / ref)
         if cfg.get("enteras"):
             raw_qty = raw_qty.to_integral_value(rounding=ROUND_DOWN)
         qty = round_to_step(raw_qty, rules.step_size, ROUND_DOWN)
         if qty < rules.min_qty or rules.max_qty > 0 and qty > rules.max_qty:
-            raise TestnetError(f"La cantidad {plain(qty)} no cumple el mínimo/máximo del símbolo en Testnet.", "below_minimum", 422, details={"quantity": plain(qty), "min_qty": plain(rules.min_qty), "max_qty": plain(rules.max_qty)})
+            raise self._error(f"La cantidad {plain(qty)} no cumple el mínimo/máximo del símbolo en Testnet.", "below_minimum", 422, details={"quantity": plain(qty), "min_qty": plain(rules.min_qty), "max_qty": plain(rules.max_qty)})
         notional = qty * ref
         if rules.min_notional > 0 and notional < rules.min_notional:
-            raise TestnetError(f"El notional {notional:.2f} USDT no alcanza el mínimo {plain(rules.min_notional)} USDT de {symbol} en Testnet.", "below_minimum", 422, details={"notional": float(notional), "min_notional": float(rules.min_notional)})
+            raise self._error(f"El notional {notional:.2f} USDT no alcanza el mínimo {plain(rules.min_notional)} USDT de {symbol} en Testnet.", "below_minimum", 422, details={"notional": float(notional), "min_notional": float(rules.min_notional)})
         base = client_base or ("db" + uuid.uuid4().hex[:16])
         _client_id(base, "e")  # Valida el rango antes de continuar.
         return TestOrderPlan(symbol=symbol, side=side, quantity=qty, entry_reference=ref, stop_price=stop, take_price=take, leverage=leverage, notional=notional, risk_budget=risk_budget, expected_loss=qty * risk_unit, expected_reward=qty * reward_unit, client_base=base, meta=dict(meta or {}))
 
     def _assert_clean(self) -> None:
         if self.exchange.position_mode() != "ONE_WAY":
-            raise TestnetError("La cuenta Testnet está en modo de posición cubierto (Hedge). El adaptador exige modo unilateral.", "hedge_mode", 409)
+            raise self._error("La cuenta Testnet está en modo de posición cubierto (Hedge). El adaptador exige modo unilateral.", "hedge_mode", 409)
         account = self.exchange.account_snapshot()
         if account.get("positions"):
-            raise TestnetError("Testnet ya tiene una posición abierta. DesDiBot solo permite una y no tocará posiciones ajenas.", "not_flat", 409)
+            raise self._error("Testnet ya tiene una posición abierta. DesDiBot solo permite una y no tocará posiciones ajenas.", "not_flat", 409)
         orders = self.exchange.open_orders()
         if orders:
-            raise TestnetError("Testnet tiene órdenes abiertas. Ciérralas manualmente antes de armar el bot.", "open_orders_present", 409)
+            raise self._error("Testnet tiene órdenes abiertas. Ciérralas manualmente antes de armar el bot.", "open_orders_present", 409)
 
     def _order_or_none(self, symbol: str, client_id: str) -> dict[str, Any] | None:
         for attempt in range(self.query_attempts):
@@ -390,7 +396,7 @@ class TestnetExecutionAdapter:
             try:
                 self.exchange.cancel_all_orders(symbol)
             except TestnetError as exc:
-                raise TestnetError("No se pudieron cancelar las órdenes protectoras; no se envió el cierre a ciegas.", "cancel_failed", 409, uncertain=True, details={"cause": exc.code})
+                raise self._error("No se pudieron cancelar las órdenes protectoras; no se envió el cierre a ciegas.", "cancel_failed", 409, uncertain=True, details={"cause": exc.code})
         pos = self._position(symbol)
         if pos is None:
             result["already_flat"] = True; result["closed"] = True
@@ -399,21 +405,21 @@ class TestnetExecutionAdapter:
         rules = self.exchange.instrument_rules(symbol)
         qty = round_to_step(abs(amount), rules.step_size, ROUND_DOWN)
         if qty <= 0:
-            raise TestnetError("La cantidad de la posición es menor que un paso del símbolo; no se puede cerrar automáticamente.", "position_too_small", 409)
+            raise self._error("La cantidad de la posición es menor que un paso del símbolo; no se puede cerrar automáticamente.", "position_too_small", 409)
         side_to_close = -1 if amount > 0 else 1
         try:
             order = self.exchange.place_order(symbol=symbol, side=side_to_close, order_type="MARKET", quantity=qty, reduce_only=True, client_order_id=result["client_order_id"])
         except TestnetError as exc:
             if not exc.uncertain:
-                raise TestnetError("Falló el cierre reduceOnly en Testnet; la posición sigue abierta.", "close_failed", 502, details={"cause": exc.code})
+                raise self._error("Falló el cierre reduceOnly en Testnet; la posición sigue abierta.", "close_failed", 502, details={"cause": exc.code})
             order = self._order_or_none(symbol, result["client_order_id"])
             if order is None:
-                raise TestnetError("No se confirmó si Testnet aceptó el cierre. No reenviar a ciegas: reconciliar posición y orden.", "close_uncertain", 503, uncertain=True)
+                raise self._error("No se confirmó si Testnet aceptó el cierre. No reenviar a ciegas: reconciliar posición y orden.", "close_uncertain", 503, uncertain=True)
         result["exit_price"] = float(order.get("avg_price") or pos.get("mark_price") or 0)
         still = self._position(symbol)
         result["closed"] = still is None
         if still is not None:
-            raise TestnetError("Testnet respondió al cierre pero aún muestra posición abierta. Reconciliar antes de continuar.", "close_unconfirmed", 503, uncertain=True, details={"remaining_amount": still.get("amount")})
+            raise self._error("Testnet respondió al cierre pero aún muestra posición abierta. Reconciliar antes de continuar.", "close_unconfirmed", 503, uncertain=True, details={"remaining_amount": still.get("amount")})
         return result
 
     def execute_entry(self, plan: TestOrderPlan) -> dict[str, Any]:
@@ -424,7 +430,7 @@ class TestnetExecutionAdapter:
             self.exchange.set_leverage(symbol, plan.leverage)
             self.exchange.ensure_cross_margin(symbol)
         except TestnetError as exc:
-            raise TestnetError("No se pudo configurar apalancamiento/margen cruzado; no se abrió posición.", "preflight_failed", 409, details={"cause": exc.code})
+            raise self._error("No se pudo configurar apalancamiento/margen cruzado; no se abrió posición.", "preflight_failed", 409, details={"cause": exc.code})
         entry_id = _client_id(base, "e")
         try:
             entry = self.exchange.place_order(symbol=symbol, side=side, order_type="MARKET", quantity=plan.quantity, client_order_id=entry_id)
@@ -433,35 +439,35 @@ class TestnetExecutionAdapter:
                 raise
             entry = self._order_or_none(symbol, entry_id)
             if entry is None:
-                raise TestnetError("No se sabe si Testnet aceptó la entrada. No se reenvió para evitar duplicarla; revisar posición y orden antes de reintentar.", "entry_uncertain", 503, uncertain=True, details={"client_order_id": entry_id})
+                raise self._error("No se sabe si Testnet aceptó la entrada. No se reenvió para evitar duplicarla; revisar posición y orden antes de reintentar.", "entry_uncertain", 503, uncertain=True, details={"client_order_id": entry_id})
         if entry.get("status") in ("REJECTED", "CANCELED", "EXPIRED") and not entry.get("executed_qty"):
-            raise TestnetError("Testnet rechazó o expiró la entrada antes de ejecutar.", "entry_rejected", 409, details={"status": entry.get("status")})
+            raise self._error("Testnet rechazó o expiró la entrada antes de ejecutar.", "entry_rejected", 409, details={"status": entry.get("status")})
         pos = self._position(symbol)
         if pos is None:
-            raise TestnetError("La orden de entrada no dejó una posición visible. No se enviarán protecciones a ciegas.", "entry_not_filled", 503, uncertain=True, details={"status": entry.get("status")})
+            raise self._error("La orden de entrada no dejó una posición visible. No se enviarán protecciones a ciegas.", "entry_not_filled", 503, uncertain=True, details={"status": entry.get("status")})
         if (float(pos["amount"]) > 0) != (side > 0):
-            raise TestnetError("La posición observada no coincide con la dirección de la entrada. Intervención manual requerida.", "position_mismatch", 503, uncertain=True)
+            raise self._error("La posición observada no coincide con la dirección de la entrada. Intervención manual requerida.", "position_mismatch", 503, uncertain=True)
         fill = float(entry.get("avg_price") or pos.get("entry_price") or 0)
         actual_qty = abs(float(pos["amount"]))
         if fill <= 0 or (side == 1 and not (float(plan.stop_price) < fill < float(plan.take_price))) or (side == -1 and not (float(plan.take_price) < fill < float(plan.stop_price))):
             emergency = self._flatten(symbol, client_base=base, cancel_first=True)
-            raise TestnetError("El precio ejecutado quedó fuera de los niveles SL/TP previstos; se cerró de emergencia.", "entry_price_outside_protection", 409, details={"flatten": emergency, "fill": fill})
+            raise self._error("El precio ejecutado quedó fuera de los niveles SL/TP previstos; se cerró de emergencia.", "entry_price_outside_protection", 409, details={"flatten": emergency, "fill": fill})
         try:
             stop = self.exchange.place_order(symbol=symbol, side=-side, order_type="STOP_MARKET", stop_price=plan.stop_price, close_position=True, client_order_id=_client_id(base, "sl"))
             if stop.get("status") in ("REJECTED", "CANCELED", "EXPIRED"):
-                raise TestnetError("Testnet no aceptó el Stop Loss.", "stop_rejected", 409)
+                raise self._error("Testnet no aceptó el Stop Loss.", "stop_rejected", 409)
             take = self.exchange.place_order(symbol=symbol, side=-side, order_type="TAKE_PROFIT_MARKET", stop_price=plan.take_price, close_position=True, client_order_id=_client_id(base, "tp"))
             if take.get("status") in ("REJECTED", "CANCELED", "EXPIRED"):
-                raise TestnetError("Testnet no aceptó el Take Profit.", "take_rejected", 409)
+                raise self._error("Testnet no aceptó el Take Profit.", "take_rejected", 409)
             working = {o.get("client_order_id") or o.get("clientOrderId") for o in self.exchange.open_orders(symbol)}
             if _client_id(base, "sl") not in working or _client_id(base, "tp") not in working:
-                raise TestnetError("Las protecciones no aparecen como órdenes abiertas en Testnet.", "protection_not_confirmed", 409)
+                raise self._error("Las protecciones no aparecen como órdenes abiertas en Testnet.", "protection_not_confirmed", 409)
         except TestnetError as exc:
             try:
                 emergency = self._flatten(symbol, client_base=base, cancel_first=True)
             except TestnetError as flat_exc:
-                raise TestnetError("FALLÓ LA PROTECCIÓN Y EL CIERRE DE EMERGENCIA NO SE CONFIRMÓ. Intervención manual inmediata en Testnet.", "emergency_unconfirmed", 503, uncertain=True, details={"protection_error": exc.code, "flatten_error": flat_exc.code})
-            raise TestnetError("No se confirmaron SL/TP; la posición se cerró de emergencia.", "protection_failed", 409, details={"cause": exc.code, "flatten": emergency})
+                raise self._error("FALLÓ LA PROTECCIÓN Y EL CIERRE DE EMERGENCIA NO SE CONFIRMÓ. Intervención manual inmediata en Testnet.", "emergency_unconfirmed", 503, uncertain=True, details={"protection_error": exc.code, "flatten_error": flat_exc.code})
+            raise self._error("No se confirmaron SL/TP; la posición se cerró de emergencia.", "protection_failed", 409, details={"cause": exc.code, "flatten": emergency})
         opened_at = int(entry.get("update_time") or 0) or int(time.time() * 1000)
         return {
             "phase": "OPEN_PROTECTED", "symbol": symbol, "side": side, "side_label": "LONG" if side == 1 else "SHORT",

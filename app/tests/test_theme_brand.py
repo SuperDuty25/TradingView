@@ -15,7 +15,7 @@ def png_size(path: Path) -> tuple[int, int]:
 
 def test_theme_shell_assets_and_toggle_controls(client):
     html = client.get("/").text
-    for expected in ['data-theme="dark"', 'id="btn-theme"', 'id="btn-theme-auth"', 'id="theme-color-meta"', 'href="/theme.css?v=0.12.2"', 'src="/theme-init.js?v=0.12.2"', 'id="favicon"']:
+    for expected in ['data-theme="dark"', 'id="btn-theme"', 'id="btn-theme-auth"', 'id="theme-color-meta"', 'href="/theme.css?v=0.13.0"', 'src="/theme-init.js?v=0.13.0"', 'id="favicon"']:
         assert expected in html
     assert html.count('class="logo-for-light"') == 3 and html.count('class="logo-for-dark"') == 3
     for path in ["/styles.css", "/theme.css", "/theme-init.js", "/brand/favicon-light.png", "/brand/favicon-dark.png", "/brand/desdibot-wordmark-light.png", "/brand/desdibot-wordmark-dark.png", "/favicon.ico"]:
@@ -26,9 +26,9 @@ def test_theme_shell_assets_and_toggle_controls(client):
     css = client.get("/theme.css").text
     assert 'html[data-theme="light"] .theme-toggle .sun' in css and 'html[data-theme="dark"] .theme-toggle .moon' in css
     assert 'html[data-theme="light"] .chart-panel' in css and 'html[data-theme="light"] .real-panel' in css
-    assert "const CACHE = 'desdibot-shell-v28'" in client.get("/sw.js").text
+    assert "const CACHE = 'desdibot-shell-v29'" in client.get("/sw.js").text
     # cache-busting de app.js y testnet.css explícitamente
-    assert 'src="/app.js?v=0.12.2"' in html and 'href="/testnet.css?v=0.12.2"' in html
+    assert 'src="/app.js?v=0.13.0"' in html and 'href="/testnet.css?v=0.13.0"' in html
     assert "ignoreSearch: true" in client.get("/sw.js").text
     # Regresión v0.4.1: una respuesta 401 tardía no reinicia el acceso ni borra lo escrito.
     app_js = client.get("/app.js").text
@@ -42,6 +42,10 @@ def test_theme_shell_assets_and_toggle_controls(client):
     assert 'id="panel-menu"' in html and 'id="btn-mode-top"' in html and 'function closePanelMenu' in app_js
     for venue in ['okx-demo', 'okx-real', 'binance-bt', 'binance-real']: assert f'data-venue="{venue}"' in html
     assert '/brand/exchanges/okx.svg' in client.get("/sw.js").text
+    # vista real Binance con confirmación y paneles separados
+    assert 'id="bnbl-dashboard"' in html and 'id="bnbl-connect-form"' in html and 'id="bnbl-logs"' in html
+    assert 'function renderBinanceLive' in app_js and '/api/binance-live/start' in app_js
+    assert 'id="bnbl-connect-consent"' in html and 'realidad' not in html
     # overlay de posición abierta en el gráfico real
     assert 'id="chart-position-banner"' in html and 'function drawPositionOverlay' in chart_js and 'function activeChartPositions' in chart_js
     assert "provider=" in chart_js and "setVisibleLogicalRange" in chart_js
