@@ -9,14 +9,14 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" id="favicon" type="image/png" href="/brand/favicon-light.png">
   <link rel="apple-touch-icon" href="/icons/icon-180.png">
-  <script src="/theme-init.js?v=0.14.1"></script>
-  <link rel="stylesheet" href="/styles.css?v=0.14.1">
-  <link rel="stylesheet" href="/theme.css?v=0.14.1">
-  <link rel="stylesheet" href="/testnet.css?v=0.14.1">
-  <link rel="stylesheet" href="/account.css?v=0.14.1">
+  <script src="/theme-init.js?v=0.14.2"></script>
+  <link rel="stylesheet" href="/styles.css?v=0.14.2">
+  <link rel="stylesheet" href="/theme.css?v=0.14.2">
+  <link rel="stylesheet" href="/testnet.css?v=0.14.2">
+  <link rel="stylesheet" href="/account.css?v=0.14.2">
   <script src="/vendor/lightweight-charts.js" defer></script>
-  <script src="/chart.js?v=0.14.1" defer></script>
-  <script src="/app.js?v=0.14.1" defer></script>
+  <script src="/chart.js?v=0.14.2" defer></script>
+  <script src="/app.js?v=0.14.2" defer></script>
 </head>
 <body>
   <noscript>Necesitas JavaScript para usar este panel.</noscript>
@@ -40,6 +40,31 @@
         </a>
         <p class="auth-kicker">Tu operativa, bajo control.</p>
         <h1>Decisiones claras.<br><span>Riesgo primero.</span></h1>
+        <div class="auth-motion" aria-hidden="true">
+          <svg class="auth-motion-chart" viewBox="0 0 360 84" preserveAspectRatio="none" focusable="false">
+            <defs>
+              <linearGradient id="authSparkFill" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" class="auth-area-top"></stop>
+                <stop offset="1" class="auth-area-bottom"></stop>
+              </linearGradient>
+              <linearGradient id="authSparkStroke" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0" class="auth-line-soft"></stop>
+                <stop offset="0.62" class="auth-line-main"></stop>
+                <stop offset="1" class="auth-line-bright"></stop>
+              </linearGradient>
+            </defs>
+            <g class="auth-motion-grid"><path d="M0 22H360M0 46H360M0 70H360"></path></g>
+            <g class="auth-motion-bars">
+              <rect x="4" y="74" width="5" height="8" rx="2.5"></rect><rect x="30" y="70" width="5" height="12" rx="2.5"></rect><rect x="56" y="75" width="5" height="7" rx="2.5"></rect><rect x="82" y="66" width="5" height="16" rx="2.5"></rect><rect x="108" y="71" width="5" height="11" rx="2.5"></rect><rect x="134" y="68" width="5" height="14" rx="2.5"></rect><rect x="160" y="72" width="5" height="10" rx="2.5"></rect><rect x="186" y="64" width="5" height="18" rx="2.5"></rect><rect x="212" y="69" width="5" height="13" rx="2.5"></rect><rect x="238" y="63" width="5" height="19" rx="2.5"></rect><rect x="264" y="66" width="5" height="16" rx="2.5"></rect><rect x="290" y="60" width="5" height="22" rx="2.5"></rect><rect x="316" y="62" width="5" height="20" rx="2.5"></rect><rect x="342" y="56" width="5" height="26" rx="2.5"></rect>
+            </g>
+            <path class="auth-motion-area" d="M0 62 C18 58 28 50 46 52 C66 54 76 42 96 45 C116 48 126 36 146 38 C166 40 178 27 198 30 C218 33 230 21 250 24 C270 27 282 13 304 17 C322 20 334 8 350 10 L350 84 L0 84 Z"></path>
+            <path class="auth-motion-line-base" d="M0 62 C18 58 28 50 46 52 C66 54 76 42 96 45 C116 48 126 36 146 38 C166 40 178 27 198 30 C218 33 230 21 250 24 C270 27 282 13 304 17 C322 20 334 8 350 10"></path>
+            <path class="auth-motion-line" d="M0 62 C18 58 28 50 46 52 C66 54 76 42 96 45 C116 48 126 36 146 38 C166 40 178 27 198 30 C218 33 230 21 250 24 C270 27 282 13 304 17 C322 20 334 8 350 10"></path>
+            <circle class="auth-motion-pulse-ring" cx="350" cy="10" r="6"></circle>
+            <circle class="auth-motion-pulse" cx="350" cy="10" r="3"></circle>
+          </svg>
+          <div class="auth-motion-legend"><span class="auth-motion-live"><i></i> Multicuenta</span><span>Paper · Demo · Testnet · Real</span></div>
+        </div>
         <p class="auth-lead">Configura tu estrategia, observa el mercado en vivo y controla tus cuentas desde cualquier pantalla. Empieza en <strong>DEMO · PAPER</strong> o conecta tus propias credenciales cuando lo decidas.</p>
         <div class="auth-features">
           <div class="auth-feature"><span class="feature-ico">01</span><div><strong>Panel completo</strong><span>Estructura, filtros, riesgo, gráfico y ejecución controlada.</span></div></div>
@@ -118,7 +143,7 @@
         <button id="btn-install" class="text-btn accent" type="button" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M8 11l4 4 4-4M5 19h14"/></svg> Instalar como app</button>
         <button id="btn-account" class="account-link" type="button" aria-haspopup="dialog" aria-controls="access-dialog" title="Abrir mi cuenta y la administración de usuarios"><span class="account-avatar" id="sidebar-avatar" aria-hidden="true">A</span><span class="account-details"><strong id="sidebar-username">—</strong><small id="btn-account-label">Cuenta y seguridad</small></span><svg class="account-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
         <button id="btn-logout" class="text-btn" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"/></svg> Cerrar sesión</button>
-        <span class="version-line" id="sidebar-version">DesDiBot · v0.14.1</span>
+        <span class="version-line" id="sidebar-version">DesDiBot · v0.14.2</span>
       </div>
     </aside>
 

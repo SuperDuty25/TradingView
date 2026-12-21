@@ -15,7 +15,7 @@ def png_size(path: Path) -> tuple[int, int]:
 
 def test_theme_shell_assets_and_toggle_controls(client):
     html = client.get("/").text
-    for expected in ['data-theme="dark"', 'id="btn-theme"', 'id="btn-theme-auth"', 'id="theme-color-meta"', 'href="/theme.css?v=0.14.1"', 'src="/theme-init.js?v=0.14.1"', 'id="favicon"']:
+    for expected in ['data-theme="dark"', 'id="btn-theme"', 'id="btn-theme-auth"', 'id="theme-color-meta"', 'href="/theme.css?v=0.14.2"', 'src="/theme-init.js?v=0.14.2"', 'id="favicon"']:
         assert expected in html
     assert html.count('class="logo-for-light"') == 3 and html.count('class="logo-for-dark"') == 3
     for path in ["/styles.css", "/theme.css", "/theme-init.js", "/brand/favicon-light.png", "/brand/favicon-dark.png", "/brand/desdibot-wordmark-light.png", "/brand/desdibot-wordmark-dark.png", "/favicon.ico"]:
@@ -26,10 +26,10 @@ def test_theme_shell_assets_and_toggle_controls(client):
     css = client.get("/theme.css").text
     assert 'html[data-theme="light"] .theme-toggle .sun' in css and 'html[data-theme="dark"] .theme-toggle .moon' in css
     assert 'html[data-theme="light"] .chart-panel' in css and 'html[data-theme="light"] .real-panel' in css
-    assert "const CACHE = 'desdibot-shell-v36'" in client.get("/sw.js").text
+    assert "const CACHE = 'desdibot-shell-v37'" in client.get("/sw.js").text
     # cache-busting de app.js y testnet.css explícitamente
-    assert 'src="/app.js?v=0.14.1"' in html and 'href="/testnet.css?v=0.14.1"' in html
-    assert 'href="/account.css?v=0.14.1"' in html and '/account.css' in client.get("/sw.js").text
+    assert 'src="/app.js?v=0.14.2"' in html and 'href="/testnet.css?v=0.14.2"' in html
+    assert 'href="/account.css?v=0.14.2"' in html and '/account.css' in client.get("/sw.js").text
     assert "ignoreSearch: true" in client.get("/sw.js").text
     # Regresión v0.4.1: una respuesta 401 tardía no reinicia el acceso ni borra lo escrito.
     app_js = client.get("/app.js").text
@@ -48,6 +48,14 @@ def test_theme_shell_assets_and_toggle_controls(client):
     assert 'id="sidebar-avatar"' in html and 'class="account-details"' in html and 'class="account-chevron"' in html
     assert 'Administración de usuarios' in app_js and 'Usuarios y mi cuenta' not in html and 'Usuarios y mi cuenta' not in app_js
     assert '.account-link {' in client.get("/account.css").text and '.brand-reload' in client.get("/account.css").text
+    # v0.14.2: acceso móvil con marca propia, gráfico decorativo animado y reduced-motion.
+    account_css = client.get("/account.css").text
+    assert 'class="auth-motion"' in html and 'id="authSparkFill"' in html and 'auth-motion-line-base' in html
+    desktop_css = client.get("/styles.css").text
+    assert '.auth-story { display: none; }' in desktop_css  # regla antigua móvil, sobreescrita después
+    for needle in ['@keyframes authGlowDriftA', '@keyframes authLineFlow', '@keyframes authDotPulse', '@keyframes authRingPulse', '@keyframes authBarPulse', '@keyframes authButtonSheen', 'prefers-reduced-motion: reduce', '.auth-screen::before', '.auth-story .brand-large .brand-logo img { height: 38px; }']:
+        assert needle in account_css, needle
+    assert 'animation: none !important;' in account_css
     # el lateral del feed público no debe sugerir una cuenta Binance conectada
     assert 'id="sidebar-feed-copy"' in html and 'Binance USDⓈ-M · público' not in html
     assert 'Mercado público activo' in app_js and 'Solo precios · no opera' in app_js

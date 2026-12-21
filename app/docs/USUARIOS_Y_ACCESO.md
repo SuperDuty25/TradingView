@@ -1,4 +1,4 @@
-# Usuarios y acceso en DesDiBot v0.14.1
+# Usuarios y acceso en DesDiBot v0.14.2
 
 ## Qué cambió
 
@@ -31,6 +31,7 @@ Solo un usuario con rol **administrador** ve la sección de usuarios:
 - **Desactivar / Activar:** desactivar cierra sus sesiones y le impide entrar. Sus datos se conservan. La cuenta no se elimina desde la interfaz.
 - **Mi cuenta:** cualquier persona puede cambiar su propia contraseña. Se exige la actual; las demás sesiones de esa persona se cierran y la sesión en uso continúa activa.
 - **Logo recargable (v0.14.1):** pulsar el logotipo DesDiBot en el acceso, el lateral de escritorio o la cabecera móvil recarga la página y conserva la vista actual. En el lateral, la cuenta se presenta como tarjeta con avatar, usuario y subtítulo; en móvil la entrada está en el menú superior.
+- **Acceso móvil (v0.14.2):** en pantallas de hasta 900 px el login muestra el wordmark DesDiBot, el lema de la marca, una rejilla técnica, halos y un gráfico de mercado decorativo animado sobre el que se lee «Multicuenta · Paper · Demo · Testnet · Real». El formulario diario cabe en 390×844 y funciona en tema oscuro y claro; con `prefers-reduced-motion` el gráfico y los brillos quedan estáticos. Es decoración de marca: no muestra precios reales ni afecta al login.
 
 ## Aislamiento y operación
 
