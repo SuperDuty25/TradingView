@@ -9,13 +9,13 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" id="favicon" type="image/png" href="/brand/favicon-light.png">
   <link rel="apple-touch-icon" href="/icons/icon-180.png">
-  <script src="/theme-init.js?v=0.11.2"></script>
-  <link rel="stylesheet" href="/styles.css?v=0.11.2">
-  <link rel="stylesheet" href="/theme.css?v=0.11.2">
-  <link rel="stylesheet" href="/testnet.css?v=0.11.2">
+  <script src="/theme-init.js?v=0.11.3"></script>
+  <link rel="stylesheet" href="/styles.css?v=0.11.3">
+  <link rel="stylesheet" href="/theme.css?v=0.11.3">
+  <link rel="stylesheet" href="/testnet.css?v=0.11.3">
   <script src="/vendor/lightweight-charts.js" defer></script>
-  <script src="/chart.js?v=0.11.2" defer></script>
-  <script src="/app.js?v=0.11.2" defer></script>
+  <script src="/chart.js?v=0.11.3" defer></script>
+  <script src="/app.js?v=0.11.3" defer></script>
 </head>
 <body>
   <noscript>Necesitas JavaScript para usar este panel.</noscript>
@@ -114,7 +114,7 @@
         <div class="local-status"><span class="pulse-dot" id="sidebar-feed-dot"></span><div><strong id="sidebar-feed-label">Conectando…</strong><span>Binance USDⓈ-M · público</span></div></div>
         <button id="btn-install" class="text-btn accent" type="button" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M8 11l4 4 4-4M5 19h14"/></svg> Instalar como app</button>
         <button id="btn-logout" class="text-btn" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"/></svg> Cerrar sesión</button>
-        <span class="version-line" id="sidebar-version">DesDiBot · v0.11.2</span>
+        <span class="version-line" id="sidebar-version">DesDiBot · v0.11.3</span>
       </div>
     </aside>
 
@@ -287,6 +287,7 @@
           <div class="ov-strategy" id="ov-strategy">
             <div class="ov-strategy-title"><span class="eyebrow">ADN DE LA ESTRATEGIA</span><strong>Reglas activas del bot</strong><small id="ov-strategy-sub">—</small></div>
             <div class="ov-strategy-grid"><div><span>Riesgo / trade</span><b id="ov-strategy-risk">—</b></div><div><span>Apalancamiento</span><b id="ov-strategy-lev">—</b></div><div><span>Objetivo TP</span><b id="ov-strategy-tp">—</b></div><div><span>Duración máxima</span><b id="ov-strategy-hold">—</b></div><div><span>Confirmación</span><b id="ov-strategy-confirm">—</b></div></div>
+            <button type="button" class="btn btn-quiet ov-edit-btn" id="ov-edit-params" title="Ir a Parámetros a editar la estrategia"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4l11-11a2.8 2.8 0 00-4-4L4 16v4zM13.5 6.5l4 4"/></svg><span>Editar parámetros</span><span aria-hidden="true">→</span></button>
           </div>
           <div class="ov-chart-title"><span class="eyebrow">RADAR DE MERCADO</span><h3>Contexto de precio</h3><small>Velas públicas · dibujo e indicadores</small></div>          <!-- Gráfico de velas con indicadores y dibujos; datos públicos de futuros. -->
           <article class="panel chart-panel" aria-labelledby="chart-heading">
