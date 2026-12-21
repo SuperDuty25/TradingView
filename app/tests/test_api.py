@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 
 def test_health_and_first_run_auth(client):
     health = client.get("/api/health").json()
-    assert health["mode"] == "PAPER" and health["app"] == "DesDiBot" and health["version"] == "0.11.3"
+    assert health["mode"] == "PAPER" and health["app"] == "DesDiBot" and health["version"] == "0.12.0"
     assert client.get("/api/state").status_code == 401
     st = client.get("/api/auth/status").json()
     assert st == {"setup_required": True, "authenticated": False, "username": None, "csrf_token": None}
@@ -104,3 +104,32 @@ def test_chart_endpoint_returns_public_futures_candles(client, authed, monkeypat
     assert "Binance" in data["source"] and called == {"symbol": "ETHUSDT", "interval": "1h", "limit": 50}
     client.cookies.clear()
     assert client.get("/api/chart/candles").status_code == 401
+
+
+def test_chart_provider_matches_active_position(client, authed, monkeypatch):
+    from smcdesk import api as api_module
+    sample = [{"time": 1700000000, "open": 100.0, "high": 101.0, "low": 99.0, "close": 100.5, "volume": 12.0, "closed": True}]
+    called = {}
+    def fake_chart(symbol, interval, limit, provider=None):
+        called.update(symbol=symbol, interval=interval, limit=limit, provider=provider)
+        return sample
+    monkeypatch.setattr(api_module, "fetch_chart", fake_chart)
+    r = client.get("/api/chart/candles?symbol=BTCUSDT&interval=5m&limit=60&provider=okx", headers=authed)
+    assert r.status_code == 200 and r.json()["provider"] == "okx" and called == {"symbol": "BTCUSDT", "interval": "5m", "limit": 60, "provider": "okx"}
+    assert client.get("/api/chart/candles?symbol=BTCUSDT&provider=otro", headers=authed).status_code == 422
+
+
+def test_market_fetch_chart_explicit_provider_overrides_auto(monkeypatch):
+    from smcdesk import market
+    sample = [{"time": 1700000000, "open": 100.0, "high": 101.0, "low": 99.0, "close": 100.5, "volume": 12.0, "closed": True}]
+    calls = []
+    monkeypatch.setenv("SMC_CHART_PROVIDER", "binance")
+    monkeypatch.setattr(market, "_chart_from_okx", lambda symbol, interval, limit, timeout: calls.append(("okx", symbol, interval, limit)) or sample)
+    assert market.fetch_chart("BTCUSDT", "5m", 60, provider="okx") == sample
+    assert calls == [("okx", "BTCUSDT", "5m", 60)]
+    try:
+        market.fetch_chart("BTCUSDT", "5m", 60, provider="otro")
+    except market.MarketError:
+        pass
+    else:
+        raise AssertionError("proveedor desconocido debe fallar")

@@ -532,14 +532,18 @@ def create_app(
         symbol: str = Query(default="BTCUSDT"),
         interval: str = Query(default="15m"),
         limit: int = Query(default=420, ge=50, le=1000),
+        provider: str | None = Query(default=None, pattern="^(okx|binance)$"),
         _: dict[str, Any] = Depends(require_user),
     ) -> dict[str, Any]:
         try:
-            candles = await asyncio.to_thread(fetch_chart, symbol, interval, limit)
+            if provider:
+                candles = await asyncio.to_thread(fetch_chart, symbol, interval, limit, provider=provider)
+            else:
+                candles = await asyncio.to_thread(fetch_chart, symbol, interval, limit)
         except MarketError as exc:
             raise HTTPException(status_code=502, detail={"code": "chart_unavailable", "message": str(exc)})
         return {
-            "symbol": symbol, "interval": interval, "candles": candles,
+            "symbol": symbol, "interval": interval, "candles": candles, "provider": provider or "auto",
             "source": chart_source_label(), "fetched_at": iso_utc(now_ms()),
         }
 

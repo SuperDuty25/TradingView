@@ -14,7 +14,7 @@
     symbol: 'BTCUSDT', timeframe: '15m', hasData: false, seq: 0,
     tool: 'cursor', pending: null, pointer: null, drawings: [],
     overlays: [], mini: { rsi: null, macd: null }, indicatorSeq: 0,
-    timer: null, resizeObserver: null, indicators: new Set(['volume', 'ema20', 'ema50']),
+    timer: null, resizeObserver: null, indicators: new Set(['volume', 'ema20', 'ema50']), positionSig: null, feedProvider: null, pendingPositionFocus: false,
   };
   const IND_KEY = 'desdibot_chart_indicators_v1';
   const PREF_KEY = 'desdibot_chart_preferences_v1';
@@ -190,7 +190,11 @@
     if (!force && Date.now() - (DB.lastRequest || 0) < 1200) return;
     DB.lastRequest = Date.now(); const seq = ++DB.seq;
     try {
-      const data = await api(`/api/chart/candles?symbol=${encodeURIComponent(DB.symbol)}&interval=${encodeURIComponent(DB.timeframe)}&limit=420`);
+      const positionEntries = activeChartPositions();
+      const feedProvider = positionEntries.length ? positionEntries[0].provider : null;
+      DB.feedProvider = feedProvider;
+      const providerParam = feedProvider ? `&provider=${encodeURIComponent(feedProvider)}` : '';
+      const data = await api(`/api/chart/candles?symbol=${encodeURIComponent(DB.symbol)}&interval=${encodeURIComponent(DB.timeframe)}&limit=420${providerParam}`);
       if (seq !== DB.seq || data.symbol !== DB.symbol || data.interval !== DB.timeframe) return;
       DB.candles = data.candles || [];
       if (!DB.candles.length) throw new Error('No hay velas disponibles.');
@@ -202,6 +206,17 @@
       setMessage('');
       renderIndicators();
       updateReadout(DB.candles[DB.candles.length - 1]);
+      if (DB.pendingPositionFocus && positionEntries.length) {
+        try {
+          const last = DB.candles.length - 1, maxBars = window.innerWidth < 700 ? 82 : 132;
+          let idx = DB.candles.findIndex((c) => c.time >= chartPositionTime(positionEntries[0].pos));
+          if (idx < 0 || last - idx > maxBars - 18) idx = last - (maxBars - 18);
+          const from = Math.max(0, Math.min(idx - 16, last - maxBars + 1));
+          DB.chart.timeScale().setVisibleLogicalRange({ from: from - 0.5, to: last + 9 });
+        } catch (_) { /* el gráfico conserva su rango visible */ }
+        DB.pendingPositionFocus = false;
+      }
+      updatePositionBanner(activeChartPositions());
       scheduleDraw();
     } catch (error) {
       if (seq !== DB.seq) return;
@@ -391,13 +406,99 @@
     }
     return '';
   }
+
+  /* ------------------------------------------------ operación abierta del bot */
+  function chartPositionSymbol(pos) {
+    let raw = String(pos && (pos.inst_id || pos.symbol) || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (raw.endsWith('SWAP')) raw = raw.slice(0, -4);
+    return raw;
+  }
+  function activeChartPositions() {
+    const out = [];
+    if (typeof state === 'undefined' || !state || !DB.symbol) return out;
+    const defs = [
+      { source: 'okxLive', venue: 'OKX Real', short: 'OKX REAL', kind: 'real', provider: 'okx', accent: '#ff8b9e' },
+      { source: 'okx', venue: 'OKX Demo', short: 'OKX DEMO', kind: 'demo', provider: 'okx', accent: '#5bd9f5' },
+      { source: 'testnet', venue: 'Binance BT', short: 'BINANCE BT', kind: 'bt', provider: 'binance', accent: '#f3c65e' },
+    ];
+    for (const def of defs) {
+      const bucket = state[def.source], pos = bucket && bucket.position;
+      if (!pos || chartPositionSymbol(pos) !== DB.symbol) continue;
+      if (![pos.entry_price, pos.stop_price, pos.take_price].every((v) => Number.isFinite(Number(v)))) continue;
+      out.push({ ...def, pos });
+    }
+    return out;
+  }
+  function chartPositionTime(pos) {
+    let t = Number(pos && (pos.signal_time || pos.opened_at) || 0);
+    if (t > 1e12) t /= 1000;
+    return t;
+  }
+  function drawPositionOverlay(item) {
+    const pos = item.pos, svg = $id('drawing-layer'); if (!svg) return '';
+    const entry = Number(pos.entry_price), stop = Number(pos.stop_price), take = Number(pos.take_price);
+    if (![entry, stop, take].every(Number.isFinite)) return '';
+    const ey = DB.candle.priceToCoordinate(entry), sy = DB.candle.priceToCoordinate(stop), ty = DB.candle.priceToCoordinate(take);
+    if (![ey, sy, ty].every((v) => v !== null && Number.isFinite(v))) return '';
+    const width = svg.clientWidth || 700, height = svg.clientHeight || 450, P = palette();
+    const right = Math.max(12, width - 4);
+    const t = chartPositionTime(pos); let anchor = null;
+    if (t > 0) { try { anchor = DB.chart.timeScale().timeToCoordinate(t); } catch (_) { anchor = null; } }
+    let left = anchor !== null && Number.isFinite(anchor) ? anchor : width * 0.24;
+    left = Math.max(2, Math.min(left, right - 110));
+    const riskTop = Math.min(ey, sy), riskH = Math.max(1, Math.abs(ey - sy));
+    const rewardTop = Math.min(ey, ty), rewardH = Math.max(1, Math.abs(ey - ty));
+    let out = '';
+    out += `<rect class="position-zone position-risk-zone" x="${left.toFixed(1)}" y="${riskTop.toFixed(1)}" width="${(right - left).toFixed(1)}" height="${riskH.toFixed(1)}" rx="2" fill="${P.measureDown}" opacity=".07"/>`;
+    out += `<rect class="position-zone position-reward-zone" x="${left.toFixed(1)}" y="${rewardTop.toFixed(1)}" width="${(right - left).toFixed(1)}" height="${rewardH.toFixed(1)}" rx="2" fill="${P.measureUp}" opacity=".065"/>`;
+    out += svgLine(left, ey, right, ey, item.accent, 'class="position-entry-line" stroke-width="1.35" opacity=".96"');
+    out += svgLine(left, sy, right, sy, P.measureDown, 'class="position-stop-line" stroke-width="1.2" stroke-dasharray="5 4"');
+    out += svgLine(left, ty, right, ty, P.measureUp, 'class="position-take-line" stroke-width="1.2" stroke-dasharray="5 4"');
+    out += `<circle class="position-entry-dot" cx="${left.toFixed(1)}" cy="${ey.toFixed(1)}" r="3.7" fill="${item.accent}" stroke="${P.measureBg}" stroke-width="1.4"/>`;
+    const labelW = Math.min(224, Math.max(176, width * 0.24)), labelX = Math.max(4, width - labelW - 4);
+    const labels = [
+      { y: ey, color: item.accent, text: `${item.short} · ENTRADA ${nfPrice(entry)}` },
+      { y: sy, color: P.measureDown, text: `SL ${nfPrice(stop)}` },
+      { y: ty, color: P.measureUp, text: `TP ${nfPrice(take)}` },
+    ].sort((a, b) => a.y - b.y);
+    const tops = labels.map((l) => Math.max(2, Math.min(height - 20, l.y - 22)));
+    for (let i = 1; i < tops.length; i += 1) if (tops[i] < tops[i - 1] + 20) tops[i] = tops[i - 1] + 20;
+    const maxTop = Math.max(2, height - 20);
+    if (tops[tops.length - 1] > maxTop) { tops[tops.length - 1] = maxTop; for (let i = tops.length - 2; i >= 0; i -= 1) if (tops[i] > tops[i + 1] - 20) tops[i] = tops[i + 1] - 20; }
+    labels.forEach((l, i) => {
+      const top = Math.max(1, tops[i]);
+      out += `<rect x="${labelX.toFixed(1)}" y="${top.toFixed(1)}" width="${labelW.toFixed(1)}" height="18" rx="4" fill="${P.measureBg}" opacity=".94" stroke="${l.color}" stroke-opacity=".38" stroke-width="1"/>`;
+      out += `<text class="position-label" x="${(width - 12).toFixed(1)}" y="${(top + 12.1).toFixed(1)}" text-anchor="end" fill="${l.color}">${l.text}</text>`;
+    });
+    return out;
+  }
+  function updatePositionBanner(positions = activeChartPositions()) {
+    const banner = $id('chart-position-banner'); if (!banner) return;
+    if (!positions.length) { banner.hidden = true; return; }
+    const primary = positions[0], pos = primary.pos;
+    banner.hidden = false; banner.className = `chart-position-banner ${primary.kind}`;
+    $id('cpb-title').textContent = `${primary.venue} · ${Number(pos.side) > 0 ? 'LARGO' : 'CORTO'} · ${DB.symbol}`;
+    $id('cpb-entry').textContent = nfPrice(pos.entry_price); $id('cpb-stop').textContent = nfPrice(pos.stop_price); $id('cpb-take').textContent = nfPrice(pos.take_price);
+    const extra = $id('cpb-extra'); extra.hidden = positions.length < 2; extra.textContent = positions.length > 1 ? `+${positions.length - 1} posición(es) más en el gráfico` : '';
+  }
+  function syncPosition() {
+    if (!DB.initialized) return;
+    const positions = activeChartPositions();
+    const signature = JSON.stringify(positions.map((x) => [x.source, x.pos.entry_price, x.pos.stop_price, x.pos.take_price, x.pos.signal_time || x.pos.opened_at]));
+    if (signature === DB.positionSig) return;
+    const hadPosition = !!DB.positionSig && DB.positionSig !== '[]';
+    DB.positionSig = signature; DB.pendingPositionFocus = positions.length > 0; updatePositionBanner(positions); scheduleDraw();
+    if (hadPosition || positions.length) refresh(true);
+  }
   function redrawDrawings() {
     const svg = $id('drawing-layer'); if (!svg || !DB.chart || !DB.candle) return;
     let html = '';
     for (const drawing of DB.drawings) html += drawShape(drawing.type, drawing.points, false);
     if (DB.tool === 'horizontal' && DB.pointer) html += drawShape('horizontal', [DB.pointer], true);
     if (DB.pending && DB.pointer && ['trend', 'rect', 'fib', 'measure'].includes(DB.tool)) html += drawShape(DB.tool, [DB.pending, DB.pointer], true);
-    svg.innerHTML = html;
+    let positionHtml = '';
+    for (const item of activeChartPositions()) positionHtml += drawPositionOverlay(item);
+    svg.innerHTML = positionHtml + html;
   }
 
   function setTool(tool) {
@@ -473,6 +574,8 @@
     for (const key of ['chart-o', 'chart-h', 'chart-l', 'chart-c', 'chart-change', 'chart-v']) $id(key).textContent = '—';
     setMessage(`Cargando ${symbol} · ${timeframe}…`); redrawDrawings();
     await refresh(true);
+    updatePositionBanner(activeChartPositions());
+    scheduleDraw();
   }
 
   function refreshTheme() {
@@ -495,5 +598,5 @@
     scheduleDraw();
   }
 
-  window.DesDiChart = { init, refresh, refreshTheme, pause, resume };
+  window.DesDiChart = { init, refresh, refreshTheme, pause, resume, syncPosition };
 })();

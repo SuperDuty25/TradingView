@@ -15,7 +15,7 @@ def png_size(path: Path) -> tuple[int, int]:
 
 def test_theme_shell_assets_and_toggle_controls(client):
     html = client.get("/").text
-    for expected in ['data-theme="dark"', 'id="btn-theme"', 'id="btn-theme-auth"', 'id="theme-color-meta"', 'href="/theme.css?v=0.11.3"', 'src="/theme-init.js?v=0.11.3"', 'id="favicon"']:
+    for expected in ['data-theme="dark"', 'id="btn-theme"', 'id="btn-theme-auth"', 'id="theme-color-meta"', 'href="/theme.css?v=0.12.0"', 'src="/theme-init.js?v=0.12.0"', 'id="favicon"']:
         assert expected in html
     assert html.count('class="logo-for-light"') == 3 and html.count('class="logo-for-dark"') == 3
     for path in ["/styles.css", "/theme.css", "/theme-init.js", "/brand/favicon-light.png", "/brand/favicon-dark.png", "/brand/desdibot-wordmark-light.png", "/brand/desdibot-wordmark-dark.png", "/favicon.ico"]:
@@ -26,15 +26,18 @@ def test_theme_shell_assets_and_toggle_controls(client):
     css = client.get("/theme.css").text
     assert 'html[data-theme="light"] .theme-toggle .sun' in css and 'html[data-theme="dark"] .theme-toggle .moon' in css
     assert 'html[data-theme="light"] .chart-panel' in css and 'html[data-theme="light"] .real-panel' in css
-    assert "const CACHE = 'desdibot-shell-v25'" in client.get("/sw.js").text
+    assert "const CACHE = 'desdibot-shell-v26'" in client.get("/sw.js").text
     # cache-busting de app.js y testnet.css explícitamente
-    assert 'src="/app.js?v=0.11.3"' in html and 'href="/testnet.css?v=0.11.3"' in html
+    assert 'src="/app.js?v=0.12.0"' in html and 'href="/testnet.css?v=0.12.0"' in html
     assert "ignoreSearch: true" in client.get("/sw.js").text
     # Regresión v0.4.1: una respuesta 401 tardía no reinicia el acceso ni borra lo escrito.
     app_js = client.get("/app.js").text
     assert "const alreadyAsking = state.authReady" in app_js and "if (!state.authReady) showAuth" in app_js
     chart_js = client.get("/chart.js").text
-    assert "window.DesDiChart = { init, refresh, refreshTheme, pause, resume }" in chart_js
+    assert "window.DesDiChart = { init, refresh, refreshTheme, pause, resume, syncPosition }" in chart_js
+    # overlay de posición abierta en el gráfico real
+    assert 'id="chart-position-banner"' in html and 'function drawPositionOverlay' in chart_js and 'function activeChartPositions' in chart_js
+    assert "provider=" in chart_js and "setVisibleLogicalRange" in chart_js
     assert "if (!$id('auth-screen').hidden) return;" in chart_js
 
 

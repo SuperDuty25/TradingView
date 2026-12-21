@@ -135,11 +135,12 @@ def _chart_from_okx(symbol: str, interval: str, limit: int, timeout: int) -> lis
     return candles
 
 
-def fetch_chart(symbol: str, interval: str, limit: int = 500, timeout: int = 10) -> list[dict[str, Any]]:
-    """Velas OHLCV para el gráfico. En nube usar SMC_CHART_PROVIDER=okx; en local 'auto' prefiere Binance."""
+def fetch_chart(symbol: str, interval: str, limit: int = 500, timeout: int = 10, provider: str | None = None) -> list[dict[str, Any]]:
+    """Velas OHLCV para el gráfico. `provider` explícito alinea los niveles de una posición abierta."""
     if symbol not in ("BTCUSDT", "ETHUSDT"): raise MarketError("Símbolo de gráfico no admitido.")
     if interval not in ("1m", "5m", "15m", "1h", "4h", "1d") or interval not in INTERVALS: raise MarketError("Intervalo de gráfico no admitido.")
-    limit = max(50, min(int(limit), 1000)); provider = os.environ.get("SMC_CHART_PROVIDER", "auto").strip().lower()
+    limit = max(50, min(int(limit), 1000)); provider = (provider if provider is not None else os.environ.get("SMC_CHART_PROVIDER", "auto")).strip().lower()
+    if provider not in ("okx", "binance", "auto"): raise MarketError("Proveedor de gráfico no admitido.")
     if provider == "okx": return _chart_from_okx(symbol, interval, limit, timeout)
     if provider == "binance":
         try: return _chart_from_binance(symbol, interval, limit, timeout)

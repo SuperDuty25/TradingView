@@ -1427,4 +1427,5 @@ function renderOverview() {
   else if (demoActive) { $('top-mode-label').textContent = 'OKX'; $('btn-mode-top').classList.add('testnet-active'); $('sidebar-mode-label').textContent = 'OKX · DEMO'; }
   else if (btActive) { $('top-mode-label').textContent = 'TESTNET'; $('btn-mode-top').classList.add('testnet-active'); $('sidebar-mode-label').textContent = 'BINANCE · BT'; }
   else { $('top-mode-label').textContent = 'PANEL'; $('btn-mode-top').classList.remove('testnet-active'); $('sidebar-mode-label').textContent = 'MULTICUENTA'; }
+  if (window.DesDiChart && window.DesDiChart.syncPosition) window.DesDiChart.syncPosition();
 }

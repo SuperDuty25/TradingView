@@ -9,13 +9,13 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" id="favicon" type="image/png" href="/brand/favicon-light.png">
   <link rel="apple-touch-icon" href="/icons/icon-180.png">
-  <script src="/theme-init.js?v=0.11.3"></script>
-  <link rel="stylesheet" href="/styles.css?v=0.11.3">
-  <link rel="stylesheet" href="/theme.css?v=0.11.3">
-  <link rel="stylesheet" href="/testnet.css?v=0.11.3">
+  <script src="/theme-init.js?v=0.12.0"></script>
+  <link rel="stylesheet" href="/styles.css?v=0.12.0">
+  <link rel="stylesheet" href="/theme.css?v=0.12.0">
+  <link rel="stylesheet" href="/testnet.css?v=0.12.0">
   <script src="/vendor/lightweight-charts.js" defer></script>
-  <script src="/chart.js?v=0.11.3" defer></script>
-  <script src="/app.js?v=0.11.3" defer></script>
+  <script src="/chart.js?v=0.12.0" defer></script>
+  <script src="/app.js?v=0.12.0" defer></script>
 </head>
 <body>
   <noscript>Necesitas JavaScript para usar este panel.</noscript>
@@ -114,7 +114,7 @@
         <div class="local-status"><span class="pulse-dot" id="sidebar-feed-dot"></span><div><strong id="sidebar-feed-label">Conectando…</strong><span>Binance USDⓈ-M · público</span></div></div>
         <button id="btn-install" class="text-btn accent" type="button" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M8 11l4 4 4-4M5 19h14"/></svg> Instalar como app</button>
         <button id="btn-logout" class="text-btn" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"/></svg> Cerrar sesión</button>
-        <span class="version-line" id="sidebar-version">DesDiBot · v0.11.3</span>
+        <span class="version-line" id="sidebar-version">DesDiBot · v0.12.0</span>
       </div>
     </aside>
 
@@ -336,6 +336,7 @@
               <span class="chart-legend-symbol" id="chart-legend-symbol">BTCUSDT · 15m</span>
               <span><i>O</i><b id="chart-o">—</b></span><span><i>H</i><b id="chart-h">—</b></span><span><i>L</i><b id="chart-l">—</b></span><span><i>C</i><b id="chart-c">—</b></span><span><i>Var.</i><b id="chart-change">—</b></span><span class="readout-volume"><i>Vol</i><b id="chart-v">—</b></span>
             </div>
+            <div id="chart-position-banner" class="chart-position-banner" hidden aria-live="polite"><span class="cpb-kicker"><i></i> OPERACIÓN EN CURSO</span><strong id="cpb-title">—</strong><span>ENTRADA <b id="cpb-entry">—</b></span><span class="cpb-risk">SL <b id="cpb-stop">—</b></span><span class="cpb-reward">TP <b id="cpb-take">—</b></span><span class="cpb-zone"><i class="cpb-risk-dot"></i>RIESGO <i class="cpb-reward-dot"></i>BENEFICIO</span><span class="cpb-extra" id="cpb-extra" hidden></span></div>
             <div class="chart-stage" id="chart-stage">
               <div id="price-chart" class="price-chart"></div>
               <svg id="drawing-layer" class="drawing-layer" aria-hidden="true"></svg>

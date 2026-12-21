@@ -334,3 +334,26 @@ html[data-theme="light"] .ov-logo.okx { color:#081a14; }
 .ov-edit-btn:focus-visible { outline:2px solid var(--mint); outline-offset:2px; }
 html[data-theme="light"] .ov-edit-btn { color:#056b59; }
 @media (max-width:700px) { .ov-edit-btn { width:100%; justify-content:center; padding:11px 12px; } }
+/* Operación en curso · overlay del gráfico real */
+.chart-position-banner { display:flex; flex-wrap:wrap; align-items:center; gap:6px 13px; margin:8px 16px 3px; padding:9px 12px; border:1px solid rgba(102,239,209,.26); border-left:3px solid var(--cpb-accent,#59d9f5); border-radius:9px; background:linear-gradient(90deg,color-mix(in srgb,var(--cpb-accent,#59d9f5) 10%,transparent),transparent 70%),var(--panel-2); color:var(--muted); font-size:10px; line-height:1.45; }
+.chart-position-banner[hidden] { display:none !important; }
+.chart-position-banner.real { --cpb-accent:#ff8194; border-color:rgba(255,129,148,.34); background:linear-gradient(90deg,rgba(255,129,148,.11),transparent 70%),var(--panel-2); }
+.chart-position-banner.demo { --cpb-accent:#58dbf6; }
+.chart-position-banner.bt { --cpb-accent:#f3c65e; border-color:rgba(243,198,94,.29); background:linear-gradient(90deg,rgba(243,198,94,.09),transparent 70%),var(--panel-2); }
+.chart-position-banner .cpb-kicker { display:inline-flex; align-items:center; gap:6px; color:var(--cpb-accent); font:800 8px var(--mono); letter-spacing:.09em; white-space:nowrap; }
+.chart-position-banner .cpb-kicker i { width:6px; height:6px; border-radius:50%; background:var(--cpb-accent); box-shadow:0 0 0 3px color-mix(in srgb,var(--cpb-accent) 16%,transparent); animation:cpbPulse 1.8s ease-in-out infinite; }
+@keyframes cpbPulse { 0%,100% { opacity:.45; } 50% { opacity:1; } }
+.chart-position-banner strong { color:var(--text); font-size:11px; font-weight:750; letter-spacing:.01em; }
+.chart-position-banner > span { white-space:nowrap; font-size:9px; letter-spacing:.02em; }
+.chart-position-banner > span b { color:var(--text); font:600 10px var(--mono); }
+.chart-position-banner .cpb-risk b { color:#ff8d9c; }
+.chart-position-banner .cpb-reward b { color:#58e6be; }
+.chart-position-banner .cpb-zone { display:inline-flex; align-items:center; gap:4px; margin-left:auto; color:var(--faint); font-size:8px; letter-spacing:.06em; }
+.chart-position-banner .cpb-zone i { display:inline-block; width:7px; height:7px; border-radius:2px; margin-left:5px; }
+.chart-position-banner .cpb-risk-dot { background:rgba(255,127,141,.32); border:1px solid rgba(255,127,141,.65); }
+.chart-position-banner .cpb-reward-dot { background:rgba(53,214,164,.28); border:1px solid rgba(53,214,164,.62); }
+.chart-position-banner .cpb-extra { color:var(--cpb-accent); font-weight:700; }
+.drawing-layer text.position-label { font-family:var(--mono); font-size:9px; font-weight:600; stroke:none; }
+html[data-theme="light"] .drawing-layer text.position-label { stroke:none; }
+@media (max-width:700px) { .chart-position-banner { margin:7px 10px 3px; padding:8px 10px; gap:5px 10px; } .chart-position-banner .cpb-zone { width:100%; margin-left:0; } }
+@media (prefers-reduced-motion:reduce) { .chart-position-banner .cpb-kicker i { animation:none; } }
