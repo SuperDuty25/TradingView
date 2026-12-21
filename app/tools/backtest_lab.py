@@ -38,9 +38,28 @@ def run(data, changes: dict[str, Any] | None = None, *, base: dict[str, Any] | N
     sb.a_4h = aggregate_from_arrays
     cfg["desde_ms"], cfg["hasta_ms"] = since_ms, until_ms
     trades, diag = sb.backtest(data, cfg)
+    # OKX paga taker en el OCO TP a mercado (tpOrdPx=-1). El motor original solo aplica el
+    # deslizamiento al SL/entrada/tiempo; añadimos aquí el mismo tick adverso al TP.
+    _apply_tp_exit_slippage(trades, cfg)
     stats = sb.stats(trades, cfg["capital"])
     sig_in = sum(1 for s in [] )  # documental: las operaciones cerradas son trades
     return {"cfg": cfg, "trades": trades, "stats": stats, "diag": diag}
+
+
+def _apply_tp_exit_slippage(trades, cfg):
+    """Recalcula TP como salida a mercado: precio adverso y comisión sobre el nuevo nocional."""
+    slip = float(cfg["slipTicks"]) * float(cfg["tick"]); com = float(cfg["comision"]) / 100.0
+    if slip <= 0: return
+    for tr in trades:
+        if tr.get("motivo") != "TP": continue
+        pnl_old, r_old = float(tr["pnl"]), float(tr["R"])
+        if pnl_old == 0 or r_old == 0: continue
+        risk_usd = pnl_old / r_old
+        px = float(tr["sal"]) - slip * int(tr["dir"])
+        qty, ent, direction = float(tr["qty"]), float(tr["ent"]), int(tr["dir"])
+        pnl_new = (px - ent) * qty * direction - (ent + px) * qty * com
+        tr["sal"] = px; tr["pnl"] = pnl_new; tr["R"] = pnl_new / risk_usd
+
 
 def summary(res, days: float) -> dict[str, Any]:
     s = res["stats"]; n = s.get("n", 0)

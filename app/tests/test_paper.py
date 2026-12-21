@@ -52,12 +52,12 @@ def test_long_risk_sizing_snapshot_edit_and_stop_loss(tmp_path):
     s.start_bot()
     pos = open_at(s, sig())
     assert pos["qty"] == pytest.approx(2.0)  # riesgo 2 USD / 1 USD por unidad; tope 5x da 10
-    assert pos["entry_price"] == pytest.approx(100.02)  # 2 ticks adversos
+    assert pos["entry_price"] == pytest.approx(100.10)  # 1 tick adverso de 0,1 USDT
     assert pos["stop_price"] == pytest.approx(99.0) and pos["take_price"] == pytest.approx(103.0)
     snap_open = s.snapshot()
     assert snap_open["account"]["realized_pnl"] == pytest.approx(0.0)
     assert snap_open["account"]["fees_paid"] > 0
-    assert snap_open["account"]["unrealized_pnl"] == pytest.approx((100.0 - 100.02) * 2.0)
+    assert snap_open["account"]["unrealized_pnl"] == pytest.approx((100.0 - 100.10) * 2.0)
     version_before = pos["config_version"]
     # Un cambio guardado mientras hay posición no toca su snapshot ni su stop.
     import asyncio
@@ -70,13 +70,13 @@ def test_long_risk_sizing_snapshot_edit_and_stop_loss(tmp_path):
     assert s.position is None
     trade = s.store.trades()[0]
     assert trade["reason"] == "SL" and trade["side"] == 1
-    assert trade["exit_price"] == pytest.approx(98.98)
-    assert trade["gross_pnl"] == pytest.approx(-2.08)
-    assert trade["fees"] == pytest.approx(0.10002 + 0.09898)
-    assert trade["pnl"] == pytest.approx(-2.279)
-    assert trade["r_multiple"] == pytest.approx(-2.279 / (2 * 1.0))
+    assert trade["exit_price"] == pytest.approx(98.90)
+    assert trade["gross_pnl"] == pytest.approx(-2.40)
+    assert trade["fees"] == pytest.approx(0.10010 + 0.09890)
+    assert trade["pnl"] == pytest.approx(-2.599)
+    assert trade["r_multiple"] == pytest.approx(-2.599 / (2 * 1.0))
     assert json.loads(trade["config_json"])["riesgoPct"] == 1.0
-    assert s.store.account()["balance"] == pytest.approx(197.721)
+    assert s.store.account()["balance"] == pytest.approx(197.401)
     # La orden siguiente (si se abre) usaría la versión nueva; la posición actual ya no existe.
     assert s.snapshot()["bot"]["status"] == "running_flat"
     s.store.close()
@@ -94,7 +94,7 @@ def test_long_take_profit_and_short_take_profit(tmp_path):
     s2 = make_service(tmp_path / "short")
     s2.market["price"] = 100.0
     pos = open_at(s2, sig(side=-1, risk=1.0, sl=101.0, tp=98.0))
-    assert pos["entry_price"] == pytest.approx(99.98) and pos["qty"] == pytest.approx(2.0)
+    assert pos["entry_price"] == pytest.approx(99.90) and pos["qty"] == pytest.approx(2.0)
     s2.market["price"] = 98.0
     s2._process_tick(98.0, now_ms())
     tt = s2.store.trades()[0]
@@ -120,7 +120,7 @@ def test_break_even_updates_only_after_winning_bar_and_keeps_existing_stop(tmp_p
     s.store.save_position(pos)
     s._handle_closed_bar(Bar(s.last_closed_ts + 1, 101, 101.1, 100.5, 100.8))
     assert s.position["be_moved"] is True
-    assert s.position["stop_price"] == pytest.approx(100.12)  # entrada real 100.02 + 0.1R de colchón
+    assert s.position["stop_price"] == pytest.approx(100.20)  # entrada real 100.10 + 0.1R de colchón
     # El stop BE se llena con slippage adverso y se etiqueta BE, no SL.
     s._process_tick(100.11, now_ms() + 10)
     assert s.store.trades()[0]["reason"] == "BE"
@@ -135,7 +135,7 @@ def test_time_exit_and_direction_gate_with_mocked_signal(tmp_path):
     s.store.save_position(s.position)
     s._process_tick(100.5, now_ms())
     tr = s.store.trades()[0]
-    assert tr["reason"] == "Tiempo máx." and tr["exit_price"] == pytest.approx(100.48)
+    assert tr["reason"] == "Tiempo máx." and tr["exit_price"] == pytest.approx(100.40)
     s2 = make_service(tmp_path / "gate")
     s2.history = [Bar(s2.last_closed_ts or 1, 100, 100, 100, 100)]
     bar = Bar(s2.last_closed_ts + 1, 100, 101, 99, 100)

@@ -79,7 +79,7 @@ def run_backtest(payload: dict[str, Any]) -> dict[str, Any]:
         out_trades = []
         for tr in result["trades"][-100:]:
             x = dict(tr); x["entry_time"] = datetime.fromtimestamp(x.pop("t_ent")/1000, timezone.utc).isoformat(); x["exit_time"] = datetime.fromtimestamp(x.pop("t_sal")/1000, timezone.utc).isoformat(); x["side_label"] = "LARGO" if x["dir"] > 0 else "CORTO"; x["pnl"] = round(x["pnl"], 2); x["R"] = round(x["R"], 3); out_trades.append(x)
-        return _json_safe({"dataset": meta, "from": datetime.fromtimestamp(desde/1000, timezone.utc).date().isoformat(), "to": datetime.fromtimestamp((hasta-1)/1000, timezone.utc).date().isoformat(), "params": clean, "stats": stats, "trades": out_trades, "trades_total": n, "notice": "Backtest sobre datos históricos spot; no garantiza resultados futuros ni equivale a OKX SWAP. Incluye comisión y deslizamiento configurados."})
+        return _json_safe({"dataset": meta, "from": datetime.fromtimestamp(desde/1000, timezone.utc).date().isoformat(), "to": datetime.fromtimestamp((hasta-1)/1000, timezone.utc).date().isoformat(), "params": clean, "stats": stats, "trades": out_trades, "trades_total": n, "notice": "Backtest sobre velas históricas spot de Binance como proxy; no equivale a OKX SWAP ni garantiza resultados futuros. Costes aplicados: tarifa taker 0,05 % por lado (OKX Demo verificada), tick 0,1 USDT y 1 tick adverso por lado en entrada y salidas a mercado, incluido el TP del OCO. El spread real varía y el funding no está incluido."})
     except ServiceError: raise
     except Exception as exc:
         msg = str(exc)
