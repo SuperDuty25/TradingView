@@ -15,7 +15,7 @@ def png_size(path: Path) -> tuple[int, int]:
 
 def test_theme_shell_assets_and_toggle_controls(client):
     html = client.get("/").text
-    for expected in ['data-theme="dark"', 'id="btn-theme"', 'id="btn-theme-auth"', 'id="theme-color-meta"', 'href="/theme.css?v=0.13.4"', 'src="/theme-init.js?v=0.13.4"', 'id="favicon"']:
+    for expected in ['data-theme="dark"', 'id="btn-theme"', 'id="btn-theme-auth"', 'id="theme-color-meta"', 'href="/theme.css?v=0.13.5"', 'src="/theme-init.js?v=0.13.5"', 'id="favicon"']:
         assert expected in html
     assert html.count('class="logo-for-light"') == 3 and html.count('class="logo-for-dark"') == 3
     for path in ["/styles.css", "/theme.css", "/theme-init.js", "/brand/favicon-light.png", "/brand/favicon-dark.png", "/brand/desdibot-wordmark-light.png", "/brand/desdibot-wordmark-dark.png", "/favicon.ico"]:
@@ -26,9 +26,9 @@ def test_theme_shell_assets_and_toggle_controls(client):
     css = client.get("/theme.css").text
     assert 'html[data-theme="light"] .theme-toggle .sun' in css and 'html[data-theme="dark"] .theme-toggle .moon' in css
     assert 'html[data-theme="light"] .chart-panel' in css and 'html[data-theme="light"] .real-panel' in css
-    assert "const CACHE = 'desdibot-shell-v33'" in client.get("/sw.js").text
+    assert "const CACHE = 'desdibot-shell-v34'" in client.get("/sw.js").text
     # cache-busting de app.js y testnet.css explícitamente
-    assert 'src="/app.js?v=0.13.4"' in html and 'href="/testnet.css?v=0.13.4"' in html
+    assert 'src="/app.js?v=0.13.5"' in html and 'href="/testnet.css?v=0.13.5"' in html
     assert "ignoreSearch: true" in client.get("/sw.js").text
     # Regresión v0.4.1: una respuesta 401 tardía no reinicia el acceso ni borra lo escrito.
     app_js = client.get("/app.js").text
@@ -47,6 +47,13 @@ def test_theme_shell_assets_and_toggle_controls(client):
     # menú superior de panel y cuentas
     assert 'id="panel-menu"' in html and 'id="btn-mode-top"' in html and 'function closePanelMenu' in app_js
     for venue in ['okx-demo', 'okx-real', 'binance-bt', 'binance-real']: assert f'data-venue="{venue}"' in html
+    # v0.13.5: el chip superior muestra la sección actual; no es un estado fijo «PANEL».
+    assert 'id="top-mode-label">RESUMEN</span>' in html
+    assert 'aria-label="Estás en Resumen. Abrir menú de panel y cuentas"' in html
+    assert "const TOP_MENU_SECTIONS = { dashboard: 'Resumen', config: 'Parámetros', activity: 'Actividad', backtest: 'Backtest', okx: 'OKX', testnet: 'Binance' };" in app_js
+    assert "function syncTopMenuLabel()" in app_js and "state.view = view;\n  syncTopMenuLabel();" in app_js
+    # Solo syncTopMenuLabel accede al texto; los refrescos de estado no lo pisan con «PANEL».
+    assert app_js.count("$('top-mode-label')") == 1
     assert '/brand/exchanges/okx.svg' in client.get("/sw.js").text
     # vista real Binance con confirmación y paneles separados
     assert 'id="bnbl-dashboard"' in html and 'id="bnbl-connect-form"' in html and 'id="bnbl-logs"' in html

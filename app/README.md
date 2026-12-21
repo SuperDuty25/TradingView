@@ -1,6 +1,6 @@
 # DesDiBot · MVP de trading y análisis local
 
-**Versión 0.13.4 · menú móvil con safe-area iPhone y feed público con fallback OKX y avisos sin spam · interfaz de 6 pestañas, overlay de posición, nomenclatura coherente y ejecutores reales OKX/Binance con confirmación**
+**Versión 0.13.5 · chip superior con la sección actual y menú de panel y cuentas · interfaz de 6 pestañas, safe-area iPhone, overlay de posición, feed público OKX con fallback, nomenclatura coherente y ejecutores reales OKX/Binance con confirmación**
 
 DesDiBot es una PWA instalable para configurar, iniciar, detener y observar el bot desde escritorio o móvil, con un gráfico de velas profesional, indicadores y herramientas de dibujo. El backend vive en tu computadora; los precios del gráfico y del feed son públicos de **Binance USDⓈ-M perpetuos**, pero las órdenes, comisiones, saldo y resultado son **simulados en Demo**.
 

@@ -278,7 +278,7 @@ function renderChrome(data) {
   }
   const sideDot = $('sidebar-feed-dot'); sideDot.classList.toggle('warn', !live && !!market.connecting); sideDot.classList.toggle('off', !live && !market.connecting);
   $('top-symbol').textContent = market.symbol; $('top-price').textContent = fmtPrice(market.price);
-  if (!(state.okx && (state.okx.enabled || state.okx.position)) && !(state.okxLive && (state.okxLive.enabled || state.okxLive.position)) && !(state.testnet && state.testnet.enabled && state.provider === 'binance')) { $('top-mode-label').textContent = 'PANEL'; $('sidebar-mode-label').textContent = 'MULTICUENTA'; }
+  if (!(state.okx && (state.okx.enabled || state.okx.position)) && !(state.okxLive && (state.okxLive.enabled || state.okxLive.position)) && !(state.testnet && state.testnet.enabled && state.provider === 'binance')) { $('sidebar-mode-label').textContent = 'MULTICUENTA'; }
   renderOverview();
 }
 
@@ -678,10 +678,23 @@ async function loadActivity() {
   finally { activityLoading = false; $('btn-refresh-activity').disabled = false; }
 }
 
+const TOP_MENU_SECTIONS = { dashboard: 'Resumen', config: 'Parámetros', activity: 'Actividad', backtest: 'Backtest', okx: 'OKX', testnet: 'Binance' };
+
+function syncTopMenuLabel() {
+  const label = $('top-mode-label'), button = $('btn-mode-top');
+  if (!label || !button) return;
+  const section = TOP_MENU_SECTIONS[state.view] || 'Resumen';
+  const description = `Estás en ${section}. Abrir menú de panel y cuentas`;
+  label.textContent = section.toUpperCase();
+  button.title = description;
+  button.setAttribute('aria-label', description);
+}
+
 function setView(view, updateHash = true) {
   if (view === 'okx-live') view = 'okx';
   if (!['dashboard', 'config', 'activity', 'backtest', 'okx', 'testnet'].includes(view)) view = 'dashboard';
   state.view = view;
+  syncTopMenuLabel();
   for (const name of ['dashboard', 'config', 'activity', 'backtest', 'okx', 'testnet']) $('view-' + name).hidden = name !== view;
   for (const button of document.querySelectorAll('.nav-item')) {
     const active = button.dataset.view === view; button.classList.toggle('active', active);
@@ -890,7 +903,7 @@ function renderTestnet() {
   const binPaused = state.provider !== 'binance';
   $('binance-paused-note').hidden = !binPaused;
   if (binPaused) { $('btn-tn-start').disabled = true; $('btn-tn-stop').disabled = true; }
-  if (!okxActive) { $('top-mode-label').textContent = active && !binPaused ? 'TESTNET' : 'PANEL'; $('btn-mode-top').classList.toggle('testnet-active', active && !binPaused); $('sidebar-mode-label').textContent = active && !binPaused ? 'BINANCE · BT' : 'MULTICUENTA'; }
+  if (!okxActive) { $('btn-mode-top').classList.toggle('testnet-active', active && !binPaused); $('sidebar-mode-label').textContent = active && !binPaused ? 'BINANCE · BT' : 'MULTICUENTA'; }
   if (!connected) return;
   const acct = d.account || {}, s = acct.summary || {}, exch = acct.positions || [], p = d.position, risk = d.risk || {};
   $('tn-key-hint').textContent = d.api_key_hint || '—'; $('tn-verified-at').textContent = fmtTime(d.verified_at);
@@ -1055,9 +1068,9 @@ function renderOkx() {
   $('okx-phase-pill').className = `testnet-phase ${d.blocked_reason ? 'pill-blocked' : connected ? 'pill-connected' : 'pill-disconnected'}`;
   $('okx-phase-label').textContent = d.phase_label || (connected ? 'OKX conectado' : 'Sin conectar');
   const binActive = !!(state.testnet && (state.testnet.enabled || state.testnet.position) && state.provider === 'binance');
-  if (state.okxLive && (state.okxLive.enabled || state.okxLive.position)) { $('top-mode-label').textContent = 'REAL'; $('btn-mode-top').classList.add('testnet-active'); $('sidebar-mode-label').textContent = 'OKX · REAL'; } else if (active) { $('top-mode-label').textContent = 'OKX'; $('btn-mode-top').classList.add('testnet-active'); $('sidebar-mode-label').textContent = 'OKX · DEMO'; }
-  else if (binActive) { $('top-mode-label').textContent = 'TESTNET'; $('btn-mode-top').classList.add('testnet-active'); $('sidebar-mode-label').textContent = 'TESTNET · PRUEBA'; }
-  else { $('top-mode-label').textContent = 'PANEL'; $('btn-mode-top').classList.remove('testnet-active'); $('sidebar-mode-label').textContent = 'MULTICUENTA'; }
+  if (state.okxLive && (state.okxLive.enabled || state.okxLive.position)) { $('btn-mode-top').classList.add('testnet-active'); $('sidebar-mode-label').textContent = 'OKX · REAL'; } else if (active) { $('btn-mode-top').classList.add('testnet-active'); $('sidebar-mode-label').textContent = 'OKX · DEMO'; }
+  else if (binActive) { $('btn-mode-top').classList.add('testnet-active'); $('sidebar-mode-label').textContent = 'TESTNET · PRUEBA'; }
+  else { $('btn-mode-top').classList.remove('testnet-active'); $('sidebar-mode-label').textContent = 'MULTICUENTA'; }
   if (!connected) return;
   const acct = d.account || {}, s = acct.summary || {}, exch = acct.positions || [], p = d.position, risk = d.risk || {};
   $('okx-key-hint').textContent = d.api_key_hint || '—'; $('okx-verified-at').textContent = fmtTime(d.verified_at);
@@ -1299,7 +1312,7 @@ function renderOkxLive() {
   $('okxl-disconnected').hidden = connected; $('okxl-dashboard').hidden = !connected; $('okxl-nav-dot').hidden = !(d.enabled || p);
   $('okxl-phase-pill').className = 'testnet-phase ' + (d.blocked_reason ? 'pill-blocked' : connected ? 'pill-connected' : '');
   $('okxl-phase-label').textContent = d.phase_label || (connected ? 'OKX real conectado' : 'Sin conectar');
-  if (d.enabled || p) { $('top-mode-label').textContent = 'REAL'; $('btn-mode-top').classList.add('testnet-active'); $('sidebar-mode-label').textContent = 'OKX · REAL'; }
+  if (d.enabled || p) { $('btn-mode-top').classList.add('testnet-active'); $('sidebar-mode-label').textContent = 'OKX · REAL'; }
   if (!connected) return;
   const acct = d.account || {}, s = acct.summary || {}, risk = d.risk || {};
   $('okxl-key-hint').textContent = d.api_key_hint || '—'; $('okxl-verified-at').textContent = fmtTime(d.verified_at); $('okxl-fetched-at').textContent = acct.fetched_at ? `Leído ${fmtTime(acct.fetched_at)}` : 'Sin lectura';
@@ -1433,12 +1446,12 @@ function renderOverview() {
     { goto:'testnet', venue:'binance-real', tone:'real', logo:'binance', kicker:'BINANCE · CUENTA REAL', title:'Binance - Cuenta Real', status: n.connected ? (n.phase_label || 'Conectada') : 'No conectada', sub: n.connected ? `Saldo real ${fmtUsdt(binanceLiveBal)} USDT · riesgo real habilitado solo al armar` : 'Fondea tu cuenta de Futuros y conecta una API real con trading cuando lo decidas.', action:'Abrir Binance - Cuenta Real →' },
   ];
   $('ov-accounts').innerHTML = cards.map((x) => `<button type="button" class="ov-venue ${x.tone}" data-goto="${x.goto}" data-venue="${x.venue}"><div class="ov-venue-top"><span class="ov-logo ${x.logo}">${ovLogoSvg(x.logo)}</span><span class="ov-venue-state">${escapeHtml(x.status)}</span></div><span class="ov-venue-kicker">${x.kicker}</span><strong>${x.title}</strong><p>${escapeHtml(x.sub)}</p><span class="ov-venue-link">${x.action}</span></button>`).join('');
-  if (okxRealActive && binanceRealActive) { $('top-mode-label').textContent = 'REAL ×2'; $('btn-mode-top').classList.add('testnet-active'); $('sidebar-mode-label').textContent = '2 CUENTAS REALES'; }
-  else if (binanceRealActive) { $('top-mode-label').textContent = 'REAL'; $('btn-mode-top').classList.add('testnet-active'); $('sidebar-mode-label').textContent = 'BINANCE · REAL'; }
-  else if (okxRealActive) { $('top-mode-label').textContent = 'REAL'; $('btn-mode-top').classList.add('testnet-active'); $('sidebar-mode-label').textContent = 'OKX · REAL'; }
-  else if (demoActive) { $('top-mode-label').textContent = 'OKX'; $('btn-mode-top').classList.add('testnet-active'); $('sidebar-mode-label').textContent = 'OKX · DEMO'; }
-  else if (btActive) { $('top-mode-label').textContent = 'TESTNET'; $('btn-mode-top').classList.add('testnet-active'); $('sidebar-mode-label').textContent = 'BINANCE · BT'; }
-  else { $('top-mode-label').textContent = 'PANEL'; $('btn-mode-top').classList.remove('testnet-active'); $('sidebar-mode-label').textContent = 'MULTICUENTA'; }
+  if (okxRealActive && binanceRealActive) { $('btn-mode-top').classList.add('testnet-active'); $('sidebar-mode-label').textContent = '2 CUENTAS REALES'; }
+  else if (binanceRealActive) { $('btn-mode-top').classList.add('testnet-active'); $('sidebar-mode-label').textContent = 'BINANCE · REAL'; }
+  else if (okxRealActive) { $('btn-mode-top').classList.add('testnet-active'); $('sidebar-mode-label').textContent = 'OKX · REAL'; }
+  else if (demoActive) { $('btn-mode-top').classList.add('testnet-active'); $('sidebar-mode-label').textContent = 'OKX · DEMO'; }
+  else if (btActive) { $('btn-mode-top').classList.add('testnet-active'); $('sidebar-mode-label').textContent = 'BINANCE · BT'; }
+  else { $('btn-mode-top').classList.remove('testnet-active'); $('sidebar-mode-label').textContent = 'MULTICUENTA'; }
   if (window.DesDiChart && window.DesDiChart.syncPosition) window.DesDiChart.syncPosition();
 }
 /* ------------------------------------------------ BINANCE USDⓈ-M · CUENTA REAL */
