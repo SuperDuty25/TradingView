@@ -51,10 +51,10 @@ CREATE INDEX IF NOT EXISTS idx_binance_live_trades_exit ON binance_live_trades(e
 
 def _live_message(message: str) -> str:
     for source, target in (
-        ("Binance Futures Testnet", "Binance USDⓈ-M · Cuenta Real"),
-        ("Binance Testnet", "Binance Real"),
-        ("Testnet", "Binance Real"),
-        ("TESTNET", "BINANCE REAL"),
+        ("Binance Futures Testnet", "Binance - Cuenta Real"),
+        ("Binance Testnet", "Binance - Cuenta Real"),
+        ("Testnet", "Binance - Cuenta Real"),
+        ("TESTNET", "BINANCE - CUENTA REAL"),
         ("testnet", "binance real"),
     ):
         message = message.replace(source, target)
@@ -75,7 +75,7 @@ class BinanceLiveClient(BinanceTestnetClient):
         self.user_agent = "DesDiBot-binance-live/1.0"
         self._time_offset: int | None = None
         self._exchange_info: dict[str, Any] | None = None
-        self.venue_label = "Binance real"
+        self.venue_label = "Binance - Cuenta Real"
 
     def _raw(self, method: str, path: str, query: str = "", *, body: str | None = None, signed: bool = False, mutating: bool = False) -> Any:
         try:
@@ -238,11 +238,11 @@ class BinanceLiveTradingService(TestnetTradingService):
     @staticmethod
     def _human(message: str) -> str:
         for source, target in (
-            ("Binance Futures Testnet", "Binance USDⓈ-M · Cuenta Real"),
-            ("Binance Testnet", "Binance Real"),
+            ("Binance Futures Testnet", "Binance - Cuenta Real"),
+            ("Binance Testnet", "Binance - Cuenta Real"),
             ("Obtén fondos del faucet de Testnet", "Fondea tu cuenta real de Binance"),
-            ("TESTNET", "BINANCE REAL"),
-            ("Testnet", "Binance Real"),
+            ("TESTNET", "BINANCE - CUENTA REAL"),
+            ("Testnet", "Binance - Cuenta Real"),
             ("testnet", "binance real"),
             ("SOLO CUENTA DE PRUEBA", "CUENTA REAL"),
             ("dinero ficticio", "dinero real"),
@@ -352,9 +352,9 @@ class BinanceLiveTradingService(TestnetTradingService):
     def status(self) -> dict[str, Any]:
         data = super().status()
         data["provider"] = "binance_live"
-        data["provider_label"] = "Binance USDⓈ-M · Cuenta Real · DINERO REAL"
-        data["phase_label"] = str(data.get("phase_label") or "").replace("TESTNET", "BINANCE REAL").replace("Testnet", "Binance Real")
-        data["execution"] = {"venue": "Binance USDⓈ-M · Cuenta Real · DINERO REAL", "money": "real", "max_positions": 1, "break_even_supported": False, "uses_testnet_market_data": False}
+        data["provider_label"] = "Binance - Cuenta Real · DINERO REAL"
+        data["phase_label"] = str(data.get("phase_label") or "").replace("Binance - Testnet", "Binance - Cuenta Real")
+        data["execution"] = {"venue": "Binance - Cuenta Real · USDⓈ-M", "money": "real", "max_positions": 1, "break_even_supported": False, "uses_testnet_market_data": False}
         data["notice"] = "CUENTA REAL BINANCE: las entradas y salidas usan DINERO REAL. Solo opera en modo de posición unilateral, margen cruzado y con SL/TP closePosition confirmados. Puedes tener pérdidas y comisiones reales. No incluye retiros."
         data["requires_manual_start"] = True
         return data

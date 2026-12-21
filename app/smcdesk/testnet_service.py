@@ -546,15 +546,15 @@ class TestnetTradingService:
             if not connected:
                 phase, label = "not_connected", "Sin conectar"
             elif self.blocked_reason:
-                phase, label = "blocked", "Bloqueado · revisar"
+                phase, label = "blocked", "Binance - Testnet bloqueado · revisar"
             elif self.position and self.enabled:
-                phase, label = "running_in_position", "TESTNET · posición abierta"
+                phase, label = "running_in_position", "Binance - Testnet · posición abierta"
             elif self.position:
-                phase, label = "stopped_in_position", "TESTNET · gestionando posición"
+                phase, label = "stopped_in_position", "Binance - Testnet · gestionando posición"
             elif self.enabled:
-                phase, label = "armed_flat", "TESTNET · armado"
+                phase, label = "armed_flat", "Binance - Testnet · armado"
             else:
-                phase, label = "idle", "Testnet conectado · detenido"
+                phase, label = "idle", "Binance - Testnet conectado · detenido"
             trades = []
             for row in self.store.testnet_trades(30):
                 t = dict(row); t["side_label"] = "LARGO" if int(t["side"]) > 0 else "CORTO"; t["entry_time"] = iso_utc(t["entry_ts"]); t["exit_time"] = iso_utc(t["exit_ts"]); trades.append(t)
@@ -566,6 +566,6 @@ class TestnetTradingService:
                 "enabled": self.enabled, "blocked_reason": self.blocked_reason or None, "phase": phase, "phase_label": label,
                 "account": account, "position": self._public_position(), "trades": trades, "risk": risk, "logs": logs,
                 "market": {"connected": self.market.get("connected"), "symbol": cfg["symbol"], "chart_tf": cfg["chartTf"], "price": self.market.get("price"), "last_update": iso_utc(self.market.get("last_update")), "error": self.market.get("error")},
-                "execution": {"venue": "Binance Futures Testnet", "money": "ficticio", "max_positions": 1, "break_even_supported": False, "uses_testnet_market_data": True},
+                "execution": {"venue": "Binance - Testnet", "money": "ficticio", "max_positions": 1, "break_even_supported": False, "uses_testnet_market_data": True},
                 "notice": "Solo Binance Futures Testnet. Las órdenes no tocan tu cuenta real. El PnL del historial local es bruto estimado con comisión configurada; el saldo y posiciones de arriba son los reales de Testnet.",
             }

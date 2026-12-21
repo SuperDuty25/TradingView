@@ -857,7 +857,7 @@ async function disconnectOkxRealAccount() {
 /* ---------------------------------------------------------------- Testnet (dinero ficticio) */
 const TESTNET_BLOCK_TEXT = {
   protection_lost: 'Se perdió una protección de la posición Testnet; se intentó cerrar de emergencia.',
-  emergency_unconfirmed: 'El cierre de emergencia no pudo confirmarse. Revisa Binance Futures Testnet ahora mismo.',
+  emergency_unconfirmed: 'El cierre de emergencia no pudo confirmarse. Revisa Binance - Testnet ahora mismo.',
   emergency_close_failed: 'No se pudo cerrar de emergencia la posición Testnet.',
   external_activity: 'Testnet tiene posiciones u órdenes que DesDiBot no registró como propias.',
   external_close_unknown: 'La posición desapareció sin una orden SL/TP local identificable.',
@@ -868,7 +868,7 @@ const TESTNET_BLOCK_TEXT = {
   reconcile_error: 'No se pudo reconciliar la posición con Testnet.',
   time_close_uncertain: 'No se confirmó el cierre por tiempo máximo.',
   startup_reconcile_failed: 'No se pudo verificar la cuenta Testnet al iniciar DesDiBot.',
-  hedge_mode: 'La cuenta Testnet está en modo Hedge; cámbiala a unilateral en Binance Testnet.',
+  hedge_mode: 'La cuenta Testnet está en modo Hedge; cámbiala a unilateral en Binance - Testnet.',
   not_flat: 'Testnet tiene una posición abierta ajena a este armado.',
   open_orders_present: 'Testnet tiene órdenes abiertas; cancélalas antes de armar el bot.',
   preflight_failed: 'No se pudo preparar apalancamiento o margen cruzado en Testnet.',
@@ -902,7 +902,7 @@ function renderTestnet() {
   $('tn-market-price').textContent = d.market?.price != null ? `${fmtPrice(d.market.price)} USDT` : '—';
   $('tn-exchange-positions').innerHTML = exch.length
     ? exch.map((x) => `<div>${escapeHtml(x.symbol)} · ${x.amount > 0 ? 'LARGO' : 'CORTO'} · cant. ${fmtQty(Math.abs(x.amount))} · entrada ${fmtPrice(x.entry_price)} · mark ${fmtPrice(x.mark_price)} · PnL ${signed(x.unrealized_pnl)} USDT · ${x.leverage}x ${escapeHtml(x.margin_mode)}</div>`).join('')
-    : '<div class="tn-exchange-empty">Sin posiciones en Binance Futures Testnet.</div>';
+    : '<div class="tn-exchange-empty">Sin posiciones en Binance - Testnet.</div>';
   const blocked = d.blocked_reason;
   $('tn-blocked').hidden = !blocked;
   if (blocked) $('tn-blocked-text').textContent = `${TESTNET_BLOCK_TEXT[blocked] || 'La ejecución Testnet quedó bloqueada por seguridad.'} (${blocked})`;
@@ -912,7 +912,7 @@ function renderTestnet() {
   else if (d.enabled) { tag.textContent = 'ARMADO'; tag.className = 'tn-mode-tag armed'; }
   else { tag.textContent = 'DETENIDO'; tag.className = 'tn-mode-tag'; }
   $('tn-control-copy').textContent = blocked
-    ? 'Las entradas están desarmadas. Sigue gestionando una posición existente si la hay. Revisa Binance Testnet y usa Reconciliar antes de volver a armar.'
+    ? 'Las entradas están desarmadas. Sigue gestionando una posición existente si la hay. Revisa Binance - Testnet y usa Reconciliar antes de volver a armar.'
     : d.enabled
       ? (p ? 'Armado con una posición Testnet abierta. No abrirá otra; seguirá su SL/TP y el tiempo máximo.' : 'Armado: busca señales únicamente en velas cerradas de Testnet. Las próximas entradas enviarán órdenes reales al exchange de pruebas.')
       : (p ? 'Entradas detenidas. La posición Testnet abierta sigue gestionándose con sus protecciones; puedes rearmar para buscar oportunidades tras cerrarla.' : 'Bot Testnet detenido. Conectado y listo para armar cuando lo decidas.');
@@ -955,8 +955,8 @@ async function submitTestnetConnection(event) {
   event.preventDefault(); if (state.testnetBusy) return;
   tnFormError(''); const key = $('tn-api-key').value.trim(), secret = $('tn-api-secret').value.trim();
   if (key.length < 16 || secret.length < 16) { tnFormError('Revisa la API Key y el API Secret de Testnet: parecen incompletos.'); return; }
-  if (!$('tn-consent').checked) { tnFormError('Marca la confirmación de que usarás una cuenta Binance Futures Testnet con dinero ficticio.'); return; }
-  state.testnetBusy = true; $('tn-connect-label').textContent = 'Consultando Binance Testnet…'; $('tn-connect-submit').disabled = true;
+  if (!$('tn-consent').checked) { tnFormError('Marca la confirmación de que usarás una cuenta Binance - Testnet con dinero ficticio.'); return; }
+  state.testnetBusy = true; $('tn-connect-label').textContent = 'Consultando Binance - Testnet…'; $('tn-connect-submit').disabled = true;
   try {
     state.testnet = await api('/api/testnet/connect', { method: 'POST', body: { api_key: key, api_secret: secret } });
     $('tn-api-key').value = ''; $('tn-api-secret').value = ''; $('tn-consent').checked = false;
@@ -965,7 +965,7 @@ async function submitTestnetConnection(event) {
       $(button.dataset.passwordTarget).type = 'password'; button.setAttribute('aria-pressed', 'false');
     }
     state.testnetBusy = false; $('tn-connect-submit').disabled = false; $('tn-connect-label').textContent = 'Validar y conectar Testnet';
-    renderTestnet(); toast('Cuenta Binance Futures Testnet conectada. Es dinero ficticio y está aislada de tu cuenta real.', 'success');
+    renderTestnet(); toast('Cuenta Binance - Testnet conectada. Es dinero ficticio y está aislada de tu cuenta real.', 'success');
   } catch (error) { tnFormError(error.message); toast(error.message, 'error'); state.testnetBusy = false; $('tn-connect-submit').disabled = false; $('tn-connect-label').textContent = 'Validar y conectar Testnet'; }
 }
 
@@ -1000,7 +1000,7 @@ async function testnetReconcile() {
 async function testnetCloseAll() {
   if (state.testnetBusy || !state.testnet?.position) return;
   const p = state.testnet.position;
-  const ok = await askConfirm({ eyebrow: 'TESTNET · DINERO FICTICIO', title: '¿Cerrar toda la posición Testnet?', message: `Se cancelarán las protecciones y se enviará un cierre reduceOnly a mercado en Binance Futures Testnet para ${p.symbol}. La operación quedará registrada. Tu cuenta real no será tocada.`, confirmLabel: 'Cerrar todo Testnet' });
+  const ok = await askConfirm({ eyebrow: 'TESTNET · DINERO FICTICIO', title: '¿Cerrar toda la posición Testnet?', message: `Se cancelarán las protecciones y se enviará un cierre reduceOnly a mercado en Binance - Testnet para ${p.symbol}. La operación quedará registrada. Tu cuenta real no será tocada.`, confirmLabel: 'Cerrar todo Testnet' });
   if (!ok) return;
   state.testnetBusy = true; renderTestnet();
   try { await tnAction('/api/testnet/close-all', 'POST', { confirm: true }); toast('Cierre Testnet solicitado y confirmado por el exchange.', 'success'); }
@@ -1010,7 +1010,7 @@ async function testnetCloseAll() {
 
 async function testnetDisconnect() {
   if (state.testnetBusy) return;
-  const ok = await askConfirm({ eyebrow: 'TESTNET · CREDENCIALES SEPARADAS', title: '¿Desconectar Testnet?', message: 'Se borrarán las credenciales cifradas de Binance Futures Testnet y el historial local de esa cuenta de pruebas. Tu API real de solo lectura, tu cuenta real y la cuenta Demo no serán modificadas.', confirmLabel: 'Desconectar Testnet' });
+  const ok = await askConfirm({ eyebrow: 'TESTNET · CREDENCIALES SEPARADAS', title: '¿Desconectar Testnet?', message: 'Se borrarán las credenciales cifradas de Binance - Testnet y el historial local de esa cuenta de pruebas. Tu API real de solo lectura, tu cuenta real y la cuenta Demo no serán modificadas.', confirmLabel: 'Desconectar Testnet' });
   if (!ok) return;
   state.testnetBusy = true; renderTestnet();
   try { await tnAction('/api/testnet', 'DELETE'); toast('Credenciales Testnet eliminadas.', 'success'); }
@@ -1028,24 +1028,24 @@ async function saveTestnetRisk(event) {
   finally { state.testnetBusy = false; renderTestnet(); }
 }
 
-/* ---------------------------------------------------------------- OKX Demo Trading */
+/* ---------------------------------------------------------------- OKX - Demo */
 const OKX_BLOCK_TEXT = {
   protection_lost: 'Se perdió el OCO de OKX; se intentó cerrar de emergencia.',
   protection_failed: 'No se confirmó el OCO TP/SL; la posición se cerró de emergencia.',
-  emergency_unconfirmed: 'No se confirmó el cierre de emergencia. Revisa OKX Demo inmediatamente.',
+  emergency_unconfirmed: 'No se confirmó el cierre de emergencia. Revisa OKX - Demo inmediatamente.',
   emergency_close_failed: 'No se pudo cerrar de emergencia la posición OKX.',
-  open_orders_present: 'OKX Demo tiene órdenes abiertas; cancélalas antes de armar.',
-  not_flat: 'OKX Demo tiene una posición ajena a este armado.',
-  hedge_mode: 'Cambia OKX Demo a modo neto (net mode).',
-  long_short_mode: 'OKX Demo está en modo largo/corto. Cambia la cuenta a modo neto (net mode) en OKX Demo → Configuración → Modo de trading y pulsa Actualizar OKX.',
-  external_activity: 'OKX Demo tiene posiciones u órdenes no registradas por DesDiBot.',
+  open_orders_present: 'OKX - Demo tiene órdenes abiertas; cancélalas antes de armar.',
+  not_flat: 'OKX - Demo tiene una posición ajena a este armado.',
+  hedge_mode: 'Cambia OKX - Demo a modo neto (net mode).',
+  long_short_mode: 'OKX - Demo está en modo largo/corto. Cambia la cuenta a modo neto (net mode) en OKX - Demo → Configuración → Modo de trading y pulsa Actualizar OKX.',
+  external_activity: 'OKX - Demo tiene posiciones u órdenes no registradas por DesDiBot.',
   external_close_unknown: 'La posición OKX desapareció sin un OCO efectivo identificable.',
   entry_uncertain: 'No se confirmó la entrada en OKX. No se reenvió.',
   position_mismatch: 'La posición OKX no coincide con la registrada.',
   close_uncertain: 'No se confirmó el cierre enviado a OKX.',
-  preflight_failed: 'No se pudo configurar el apalancamiento cruzado en OKX Demo.',
-  reconcile_error: 'No se pudo reconciliar la posición con OKX Demo.',
-  startup_reconcile_failed: 'No se pudo verificar OKX Demo al iniciar DesDiBot.',
+  preflight_failed: 'No se pudo configurar el apalancamiento cruzado en OKX - Demo.',
+  reconcile_error: 'No se pudo reconciliar la posición con OKX - Demo.',
+  startup_reconcile_failed: 'No se pudo verificar OKX - Demo al iniciar DesDiBot.',
 };
 function okxFormError(message = '') { const el = $('okx-connect-error'); el.hidden = !message; el.textContent = message; }
 function renderOkx() {
@@ -1065,13 +1065,13 @@ function renderOkx() {
   $('okx-fetched-at').textContent = acct.fetched_at ? `Leído ${fmtTime(acct.fetched_at)}` : 'Sin lectura'; $('okx-open-orders').textContent = String(acct.open_orders_count || 0);
   $('okx-feed-state').textContent = d.market?.connected ? `${d.market.symbol} · ${d.market.chart_tf}` : (d.enabled ? 'Conectando al armar…' : 'Pendiente de armar');
   $('okx-market-price').textContent = d.market?.price != null ? `${fmtPrice(d.market.price)} USDT` : '—';
-  $('okx-exchange-positions').innerHTML = exch.length ? exch.map((x) => `<div>${escapeHtml(x.symbol)} · ${x.contracts > 0 ? 'LARGO' : 'CORTO'} · ${fmtQty(x.contracts)} contratos · ${x.leverage}x ${escapeHtml(x.margin_mode)} · cantidad base ${fmtQty(Math.abs(x.amount))} · entrada ${fmtPrice(x.entry_price)} · mark ${fmtPrice(x.mark_price)} · PnL ${signed(x.unrealized_pnl)} USDT</div>`).join('') : '<div class="tn-exchange-empty">Sin posiciones en OKX Demo Trading.</div>';
+  $('okx-exchange-positions').innerHTML = exch.length ? exch.map((x) => `<div>${escapeHtml(x.symbol)} · ${x.contracts > 0 ? 'LARGO' : 'CORTO'} · ${fmtQty(x.contracts)} contratos · ${x.leverage}x ${escapeHtml(x.margin_mode)} · cantidad base ${fmtQty(Math.abs(x.amount))} · entrada ${fmtPrice(x.entry_price)} · mark ${fmtPrice(x.mark_price)} · PnL ${signed(x.unrealized_pnl)} USDT</div>`).join('') : '<div class="tn-exchange-empty">Sin posiciones en OKX - Demo.</div>';
   const modeBlocked = connected && acct.position_mode && acct.position_mode !== 'NET';
   const blocked = d.blocked_reason || (modeBlocked ? 'long_short_mode' : '');
   $('okx-blocked').hidden = !blocked; if (blocked) $('okx-blocked-text').textContent = `${OKX_BLOCK_TEXT[blocked] || 'La ejecución OKX BT quedó bloqueada por seguridad.'} (${blocked})`;
   const tag = $('okx-bot-state');
   if (blocked) { tag.textContent = 'BLOQUEADO'; tag.className = 'tn-mode-tag blocked'; } else if (p) { tag.textContent = 'EN POSICIÓN'; tag.className = 'tn-mode-tag position'; } else if (d.enabled) { tag.textContent = 'ARMADO'; tag.className = 'tn-mode-tag armed'; } else { tag.textContent = 'DETENIDO'; tag.className = 'tn-mode-tag'; }
-  $('okx-control-copy').textContent = state.provider !== 'okx' ? 'OKX Demo está guardado pero pausado porque Binance es el proveedor activo. Cambia el proveedor para volver a usar OKX.' : blocked ? 'Las entradas están desarmadas. Revisa OKX Demo y pulsa Reconciliar antes de volver a armar.' : d.enabled ? (p ? 'Armado con una posición OKX abierta. No abrirá otra; seguirá su OCO y el tiempo máximo.' : 'Armado: buscará señales en velas cerradas nuevas de OKX SWAP. Las próximas entradas enviarán órdenes de prueba.') : p ? 'Entradas detenidas. La posición OKX sigue gestionándose con su OCO protector.' : 'Bot OKX Demo detenido. Conectado y listo para armar cuando lo decidas.';
+  $('okx-control-copy').textContent = state.provider !== 'okx' ? 'OKX - Demo está guardado pero pausado porque Binance es el proveedor activo. Cambia el proveedor para volver a usar OKX.' : blocked ? 'Las entradas están desarmadas. Revisa OKX - Demo y pulsa Reconciliar antes de volver a armar.' : d.enabled ? (p ? 'Armado con una posición OKX abierta. No abrirá otra; seguirá su OCO y el tiempo máximo.' : 'Armado: buscará señales en velas cerradas nuevas de OKX SWAP. Las próximas entradas enviarán órdenes de prueba.') : p ? 'Entradas detenidas. La posición OKX sigue gestionándose con su OCO protector.' : 'Bot OKX - Demo detenido. Conectado y listo para armar cuando lo decidas.';
   const busy = state.okxBusy;
   $('btn-okx-start').disabled = busy || d.enabled || !!blocked || state.provider !== 'okx'; $('btn-okx-stop').disabled = busy || !d.enabled; $('btn-okx-close').disabled = busy || !p || state.provider !== 'okx';
   $('btn-okx-refresh').disabled = busy; $('btn-okx-reconcile').disabled = busy || state.provider !== 'okx'; $('btn-okx-disconnect').disabled = busy || active; $('btn-okx-use-binance').disabled = busy || active;
@@ -1094,7 +1094,7 @@ function renderOkx() {
 async function loadOkxStatus(showErrors = false) {
   if (!state.schema || state.okxLoading) return; state.okxLoading = true;
   try { state.okx = await api('/api/okx'); $('okx-loading').hidden = true; renderOkx(); renderTestnet(); }
-  catch (error) { if (showErrors) { $('okx-loading').hidden = false; $('okx-loading').textContent = `No se pudo leer OKX Demo: ${error.message}`; if (error.status !== 401) toast(error.message, 'error'); } }
+  catch (error) { if (showErrors) { $('okx-loading').hidden = false; $('okx-loading').textContent = `No se pudo leer OKX - Demo: ${error.message}`; if (error.status !== 401) toast(error.message, 'error'); } }
   finally { state.okxLoading = false; }
 }
 async function loadProviders() { try { const p = await api('/api/providers'); state.provider = p.active || 'okx'; renderOkx(); renderTestnet(); $('binance-paused-note').hidden = state.provider === 'binance'; } catch (_) { /* se reintenta con el sondeo */ } }
@@ -1102,38 +1102,38 @@ async function okxAction(path, method = 'POST', body = undefined) { state.okx = 
 async function submitOkxConnection(event) {
   event.preventDefault(); if (state.okxBusy) return; okxFormError('');
   const key = $('okx-api-key').value.trim(), secret = $('okx-api-secret').value.trim(), phrase = $('okx-passphrase').value.trim();
-  if (key.length < 8 || secret.length < 8 || phrase.length < 4) { okxFormError('Revisa API Key, Secret y Passphrase de OKX Demo: parecen incompletos.'); return; }
-  if (!$('okx-consent').checked) { okxFormError('Marca la confirmación de que usarás una API key de OKX Demo Trading con dinero ficticio.'); return; }
-  state.okxBusy = true; $('okx-connect-label').textContent = 'Consultando OKX Demo…'; $('okx-connect-submit').disabled = true;
+  if (key.length < 8 || secret.length < 8 || phrase.length < 4) { okxFormError('Revisa API Key, Secret y Passphrase de OKX - Demo: parecen incompletos.'); return; }
+  if (!$('okx-consent').checked) { okxFormError('Marca la confirmación de que usarás una API key de OKX - Demo con dinero ficticio.'); return; }
+  state.okxBusy = true; $('okx-connect-label').textContent = 'Consultando OKX - Demo…'; $('okx-connect-submit').disabled = true;
   try {
     state.okx = await api('/api/okx/connect', { method: 'POST', body: { api_key: key, api_secret: secret, passphrase: phrase } });
     $('okx-api-key').value = ''; $('okx-api-secret').value = ''; $('okx-passphrase').value = ''; $('okx-consent').checked = false;
     for (const button of document.querySelectorAll('.password-eye')) { if (!['okx-api-key', 'okx-api-secret', 'okx-passphrase'].includes(button.dataset.passwordTarget)) continue; $(button.dataset.passwordTarget).type = 'password'; button.setAttribute('aria-pressed', 'false'); }
-    state.okxBusy = false; $('okx-connect-submit').disabled = false; $('okx-connect-label').textContent = 'Validar y conectar OKX Demo'; renderOkx(); renderTestnet(); toast('OKX Demo Trading conectada con dinero ficticio. Credenciales cifradas y separadas.', 'success');
-  } catch (error) { okxFormError(error.message); toast(error.message, 'error'); state.okxBusy = false; $('okx-connect-submit').disabled = false; $('okx-connect-label').textContent = 'Validar y conectar OKX Demo'; }
+    state.okxBusy = false; $('okx-connect-submit').disabled = false; $('okx-connect-label').textContent = 'Validar y conectar OKX - Demo'; renderOkx(); renderTestnet(); toast('OKX - Demo conectada con dinero ficticio. Credenciales cifradas y separadas.', 'success');
+  } catch (error) { okxFormError(error.message); toast(error.message, 'error'); state.okxBusy = false; $('okx-connect-submit').disabled = false; $('okx-connect-label').textContent = 'Validar y conectar OKX - Demo'; }
 }
 async function okxRun(fn, okMessage) { if (state.okxBusy) return; state.okxBusy = true; renderOkx(); try { await fn(); toast(okMessage, 'success'); } catch (error) { toast(error.message, 'error'); } finally { state.okxBusy = false; renderOkx(); } }
-const okxRefresh = () => okxRun(() => okxAction('/api/okx/refresh'), 'Saldo y posiciones de OKX Demo actualizados.');
-const okxStart = () => okxRun(async () => { await okxAction('/api/okx/start'); state.testnet = await api('/api/testnet'); }, 'Bot OKX Demo armado. Solo operará con dinero ficticio.');
-const okxStop = () => okxRun(() => okxAction('/api/okx/stop'), 'Entradas OKX Demo detenidas. La posición abierta conserva su OCO.');
-const okxReconcile = () => okxRun(() => okxAction('/api/okx/reconcile'), 'Reconciliación OKX Demo completada sin órdenes nuevas.');
+const okxRefresh = () => okxRun(() => okxAction('/api/okx/refresh'), 'Saldo y posiciones de OKX - Demo actualizados.');
+const okxStart = () => okxRun(async () => { await okxAction('/api/okx/start'); state.testnet = await api('/api/testnet'); }, 'Bot OKX - Demo armado. Solo operará con dinero ficticio.');
+const okxStop = () => okxRun(() => okxAction('/api/okx/stop'), 'Entradas OKX - Demo detenidas. La posición abierta conserva su OCO.');
+const okxReconcile = () => okxRun(() => okxAction('/api/okx/reconcile'), 'Reconciliación OKX - Demo completada sin órdenes nuevas.');
 async function okxCloseAll() {
   if (state.okxBusy || !state.okx?.position) return; const p = state.okx.position;
-  const ok = await askConfirm({ eyebrow: 'OKX DEMO · DINERO FICTICIO', title: '¿Cerrar toda la posición OKX Demo?', message: `Se cancelará el OCO y se enviará un cierre reduceOnly a mercado en OKX Demo para ${p.inst_id}. Tu cuenta real no será tocada.`, confirmLabel: 'Cerrar todo OKX' }); if (!ok) return;
-  await okxRun(() => okxAction('/api/okx/close-all', 'POST', { confirm: true }), 'Cierre OKX Demo solicitado y confirmado por el exchange.');
+  const ok = await askConfirm({ eyebrow: 'OKX DEMO · DINERO FICTICIO', title: '¿Cerrar toda la posición OKX - Demo?', message: `Se cancelará el OCO y se enviará un cierre reduceOnly a mercado en OKX - Demo para ${p.inst_id}. Tu cuenta real no será tocada.`, confirmLabel: 'Cerrar todo OKX' }); if (!ok) return;
+  await okxRun(() => okxAction('/api/okx/close-all', 'POST', { confirm: true }), 'Cierre OKX - Demo solicitado y confirmado por el exchange.');
 }
 async function okxDisconnect() {
-  if (state.okxBusy) return; const ok = await askConfirm({ eyebrow: 'OKX DEMO · CREDENCIALES SEPARADAS', title: '¿Desconectar OKX Demo?', message: 'Se borrarán las credenciales cifradas de OKX Demo y su historial local. Binance, Demo y tu cuenta real no serán modificadas.', confirmLabel: 'Desconectar OKX Demo' }); if (!ok) return;
-  await okxRun(() => okxAction('/api/okx', 'DELETE'), 'Credenciales OKX Demo eliminadas.');
+  if (state.okxBusy) return; const ok = await askConfirm({ eyebrow: 'OKX DEMO · CREDENCIALES SEPARADAS', title: '¿Desconectar OKX - Demo?', message: 'Se borrarán las credenciales cifradas de OKX - Demo y su historial local. Binance, Demo y tu cuenta real no serán modificadas.', confirmLabel: 'Desconectar OKX - Demo' }); if (!ok) return;
+  await okxRun(() => okxAction('/api/okx', 'DELETE'), 'Credenciales OKX - Demo eliminadas.');
 }
 async function saveOkxRisk(event) {
   event.preventDefault(); if (state.okxBusy) return; const daily = Number($('okx-daily-loss').value), maxTrades = Number($('okx-max-trades').value);
   if (!Number.isFinite(daily) || daily <= 0 || !Number.isInteger(maxTrades) || maxTrades < 1) { toast('Introduce límites positivos válidos.', 'warning'); return; }
-  await okxRun(() => okxAction('/api/okx/settings', 'PATCH', { daily_loss_limit: daily, max_trades_per_day: maxTrades }), 'Límites OKX Demo guardados.');
+  await okxRun(() => okxAction('/api/okx/settings', 'PATCH', { daily_loss_limit: daily, max_trades_per_day: maxTrades }), 'Límites OKX - Demo guardados.');
 }
 async function switchProvider(provider) {
-  if (state.okxBusy || state.testnetBusy) return; const label = provider === 'okx' ? 'OKX Demo Trading' : 'Binance Futures Testnet';
-  const ok = await askConfirm({ eyebrow: 'PROVEEDOR DE EJECUCIÓN', title: `¿Usar ${label}?`, message: 'Solo se cambia el exchange activo. Se conservan las credenciales y el historial separados de cada proveedor. Es necesario que ambos bots estén detenidos y sin posiciones.', confirmLabel: `Usar ${provider === 'okx' ? 'OKX Demo' : 'Binance'}` }); if (!ok) return;
+  if (state.okxBusy || state.testnetBusy) return; const label = provider === 'okx' ? 'OKX - Demo' : 'Binance - Testnet';
+  const ok = await askConfirm({ eyebrow: 'PROVEEDOR DE EJECUCIÓN', title: `¿Usar ${label}?`, message: 'Solo se cambia el exchange activo. Se conservan las credenciales y el historial separados de cada proveedor. Es necesario que ambos bots estén detenidos y sin posiciones.', confirmLabel: `Usar ${provider === 'okx' ? 'OKX - Demo' : 'Binance'}` }); if (!ok) return;
   try { const res = await api('/api/providers/switch', { method: 'POST', body: { provider } }); state.provider = res.active; await loadTestnetStatus(true); await loadOkxStatus(true); setView(provider === 'okx' ? 'okx' : 'testnet', true); toast(`Proveedor activo: ${label}.`, 'success'); } catch (error) { toast(error.message, 'error'); }
 }
 
@@ -1414,23 +1414,23 @@ function renderOverview() {
   const d = state.okx || {}, l = state.okxLive || {}, n = state.binanceLive || {}, t = state.testnet || {}, b = state.realAccount || {};
   const cfg = state.savedConfig || state.current?.config?.config || state.draft || state.defaults || {}, ver = state.savedVersion || state.current?.config?.version || '—';
   const okxRealActive = !!(l.enabled || l.position), binanceRealActive = !!(n.enabled || n.position), liveActive = okxRealActive || binanceRealActive, demoActive = !!(d.enabled || d.position), btActive = !!(t.enabled && state.provider === 'binance');
-  let statePill = 'MESA DE CONTROL', headline = 'Tu mesa de trading, en una sola vista', description = 'Revisa el estado de OKX Demo, OKX Real, Binance BT y Binance Real. Cada cuenta está aislada; solo las que armes podrán buscar entradas.', visualLabel = 'EN ESPERA', visualNote = 'Sin órdenes en curso';
-  if (okxRealActive && binanceRealActive) { statePill = '2 CUENTAS REALES EN VIGILANCIA'; headline = 'Dos cuentas reales en juego'; description = 'OKX Real y Binance Real están activos al mismo tiempo. Cada uno opera con su propia API, su propio saldo y su propia posición; revisa ambas cuentas reales.'; visualLabel = 'DINERO REAL ACTIVO'; visualNote = 'Dos cuentas reales en vigilancia'; }
-  else if (binanceRealActive) { statePill = 'DINERO REAL EN VIGILANCIA'; headline = 'Tu cuenta real Binance está en juego'; description = `Binance Real está ${n.position ? 'gestionando una posición abierta' : 'armado y esperando una nueva señal'}. Cada entrada puede ser una orden a mercado con dinero real y sus protecciones SL/TP.`; visualLabel = n.position ? 'POSICIÓN REAL' : 'ARMADO REAL'; visualNote = n.enabled ? 'Órdenes con dinero real habilitadas' : 'Entradas nuevas detenidas'; }
-  else if (okxRealActive) { statePill = 'DINERO REAL EN VIGILANCIA'; headline = 'Tu cuenta real está en juego'; description = `OKX Real está ${l.position ? 'gestionando una posición abierta' : 'armado y esperando una nueva señal'}. Cada entrada puede ser una orden a mercado con dinero real y su OCO protector.`; visualLabel = l.position ? 'POSICIÓN REAL' : 'ARMADO REAL'; visualNote = l.enabled ? 'Órdenes con dinero real habilitadas' : 'Entradas nuevas detenidas'; }
-  else if (demoActive) { statePill = 'MESA EN VIGILANCIA'; headline = 'Mercado bajo vigilancia'; description = `OKX Demo está ${d.position ? 'gestionando una posición Demo' : 'armado y esperando señales'}. Opera con dinero ficticio usando datos públicos de OKX SWAP.`; visualLabel = d.position ? 'POSICIÓN DEMO' : 'ARMADO DEMO'; visualNote = d.enabled ? 'Dinero ficticio · riesgo controlado' : 'Entradas Demo detenidas'; }
-  else if (btActive) { statePill = 'TESTNET EN VIGILANCIA'; headline = 'Binance Testnet está activo'; description = 'El bot está armado en Binance Futures Testnet. Las órdenes son reales del entorno de pruebas, sin dinero real.'; visualLabel = t.position ? 'POSICIÓN TESTNET' : 'ARMADO TESTNET'; visualNote = 'Dinero ficticio · entorno de pruebas'; }
-  else if (l.connected) { statePill = 'CUENTA REAL CONECTADA · DETENIDA'; headline = 'Cuenta real lista, bot detenido'; description = 'OKX Real está conectada pero no armada. Revisa tu saldo y límites antes de pulsar «Armar con dinero real». Nada se enviará hasta que lo confirmes.'; visualLabel = 'REAL EN ESPERA'; visualNote = 'Sin órdenes reales habilitadas'; }
+  let statePill = 'MESA DE CONTROL', headline = 'Tu mesa de trading, en una sola vista', description = 'Revisa el estado de OKX - Demo, OKX - Cuenta Real, Binance - Testnet y Binance - Cuenta Real. Cada cuenta está aislada; solo las que armes podrán buscar entradas.', visualLabel = 'EN ESPERA', visualNote = 'Sin órdenes en curso';
+  if (okxRealActive && binanceRealActive) { statePill = '2 CUENTAS REALES EN VIGILANCIA'; headline = 'Dos cuentas reales en juego'; description = 'OKX - Cuenta Real y Binance - Cuenta Real están activos al mismo tiempo. Cada uno opera con su propia API, su propio saldo y su propia posición; revisa ambas cuentas reales.'; visualLabel = 'DINERO REAL ACTIVO'; visualNote = 'Dos cuentas reales en vigilancia'; }
+  else if (binanceRealActive) { statePill = 'DINERO REAL EN VIGILANCIA'; headline = 'Tu cuenta real Binance está en juego'; description = `Binance - Cuenta Real está ${n.position ? 'gestionando una posición abierta' : 'armado y esperando una nueva señal'}. Cada entrada puede ser una orden a mercado con dinero real y sus protecciones SL/TP.`; visualLabel = n.position ? 'POSICIÓN REAL' : 'ARMADO REAL'; visualNote = n.enabled ? 'Órdenes con dinero real habilitadas' : 'Entradas nuevas detenidas'; }
+  else if (okxRealActive) { statePill = 'DINERO REAL EN VIGILANCIA'; headline = 'Tu cuenta real está en juego'; description = `OKX - Cuenta Real está ${l.position ? 'gestionando una posición abierta' : 'armado y esperando una nueva señal'}. Cada entrada puede ser una orden a mercado con dinero real y su OCO protector.`; visualLabel = l.position ? 'POSICIÓN REAL' : 'ARMADO REAL'; visualNote = l.enabled ? 'Órdenes con dinero real habilitadas' : 'Entradas nuevas detenidas'; }
+  else if (demoActive) { statePill = 'MESA EN VIGILANCIA'; headline = 'Mercado bajo vigilancia'; description = `OKX - Demo está ${d.position ? 'gestionando una posición Demo' : 'armado y esperando señales'}. Opera con dinero ficticio usando datos públicos de OKX SWAP.`; visualLabel = d.position ? 'POSICIÓN DEMO' : 'ARMADO DEMO'; visualNote = d.enabled ? 'Dinero ficticio · riesgo controlado' : 'Entradas Demo detenidas'; }
+  else if (btActive) { statePill = 'TESTNET EN VIGILANCIA'; headline = 'Binance - Testnet está activo'; description = 'El bot está armado en Binance - Testnet. Las órdenes son reales del entorno de pruebas, sin dinero real.'; visualLabel = t.position ? 'POSICIÓN TESTNET' : 'ARMADO TESTNET'; visualNote = 'Dinero ficticio · entorno de pruebas'; }
+  else if (l.connected) { statePill = 'CUENTA REAL CONECTADA · DETENIDA'; headline = 'Cuenta real lista, bot detenido'; description = 'OKX - Cuenta Real está conectada pero no armada. Revisa tu saldo y límites antes de pulsar «Armar con dinero real». Nada se enviará hasta que lo confirmes.'; visualLabel = 'REAL EN ESPERA'; visualNote = 'Sin órdenes reales habilitadas'; }
   $('ov-market-state').textContent = statePill; $('ov-headline').textContent = headline; $('ov-description').textContent = description; $('ov-visual-label').textContent = visualLabel; $('ov-visual-note').textContent = visualNote; $('ov-cfg-version').textContent = `Config v${ver}`; $('ov-visual-code').textContent = 'ILUSTRATIVO · NO ES COTIZACIÓN';
   $('ov-hero').classList.toggle('is-real', liveActive); $('ov-hero').classList.toggle('is-active', demoActive || btActive || liveActive);
   $('ov-asset').textContent = cfg.symbol || '—'; $('ov-signal-tf').textContent = cfg.chartTf || '—'; $('ov-htf').textContent = cfg.htfTf || '—'; $('ov-risk-top').textContent = cfg.riesgoPct != null ? `${cfg.riesgoPct} %` : '—';
   $('ov-strategy-sub').textContent = `${cfg.symbol || '—'} · ${cfg.chartTf || '—'} → ${cfg.htfTf || '—'} · v${ver}`; $('ov-strategy-risk').textContent = cfg.riesgoPct != null ? `${cfg.riesgoPct} %` : '—'; $('ov-strategy-lev').textContent = cfg.apal != null ? `${cfg.apal}x` : '—'; const rr = cfg.rr != null ? Number(cfg.rr) : null, minRR = cfg.minRR != null ? Number(cfg.minRR) : null; $('ov-strategy-tp').textContent = rr == null ? '—' : minRR != null && minRR !== rr ? `${minRR}R–${rr}R` : `${rr}R`; $('ov-strategy-hold').textContent = Number(cfg.maxHoras) === 0 ? 'Sin límite' : (cfg.maxHoras != null ? `${cfg.maxHoras} h` : '—'); $('ov-strategy-confirm').textContent = cfg.soloChoch ? 'Solo CHoCH' : 'CHoCH o BOS';
   const okxBal = Number(d.account?.summary?.wallet_balance), liveBal = Number(l.account?.summary?.wallet_balance), binanceLiveBal = Number(n.account?.summary?.wallet_balance), testBal = Number(t.account?.summary?.wallet_balance), realBal = Number(b.account?.summary?.wallet_balance);
   const cards = [
-    { goto:'okx', venue:'okx-demo', tone:'demo', logo:'okx', kicker:'OKX · DEMO / BT', title:'OKX Demo', status: d.connected ? (d.phase_label || 'Conectada') : 'Sin conectar', sub: d.connected ? `Saldo ficticio ${fmtUsdt(okxBal)} USDT · ${d.risk?.max_trades_per_day ?? '—'} ops/día` : 'Conecta tu cuenta OKX Demo para operar con dinero ficticio.', action:'Abrir OKX Demo →' },
-    { goto:'okx', venue:'okx-real', tone:'real', logo:'okx', kicker:'OKX · CUENTA REAL', title:'OKX Real', status: l.connected ? (l.phase_label || 'Conectada') : 'No conectada', sub: l.connected ? `Saldo real ${fmtUsdt(liveBal)} USDT · riesgo real habilitado solo al armar` : 'Fondea tu cuenta y conecta una API real con trading cuando lo decidas.', action:'Abrir OKX Real →' },
-    { goto:'testnet', venue:'binance-bt', tone:'bt', logo:'binance', kicker:'BINANCE · BT / TESTNET', title:'Binance BT', status: t.connected ? (t.phase_label || 'Conectada') : 'Sin conectar', sub: t.connected ? `Saldo Testnet ${fmtUsdt(testBal)} USDT · dinero ficticio` : 'Opera en Binance Futures Testnet con dinero ficticio y órdenes de prueba.', action:'Abrir Binance BT →' },
-    { goto:'testnet', venue:'binance-real', tone:'real', logo:'binance', kicker:'BINANCE · CUENTA REAL', title:'Binance Real', status: n.connected ? (n.phase_label || 'Conectada') : 'No conectada', sub: n.connected ? `Saldo real ${fmtUsdt(binanceLiveBal)} USDT · riesgo real habilitado solo al armar` : 'Fondea tu cuenta de Futuros y conecta una API real con trading cuando lo decidas.', action:'Abrir Binance Real →' },
+    { goto:'okx', venue:'okx-demo', tone:'demo', logo:'okx', kicker:'OKX · DEMO', title:'OKX - Demo', status: d.connected ? (d.phase_label || 'Conectada') : 'Sin conectar', sub: d.connected ? `Saldo ficticio ${fmtUsdt(okxBal)} USDT · ${d.risk?.max_trades_per_day ?? '—'} ops/día` : 'Conecta tu cuenta OKX - Demo para operar con dinero ficticio.', action:'Abrir OKX - Demo →' },
+    { goto:'okx', venue:'okx-real', tone:'real', logo:'okx', kicker:'OKX · CUENTA REAL', title:'OKX - Cuenta Real', status: l.connected ? (l.phase_label || 'Conectada') : 'No conectada', sub: l.connected ? `Saldo real ${fmtUsdt(liveBal)} USDT · riesgo real habilitado solo al armar` : 'Fondea tu cuenta y conecta una API real con trading cuando lo decidas.', action:'Abrir OKX - Cuenta Real →' },
+    { goto:'testnet', venue:'binance-bt', tone:'bt', logo:'binance', kicker:'BINANCE · TESTNET', title:'Binance - Testnet', status: t.connected ? (t.phase_label || 'Conectada') : 'Sin conectar', sub: t.connected ? `Saldo Testnet ${fmtUsdt(testBal)} USDT · dinero ficticio` : 'Opera en Binance - Testnet con dinero ficticio y órdenes de prueba.', action:'Abrir Binance - Testnet →' },
+    { goto:'testnet', venue:'binance-real', tone:'real', logo:'binance', kicker:'BINANCE · CUENTA REAL', title:'Binance - Cuenta Real', status: n.connected ? (n.phase_label || 'Conectada') : 'No conectada', sub: n.connected ? `Saldo real ${fmtUsdt(binanceLiveBal)} USDT · riesgo real habilitado solo al armar` : 'Fondea tu cuenta de Futuros y conecta una API real con trading cuando lo decidas.', action:'Abrir Binance - Cuenta Real →' },
   ];
   $('ov-accounts').innerHTML = cards.map((x) => `<button type="button" class="ov-venue ${x.tone}" data-goto="${x.goto}" data-venue="${x.venue}"><div class="ov-venue-top"><span class="ov-logo ${x.logo}">${ovLogoSvg(x.logo)}</span><span class="ov-venue-state">${escapeHtml(x.status)}</span></div><span class="ov-venue-kicker">${x.kicker}</span><strong>${x.title}</strong><p>${escapeHtml(x.sub)}</p><span class="ov-venue-link">${x.action}</span></button>`).join('');
   if (okxRealActive && binanceRealActive) { $('top-mode-label').textContent = 'REAL ×2'; $('btn-mode-top').classList.add('testnet-active'); $('sidebar-mode-label').textContent = '2 CUENTAS REALES'; }
@@ -1448,7 +1448,7 @@ function renderBinanceLive() {
   $('bnbl-loading').hidden = true; const connected = !!d.connected, p = d.position;
   $('bnbl-disconnected').hidden = connected; $('bnbl-dashboard').hidden = !connected;
   $('bnbl-phase-pill').className = 'testnet-phase ' + (d.blocked_reason ? 'pill-blocked' : connected ? 'pill-connected' : '');
-  $('bnbl-phase-label').textContent = d.phase_label || (connected ? 'Binance Real conectado' : 'Sin conectar');
+  $('bnbl-phase-label').textContent = d.phase_label || (connected ? 'Binance - Cuenta Real conectado' : 'Sin conectar');
   if (!connected) return;
   const acct = d.account || {}, s = acct.summary || {}, risk = d.risk || {};
   $('bnbl-key-hint').textContent = d.api_key_hint || '—'; $('bnbl-verified-at').textContent = fmtTime(d.verified_at); $('bnbl-fetched-at').textContent = acct.fetched_at ? `Leído ${fmtTime(acct.fetched_at)}` : 'Sin lectura';
@@ -1478,7 +1478,7 @@ function renderBinanceLive() {
 async function loadBinanceLiveStatus(showErrors = false) {
   if (!state.schema || state.binanceLiveLoading) return; state.binanceLiveLoading = true;
   try { state.binanceLive = await api('/api/binance-live'); $('bnbl-loading').hidden = true; renderBinanceLive(); }
-  catch (error) { if (showErrors) { $('bnbl-loading').hidden = false; $('bnbl-loading').textContent = `No se pudo leer Binance Real: ${error.message}`; if (error.status !== 401) toast(error.message, 'error'); } }
+  catch (error) { if (showErrors) { $('bnbl-loading').hidden = false; $('bnbl-loading').textContent = `No se pudo leer Binance - Cuenta Real: ${error.message}`; if (error.status !== 401) toast(error.message, 'error'); } }
   finally { state.binanceLiveLoading = false; }
 }
 async function binanceLiveAction(path, method = 'POST', body = undefined) { state.binanceLive = await api(path, { method, body }); renderBinanceLive(); return state.binanceLive; }
@@ -1502,7 +1502,7 @@ async function binanceLiveStart() {
 }
 function binanceLiveStop() { return binanceLiveRun(() => binanceLiveAction('/api/binance-live/stop'), 'Entradas reales Binance detenidas. La posición abierta conserva sus protecciones.'); }
 function binanceLiveRefresh() { return binanceLiveRun(() => binanceLiveAction('/api/binance-live/refresh'), 'Saldo y posiciones reales de Binance actualizados.'); }
-function binanceLiveReconcile() { return binanceLiveRun(() => binanceLiveAction('/api/binance-live/reconcile'), 'Reconciliación Binance Real completada sin órdenes nuevas.'); }
+function binanceLiveReconcile() { return binanceLiveRun(() => binanceLiveAction('/api/binance-live/reconcile'), 'Reconciliación Binance - Cuenta Real completada sin órdenes nuevas.'); }
 async function binanceLiveClose() {
   if (state.binanceLiveBusy || !state.binanceLive?.position) return;
   const ok = await askConfirm({ eyebrow: 'DINERO REAL · CIERRE A MERCADO', title: '¿Cerrar toda la posición real en Binance?', message: 'Se cancelarán las protecciones y se enviará una orden reduceOnly a mercado a Binance real. El cierre puede tener deslizamiento y comisiones. Esta acción no puede deshacerse.', confirmLabel: 'Sí, cerrar en Binance real' }); if (!ok) return;

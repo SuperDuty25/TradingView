@@ -326,14 +326,14 @@ class OkxTradingService:
         with self._lock:
             meta = self.store.okx_credential_meta(); connected = meta is not None; risk = self._risk(); cfg = self.store.latest_config_info()["config"]
             if not connected: phase, label = "not_connected", "Sin conectar"
-            elif self.blocked_reason: phase, label = "blocked", "OKX bloqueado · revisar"
-            elif self.position and self.enabled: phase, label = "running_in_position", "OKX · posición abierta"
-            elif self.position: phase, label = "stopped_in_position", "OKX · gestionando posición"
-            elif self.enabled: phase, label = "armed_flat", "OKX · armado"
-            else: phase, label = "idle", "OKX conectado · detenido"
+            elif self.blocked_reason: phase, label = "blocked", "OKX - Demo bloqueado · revisar"
+            elif self.position and self.enabled: phase, label = "running_in_position", "OKX - Demo · posición abierta"
+            elif self.position: phase, label = "stopped_in_position", "OKX - Demo · gestionando posición"
+            elif self.enabled: phase, label = "armed_flat", "OKX - Demo · armado"
+            else: phase, label = "idle", "OKX - Demo conectado · detenido"
             trades = []
             for row in self.store.okx_trades(30):
                 t = dict(row); t["side_label"] = "LARGO" if int(t["side"]) > 0 else "CORTO"; t["entry_time"] = iso_utc(t["entry_ts"]); t["exit_time"] = iso_utc(t["exit_ts"]); sid = self.store.okx_snapshot_id_for_order(t.get("entry_order_id")); t["snapshot_url"] = self._snapshot_url(sid) if sid else None; trades.append(t)
             logs = [x for x in self.store.logs(120) if str(x.get("event", "")).startswith("okx.")][:12]
             inst = okx_inst_id(cfg["symbol"])
-            return {"provider": "okx", "provider_label": "OKX Demo Trading", "connected": connected, "api_key_hint": meta.get("api_key_hint") if meta else None, "fingerprint": meta.get("fingerprint") if meta else None, "verified_at": meta.get("verified_at") if meta else None, "updated_at": meta.get("updated_at") if meta else None, "enabled": self.enabled, "blocked_reason": self.blocked_reason or None, "phase": phase, "phase_label": label, "account": meta.get("account") if meta else None, "position": self._public_position(), "trades": trades, "risk": risk, "logs": logs, "market": {"connected": self.market.get("connected"), "symbol": inst, "chart_tf": cfg["chartTf"], "price": self.market.get("price"), "last_update": iso_utc(self.market.get("last_update")), "error": self.market.get("error")}, "execution": {"venue": "OKX Demo Trading", "money": "ficticio", "max_positions": 1, "break_even_supported": False, "uses_okx_swaps": True}, "notice": "Solo OKX Demo Trading con dinero ficticio. El símbolo de exchange es BTC-USDT-SWAP/ETH-USDT-SWAP; una orden se expresa en contratos. PnL local estimado sin funding; saldo/posiciones de OKX son autoritativos."}
+            return {"provider": "okx", "provider_label": "OKX - Demo", "connected": connected, "api_key_hint": meta.get("api_key_hint") if meta else None, "fingerprint": meta.get("fingerprint") if meta else None, "verified_at": meta.get("verified_at") if meta else None, "updated_at": meta.get("updated_at") if meta else None, "enabled": self.enabled, "blocked_reason": self.blocked_reason or None, "phase": phase, "phase_label": label, "account": meta.get("account") if meta else None, "position": self._public_position(), "trades": trades, "risk": risk, "logs": logs, "market": {"connected": self.market.get("connected"), "symbol": inst, "chart_tf": cfg["chartTf"], "price": self.market.get("price"), "last_update": iso_utc(self.market.get("last_update")), "error": self.market.get("error")}, "execution": {"venue": "OKX Demo Trading", "money": "ficticio", "max_positions": 1, "break_even_supported": False, "uses_okx_swaps": True}, "notice": "Solo OKX Demo Trading con dinero ficticio. El símbolo de exchange es BTC-USDT-SWAP/ETH-USDT-SWAP; una orden se expresa en contratos. PnL local estimado sin funding; saldo/posiciones de OKX son autoritativos."}

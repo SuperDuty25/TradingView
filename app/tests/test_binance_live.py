@@ -59,7 +59,7 @@ def test_connect_is_isolated_from_testnet_and_requires_explicit_real_confirmatio
     data = r.json(); assert data["connected"] and data["enabled"] is False and data["phase"] == "idle"
     assert data["provider"] == "binance_live" and data["execution"]["money"] == "real"
     assert data["account"]["account_type"] == "Binance USDⓈ-M · Cuenta Real"
-    assert data["phase_label"] == "Binance Real conectado · detenido"
+    assert data["phase_label"] == "Binance - Cuenta Real conectado · detenido"
     assert KEY not in r.text and SECRET not in r.text and data["api_key_hint"].endswith("7890")
     db = sqlite3.connect(svc.base_store.path)
     enc = db.execute("SELECT api_key_enc,api_secret_enc FROM binance_live_credentials").fetchone()
@@ -75,7 +75,7 @@ def test_connect_is_isolated_from_testnet_and_requires_explicit_real_confirmatio
     assert client.get("/api/binance-live", headers=authed).json()["enabled"] is False
     r = client.post("/api/binance-live/start", headers=authed, json={"confirm_real": True})
     assert r.status_code == 200 and r.json()["enabled"] is True and r.json()["phase"] == "armed_flat"
-    assert r.json()["phase_label"] == "BINANCE REAL · armado"
+    assert r.json()["phase_label"] == "Binance - Cuenta Real · armado"
     # El proveedor Demo activo sigue siendo OKX; Binance Real no depende de ese selector.
     assert app.state.store.get_meta("execution_provider") == "okx"
     assert client.get("/api/testnet", headers=authed).json()["connected"] is False

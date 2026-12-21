@@ -162,7 +162,7 @@ class OkxLiveTradingService(OkxTradingService):
 
     @staticmethod
     def _human(message: str) -> str:
-        for a, b in (("OKX Demo Trading", "OKX Real"), ("OKX DEMO", "OKX REAL"), ("OKX Demo", "OKX Real"), ("OKX BT", "OKX Real"),
+        for a, b in (("OKX Demo Trading", "OKX - Cuenta Real"), ("OKX DEMO", "OKX - CUENTA REAL"), ("OKX Demo", "OKX - Cuenta Real"), ("OKX BT", "OKX - Cuenta Real"),
                      ("dinero ficticio", "dinero real"), ("USDT ficticios", "USDT reales"), ("saldo ficticio", "saldo real"),
                      ("Obtén fondos Demo", "Fondea tu cuenta real"), ("DPAPI", "almacén seguro local")):
             message = message.replace(a, b)
@@ -218,9 +218,9 @@ class OkxLiveTradingService(OkxTradingService):
             return self.status()
 
     def status(self) -> dict[str, Any]:
-        data = super().status(); data["provider"] = "okx_live"; data["provider_label"] = "OKX Cuenta Real · DINERO REAL"
-        data["phase_label"] = str(data.get("phase_label") or "").replace("OKX ·", "OKX Real ·")
-        data["execution"] = {"venue": "OKX Cuenta Real · DINERO REAL", "money": "real", "max_positions": 1, "break_even_supported": False, "uses_okx_swaps": True}
+        data = super().status(); data["provider"] = "okx_live"; data["provider_label"] = "OKX - Cuenta Real · DINERO REAL"
+        data["phase_label"] = str(data.get("phase_label") or "").replace("OKX - Demo", "OKX - Cuenta Real")
+        data["execution"] = {"venue": "OKX - Cuenta Real · DINERO REAL", "money": "real", "max_positions": 1, "break_even_supported": False, "uses_okx_swaps": True}
         data["notice"] = "CUENTA REAL OKX: las entradas y salidas usan DINERO REAL. El bot solo entra en modo neto, sin posiciones/órdenes ajenas, con OCO de protección confirmado. Puedes pérdidas y comisiones reales. No incluye retiros."
         data["requires_manual_start"] = True
         return data
