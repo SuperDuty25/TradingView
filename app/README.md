@@ -1,6 +1,6 @@
 # DesDiBot · MVP de trading y análisis local
 
-**Versión 0.12.1 · menú superior Panel y cuentas para ir al Resumen y a OKX Demo/Real y Binance BT/Real · overlay de operación abierta en el gráfico real con entrada, SL, TP y zonas · OKX Real con confirmación y OCO · Binance real en solo lectura**
+**Versión 0.12.2 · indicador lateral neutral de mercado público (solo precios, no opera) · menú Panel y cuentas · overlay de posición abierta en el gráfico · OKX Real con confirmación y OCO · Binance real en solo lectura**
 
 DesDiBot es una PWA instalable para configurar, iniciar, detener y observar el bot desde escritorio o móvil, con un gráfico de velas profesional, indicadores y herramientas de dibujo. El backend vive en tu computadora; los precios del gráfico y del feed son públicos de **Binance USDⓈ-M perpetuos**, pero las órdenes, comisiones, saldo y resultado son **simulados en Demo**.
 

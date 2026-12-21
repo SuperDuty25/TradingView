@@ -15,7 +15,7 @@ def png_size(path: Path) -> tuple[int, int]:
 
 def test_theme_shell_assets_and_toggle_controls(client):
     html = client.get("/").text
-    for expected in ['data-theme="dark"', 'id="btn-theme"', 'id="btn-theme-auth"', 'id="theme-color-meta"', 'href="/theme.css?v=0.12.1"', 'src="/theme-init.js?v=0.12.1"', 'id="favicon"']:
+    for expected in ['data-theme="dark"', 'id="btn-theme"', 'id="btn-theme-auth"', 'id="theme-color-meta"', 'href="/theme.css?v=0.12.2"', 'src="/theme-init.js?v=0.12.2"', 'id="favicon"']:
         assert expected in html
     assert html.count('class="logo-for-light"') == 3 and html.count('class="logo-for-dark"') == 3
     for path in ["/styles.css", "/theme.css", "/theme-init.js", "/brand/favicon-light.png", "/brand/favicon-dark.png", "/brand/desdibot-wordmark-light.png", "/brand/desdibot-wordmark-dark.png", "/favicon.ico"]:
@@ -26,15 +26,18 @@ def test_theme_shell_assets_and_toggle_controls(client):
     css = client.get("/theme.css").text
     assert 'html[data-theme="light"] .theme-toggle .sun' in css and 'html[data-theme="dark"] .theme-toggle .moon' in css
     assert 'html[data-theme="light"] .chart-panel' in css and 'html[data-theme="light"] .real-panel' in css
-    assert "const CACHE = 'desdibot-shell-v27'" in client.get("/sw.js").text
+    assert "const CACHE = 'desdibot-shell-v28'" in client.get("/sw.js").text
     # cache-busting de app.js y testnet.css explícitamente
-    assert 'src="/app.js?v=0.12.1"' in html and 'href="/testnet.css?v=0.12.1"' in html
+    assert 'src="/app.js?v=0.12.2"' in html and 'href="/testnet.css?v=0.12.2"' in html
     assert "ignoreSearch: true" in client.get("/sw.js").text
     # Regresión v0.4.1: una respuesta 401 tardía no reinicia el acceso ni borra lo escrito.
     app_js = client.get("/app.js").text
     assert "const alreadyAsking = state.authReady" in app_js and "if (!state.authReady) showAuth" in app_js
     chart_js = client.get("/chart.js").text
     assert "window.DesDiChart = { init, refresh, refreshTheme, pause, resume, syncPosition }" in chart_js
+    # el lateral del feed público no debe sugerir una cuenta Binance conectada
+    assert 'id="sidebar-feed-copy"' in html and 'Binance USDⓈ-M · público' not in html
+    assert 'Mercado público activo' in app_js and 'Solo precios · no opera' in app_js
     # menú superior de panel y cuentas
     assert 'id="panel-menu"' in html and 'id="btn-mode-top"' in html and 'function closePanelMenu' in app_js
     for venue in ['okx-demo', 'okx-real', 'binance-bt', 'binance-real']: assert f'data-venue="{venue}"' in html

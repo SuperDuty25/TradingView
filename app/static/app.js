@@ -270,7 +270,7 @@ function renderChrome(data) {
   const market = data.market;
   const live = !!market.connected;
   const label = live ? 'Datos en vivo' : market.connecting ? 'Conectando…' : 'Sin conexión';
-  $('feed-label').textContent = label; $('market-feed-label').textContent = label; $('sidebar-feed-label').textContent = live ? 'Datos en vivo' : market.connecting ? 'Conectando…' : 'Mercado sin conexión';
+  $('feed-label').textContent = label; $('market-feed-label').textContent = label; $('sidebar-feed-label').textContent = live ? 'Mercado público activo' : market.connecting ? 'Conectando mercado…' : 'Mercado público sin conexión'; $('sidebar-feed-copy').textContent = live ? 'Solo precios · no opera' : market.connecting ? 'Estableciendo conexión pública…' : 'Solo precios · sin conexión';
   for (const id of ['feed-chip', 'market-feed-chip']) {
     const chip = $(id); chip.classList.toggle('offline', !live && !market.connecting); chip.classList.toggle('connecting', !live && !!market.connecting);
     const dot = chip.querySelector('.pulse-dot'); dot.classList.toggle('warn', !live && !!market.connecting); dot.classList.toggle('off', !live && !market.connecting);
