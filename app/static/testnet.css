@@ -213,7 +213,6 @@ html[data-theme="light"] .bt-grid input, html[data-theme="light"] .bt-grid selec
 #okxl-risk-summary { margin: 10px 0 0; color: var(--faint); font-size: 10px; line-height: 1.55; }
 @media (max-width: 700px) { .nav .nav-item { min-width: 0; } .nav .nav-item span { font-size: 7px; } .nav .nav-item .icon { width: 15px; height: 15px; } }
 /* ================= INTERFAZ CONSOLIDADA v0.11.0 ================= */
-#view-dashboard > .hero-card, #view-dashboard > .metrics-grid, #view-dashboard > .dashboard-grid { display:none !important; }
 #okx-real-account-panel { display:none !important; }
 .venue-switch { display:inline-flex; gap:5px; padding:5px; margin:0 0 16px; border:1px solid var(--line); border-radius:13px; background:var(--panel-2); box-shadow:0 8px 24px rgba(0,0,0,.12); max-width:100%; overflow-x:auto; }
 .venue-tab { display:inline-flex; align-items:center; justify-content:center; gap:8px; appearance:none; border:1px solid transparent; background:transparent; color:var(--muted); padding:10px 17px; border-radius:9px; font:700 11px var(--font,inherit); cursor:pointer; white-space:nowrap; transition:all .2s ease; }

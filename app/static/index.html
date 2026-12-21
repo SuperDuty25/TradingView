@@ -4,19 +4,19 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" id="theme-color-meta" content="#08110f">
-  <meta name="description" content="DesDiBot: panel local para paper trading y análisis con datos públicos de Binance USDⓈ-M.">
+  <meta name="description" content="DesDiBot: panel multicuenta para análisis y trading con datos públicos de mercado.">
   <title>DesDiBot · Trading con disciplina</title>
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" id="favicon" type="image/png" href="/brand/favicon-light.png">
   <link rel="apple-touch-icon" href="/icons/icon-180.png">
-  <script src="/theme-init.js?v=0.14.4"></script>
-  <link rel="stylesheet" href="/styles.css?v=0.14.4">
-  <link rel="stylesheet" href="/theme.css?v=0.14.4">
-  <link rel="stylesheet" href="/testnet.css?v=0.14.4">
-  <link rel="stylesheet" href="/account.css?v=0.14.4">
+  <script src="/theme-init.js?v=0.14.5"></script>
+  <link rel="stylesheet" href="/styles.css?v=0.14.5">
+  <link rel="stylesheet" href="/theme.css?v=0.14.5">
+  <link rel="stylesheet" href="/testnet.css?v=0.14.5">
+  <link rel="stylesheet" href="/account.css?v=0.14.5">
   <script src="/vendor/lightweight-charts.js" defer></script>
-  <script src="/chart.js?v=0.14.4" defer></script>
-  <script src="/app.js?v=0.14.4" defer></script>
+  <script src="/chart.js?v=0.14.5" defer></script>
+  <script src="/app.js?v=0.14.5" defer></script>
 </head>
 <body>
   <noscript>Necesitas JavaScript para usar este panel.</noscript>
@@ -63,12 +63,12 @@
             <circle class="auth-motion-pulse-ring" cx="350" cy="10" r="6"></circle>
             <circle class="auth-motion-pulse" cx="350" cy="10" r="3"></circle>
           </svg>
-          <div class="auth-motion-legend"><span class="auth-motion-live"><i></i> Multicuenta</span><span>Paper · Demo · Testnet · Real</span></div>
+          <div class="auth-motion-legend"><span class="auth-motion-live"><i></i> Multicuenta</span><span>OKX · Binance · Demo · Real</span></div>
         </div>
-        <p class="auth-lead">Configura tu estrategia, observa el mercado en vivo y controla tus cuentas desde cualquier pantalla. Empieza en <strong>DEMO · PAPER</strong> o conecta tus propias credenciales cuando lo decidas.</p>
+        <p class="auth-lead">Configura tu estrategia, observa el mercado en vivo y controla tus cuentas desde cualquier pantalla. Empieza en <strong>OKX - Demo</strong> o <strong>Binance - Testnet</strong>, o conecta tus propias credenciales cuando lo decidas.</p>
         <div class="auth-features">
           <div class="auth-feature"><span class="feature-ico">01</span><div><strong>Panel completo</strong><span>Estructura, filtros, riesgo, gráfico y ejecución controlada.</span></div></div>
-          <div class="auth-feature"><span class="feature-ico">02</span><div><strong>Cuentas en un solo lugar</strong><span>Paper, Demo, Testnet y cuentas reales, cada una por separado.</span></div></div>
+          <div class="auth-feature"><span class="feature-ico">02</span><div><strong>Cuentas en un solo lugar</strong><span>Demo, Testnet y cuentas reales, cada una por separado.</span></div></div>
           <div class="auth-feature"><span class="feature-ico">03</span><div><strong>Un espacio por usuario</strong><span>Configuración, operaciones y credenciales aisladas para cada cuenta.</span></div></div>
         </div>
         <p class="auth-disclaimer">Los resultados simulados no garantizan resultados futuros. Las cuentas reales solo se arman con tu confirmación explícita y tus propias credenciales.</p>
@@ -118,7 +118,7 @@
         </span>
         <span class="brand-sub">Trading con disciplina</span>
       </a>
-      <button class="sidebar-mode mode-launch" id="btn-mode-sidebar" type="button" aria-haspopup="dialog" title="Ir al resumen multicuenta">
+      <button class="sidebar-mode mode-launch" id="btn-mode-sidebar" type="button" title="Ir al resumen multicuenta">
         <span class="status-pill paper-pill"><i class="paper-dot"></i> <span id="sidebar-mode-label">MULTICUENTA</span></span>
         <span class="sidebar-mode-note">Vista global · 4 cuentas</span>
       </button>
@@ -143,7 +143,7 @@
         <button id="btn-install" class="text-btn accent" type="button" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M8 11l4 4 4-4M5 19h14"/></svg> Instalar como app</button>
         <button id="btn-account" class="account-link" type="button" aria-haspopup="dialog" aria-controls="access-dialog" title="Abrir mi cuenta y la administración de usuarios"><span class="account-avatar" id="sidebar-avatar" aria-hidden="true">A</span><span class="account-details"><strong id="sidebar-username">—</strong><small id="btn-account-label">Cuenta y seguridad</small></span><svg class="account-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
         <button id="btn-logout" class="text-btn" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"/></svg> Cerrar sesión</button>
-        <span class="version-line" id="sidebar-version">DesDiBot · v0.14.4</span>
+        <span class="version-line" id="sidebar-version">DesDiBot · v0.14.5</span>
       </div>
     </aside>
 
@@ -181,49 +181,6 @@
 
         <!-- RESUMEN -->
         <section id="view-dashboard" class="view" aria-labelledby="page-title">
-          <div class="hero-card">
-            <div class="hero-copy">
-              <div class="hero-eyebrow"><span class="status-pill paper-pill"><i class="paper-dot"></i> DEMO · FUTUROS USDT-M</span><span id="hero-version">Config v1</span></div>
-              <h2 id="hero-title">Listo para empezar</h2>
-              <p id="hero-description">El bot está detenido. Cuando lo actives, evaluará únicamente velas cerradas y buscará oportunidades con tus reglas.</p>
-              <div class="hero-actions">
-                <button id="btn-toggle" class="btn btn-primary" type="button"><span class="btn-glyph" aria-hidden="true">▶</span><span id="toggle-label">Iniciar bot</span></button>
-                <button id="btn-close-all" class="btn btn-danger-ghost" type="button" disabled><span class="btn-glyph" aria-hidden="true">■</span><span>Cerrar todo</span></button>
-              </div>
-              <p class="hero-note">Detener no cierra la posición abierta: deja de buscar entradas y continúa gestionando su SL/TP. «Cerrar todo» es una acción separada.</p>
-            </div>
-            <div class="hero-visual" aria-hidden="true">
-              <div class="orb orb-stopped" id="hero-orb">
-                <span class="orb-ring orb-ring-one"></span><span class="orb-ring orb-ring-two"></span>
-                <div class="orb-core"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg></div>
-              </div>
-              <span class="hero-visual-caption" id="hero-status-caption">EN ESPERA</span>
-            </div>
-          </div>
-
-          <div class="metrics-grid" aria-label="Métricas de la cuenta">
-            <article class="metric-card metric-main">
-              <div class="metric-head"><span>Capital total paper</span><span class="metric-icon">◈</span></div>
-              <strong class="metric-value" id="metric-equity">200,00 <small>USDT</small></strong>
-              <div class="metric-foot"><span id="metric-return" class="delta neutral">0,00 %</span><span>desde el inicio</span></div>
-            </article>
-            <article class="metric-card">
-              <div class="metric-head"><span>Resultado abierto</span><span class="metric-icon">↗</span></div>
-              <strong class="metric-value metric-small" id="metric-open">+0,00 <small>USDT</small></strong>
-              <div class="metric-foot"><span id="metric-open-sub">Sin posición abierta</span></div>
-            </article>
-            <article class="metric-card">
-              <div class="metric-head"><span>Resultado realizado</span><span class="metric-icon">✓</span></div>
-              <strong class="metric-value metric-small" id="metric-realized">+0,00 <small>USDT</small></strong>
-              <div class="metric-foot"><span id="metric-fees">Comisiones pagadas: 0,00 USDT</span></div>
-            </article>
-            <article class="metric-card">
-              <div class="metric-head"><span>Riesgo planificado</span><span class="metric-icon">◎</span></div>
-              <strong class="metric-value metric-small" id="metric-risk">2,00 <small>USDT</small></strong>
-              <div class="metric-foot"><span id="metric-risk-sub">1 % del capital · máximo 5x</span></div>
-            </article>
-          </div>
-
           <div class="overview-hero" id="ov-hero">
             <div class="ov-copy">
               <div class="hero-eyebrow"><span class="status-pill ov-status-pill"><i class="pulse-dot"></i><span id="ov-market-state">MESA DE CONTROL</span></span><span id="ov-cfg-version">Config —</span></div>
@@ -390,73 +347,7 @@
             <footer class="chart-foot"><span id="chart-source">Datos públicos de Binance USDⓈ-M · futuros perpetuos</span><span class="chart-help">Elige una herramienta y haz clic en el gráfico. Vuelve a <b>Cursor</b> para desplazarte o hacer zoom.</span></footer>
           </article>
 
-          <div class="dashboard-grid">
-            <article class="panel market-panel">
-              <header class="panel-head">
-                <div><span class="eyebrow">MERCADO EN VIVO</span><h3><span id="market-symbol">BTCUSDT</span> <span class="symbol-tag">PERP</span></h3></div>
-                <span class="feed-pill" id="market-feed-chip"><i class="pulse-dot"></i><span id="market-feed-label">Conectando…</span></span>
-              </header>
-              <div class="market-body">
-                <div class="market-quote"><strong id="market-price">—</strong><span>USDT · precio público de futuros</span></div>
-                <svg id="sparkline" class="sparkline" viewBox="0 0 440 100" preserveAspectRatio="none" role="img" aria-label="Evolución reciente del precio"><defs><linearGradient id="spark-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#38d9b3" stop-opacity=".22"/><stop offset="100%" stop-color="#38d9b3" stop-opacity="0"/></linearGradient></defs><path id="spark-area" fill="url(#spark-fill)" d=""></path><path id="spark-line" fill="none" stroke="#49dfbd" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d=""></path></svg>
-              </div>
-              <div class="market-meta"><span><i class="meta-dot"></i> <span id="market-source">Binance USDⓈ-M</span></span><span>Señal <b id="market-tf">15m</b> · Sesgo <b id="market-htf">4h</b></span><span id="market-updated">—</span></div>
-            </article>
 
-            <article class="panel position-panel">
-              <header class="panel-head"><div><span class="eyebrow">POSICIÓN PAPER</span><h3>Operación actual</h3></div><span id="pos-status-pill" class="status-pill neutral-pill">SIN POSICIÓN</span></header>
-              <div id="position-empty" class="empty-state">
-                <div class="empty-art" aria-hidden="true"><svg viewBox="0 0 120 80"><path class="empty-grid" d="M5 65h110M5 40h110M5 15h110"/><path class="empty-candle" d="M32 54V25M32 25h10v19H32zM55 62V36M55 36h12v17H55zM82 47V16M82 16h10v22H82z"/></svg></div>
-                <strong>Aún no hay una posición abierta</strong>
-                <p id="position-empty-copy">El bot está detenido. Inícialo para que evalúe las próximas velas cerradas.</p>
-              </div>
-              <div id="position-details" class="position-details" hidden>
-                <div class="position-top"><div><span id="pos-side" class="side-badge">LARGO</span><span class="position-symbol" id="pos-symbol">BTCUSDT</span></div><div class="position-pnl"><strong id="pos-pnl">+0,00</strong><span>USDT · <span id="pos-pnl-pct">+0,00 %</span></span></div></div>
-                <div class="position-stats">
-                  <div><span>Entrada</span><b id="pos-entry">—</b></div><div><span>Stop loss</span><b id="pos-sl" class="neg">—</b></div><div><span>Take profit</span><b id="pos-tp" class="pos">—</b></div>
-                  <div><span>Cantidad</span><b id="pos-qty">—</b></div><div><span>Valor nocional</span><b id="pos-notional">—</b></div><div><span>Riesgo planificado</span><b id="pos-risk">—</b></div>
-                </div>
-                <div class="position-foot"><span id="pos-leverage">Apalancamiento efectivo —</span><span id="pos-version">Config v1</span></div>
-                <p class="snapshot-note" id="position-snapshot-note">Esta operación conserva la configuración con la que abrió.</p>
-              </div>
-            </article>
-          </div>
-
-          <div class="dashboard-grid lower-grid">
-            <article class="panel quick-panel">
-              <header class="panel-head"><div><span class="eyebrow">CONFIGURACIÓN ACTIVA</span><h3>Tu estrategia, de un vistazo</h3></div><button class="text-btn accent" id="btn-go-config" type="button">Ajustar parámetros →</button></header>
-              <div class="quick-grid">
-                <div class="quick-item"><span>Riesgo por operación</span><strong id="sum-risk">1,00 %</strong></div>
-                <div class="quick-item"><span>Apalancamiento máximo</span><strong id="sum-apal">5x</strong></div>
-                <div class="quick-item"><span>Duración máxima</span><strong id="sum-hours">48 h</strong></div>
-                <div class="quick-item"><span>Objetivo</span><strong id="sum-tp">Más conservador</strong></div>
-                <div class="quick-item"><span>Confirmación</span><strong id="sum-confirm">Solo CHoCH</strong></div>
-                <div class="quick-item"><span>Gestión activa</span><strong id="sum-be">Break-even apagado</strong></div>
-              </div>
-              <div id="pending-notice" class="inline-notice" hidden><span class="notice-icon">↻</span><span>Hay cambios guardados que se aplicarán a la <strong>próxima operación</strong>. La posición actual mantiene su configuración original.</span></div>
-              <div class="config-meta"><span>Versión activa <b id="sum-version">v1</b></span><span>Mercado <b id="sum-market">BTCUSDT · 15m → 4h</b></span></div>
-            </article>
-            <article class="panel signal-panel">
-              <header class="panel-head"><div><span class="eyebrow">ÚLTIMA SEÑAL CRUDA</span><h3>Lectura del motor</h3></div><span class="signal-mark" id="signal-mark">—</span></header>
-              <div id="last-signal-empty" class="signal-empty">Todavía no se ha detectado una señal desde que se inició el backend.</div>
-              <div id="last-signal-info" class="signal-info" hidden>
-                <div><span>Dirección</span><strong id="signal-side">—</strong></div><div><span>Referencia</span><strong id="signal-price">—</strong></div><div><span>Stop</span><strong id="signal-sl">—</strong></div><div><span>Objetivo</span><strong id="signal-tp">—</strong></div>
-                <p id="signal-time">—</p>
-              </div>
-            </article>
-          </div>
-
-          <div class="dashboard-grid lower-grid">
-            <article class="panel trades-panel">
-              <header class="panel-head"><div><span class="eyebrow">HISTORIAL</span><h3>Últimas operaciones</h3></div><button class="text-btn accent" id="btn-go-activity" type="button">Ver actividad →</button></header>
-              <div class="table-wrap"><table><thead><tr><th>Operación</th><th>Entrada</th><th>Salida</th><th>Resultado</th></tr></thead><tbody id="recent-trades-body"></tbody></table></div>
-              <p id="recent-trades-empty" class="table-empty">Las operaciones cerradas aparecerán aquí. Todo es papel.</p>
-            </article>
-            <article class="panel logs-panel">
-              <header class="panel-head"><div><span class="eyebrow">REGISTRO</span><h3>Actividad reciente</h3></div><span class="live-dot-label"><i class="pulse-dot"></i> En vivo</span></header>
-              <div id="recent-logs" class="log-list"></div>
-            </article>
-          </div>
         </section>
 
         <!-- PARÁMETROS -->
@@ -493,24 +384,18 @@
                 <p>El nivel que elijas es solo el máximo permitido. El tamaño nace de arriesgar el porcentaje configurado hasta el stop; la posición puede usar bastante menos que ese máximo.</p>
                 <div class="mini-formula">tamaño = menor(riesgo ÷ distancia al stop, capital × máximo ÷ precio)</div>
               </div>
-              <div class="aside-card aside-account">
-                <span class="eyebrow">CUENTA PAPER</span>
-                <h3>Reiniciar desde cero</h3>
-                <p>Borra el historial de operaciones, restablece el saldo y permite definir un capital inicial nuevo. Exige el bot detenido y sin posición.</p>
-                <button id="btn-reset-account" class="btn btn-danger-outline btn-wide" type="button">Reiniciar cuenta paper</button>
-              </div>
             </aside>
           </div>
         </section>
 
         <!-- ACTIVIDAD -->
         <section id="view-activity" class="view" hidden aria-labelledby="page-title">
-          <div class="view-intro"><div><h2>Actividad del bot</h2><p>Operaciones cerradas, decisiones y eventos del backend. Los registros son paper y sirven para entender qué hizo el motor.</p></div><button id="btn-refresh-activity" class="btn btn-subtle" type="button">↻ Actualizar</button></div>
+          <div class="view-intro"><div><h2>Actividad del bot</h2><p>Historial conservado del antiguo motor paper y eventos del backend. Los registros son de solo lectura.</p></div><button id="btn-refresh-activity" class="btn btn-subtle" type="button">↻ Actualizar</button></div>
           <div class="activity-grid">
             <article class="panel trades-panel">
-              <header class="panel-head"><div><span class="eyebrow">OPERACIONES CERRADAS</span><h3>Historial paper <span class="count-badge" id="trades-count">0</span></h3></div></header>
+              <header class="panel-head"><div><span class="eyebrow">OPERACIONES CERRADAS</span><h3>Historial paper (archivo) <span class="count-badge" id="trades-count">0</span></h3></div></header>
               <div class="table-wrap wide-scroll"><table><thead><tr><th>#</th><th>Par</th><th>Lado</th><th>Cantidad</th><th>Entrada</th><th>Salida</th><th>SL inicial</th><th>TP</th><th>Motivo</th><th>PnL neto</th><th>R</th><th>Config</th></tr></thead><tbody id="all-trades-body"></tbody></table></div>
-              <p id="all-trades-empty" class="table-empty">Todavía no hay operaciones cerradas. El bot solo abrirá una posición paper cuando aparezca una señal válida con las reglas configuradas.</p>
+              <p id="all-trades-empty" class="table-empty">No hay operaciones paper archivadas.</p>
               <p class="table-caption">R = PnL neto ÷ riesgo planificado en USDT al abrir. El motivo puede ser TP, SL, BE, tiempo máximo o cierre manual.</p>
             </article>
             <article class="panel logs-panel activity-logs">
@@ -776,38 +661,7 @@
       <span class="eyebrow" id="confirm-eyebrow">CONFIRMAR ACCIÓN</span>
       <h3 id="confirm-title">¿Cerrar la posición?</h3>
       <p id="confirm-message"></p>
-      <div id="reset-fields" class="modal-field" hidden>
-        <label for="reset-capital">Capital inicial (USDT)</label>
-        <input id="reset-capital" type="number" min="10" max="1000000" step="10" inputmode="decimal">
-        <small>Se usarán 200 USDT si coincides con el capital actual. Esta acción vacía el historial paper.</small>
-      </div>
       <div class="modal-actions"><button id="confirm-cancel" class="btn btn-subtle" type="button">Cancelar</button><button id="confirm-ok" class="btn btn-danger" type="button">Confirmar</button></div>
-    </div>
-  </dialog>
-
-  <!-- Selector de modo: Demo operativo; Cuenta real visible pero bloqueada por requisitos. -->
-  <dialog id="mode-dialog" class="modal mode-modal">
-    <div class="modal-card mode-modal-card">
-      <span class="eyebrow">MODO DE CUENTA</span>
-      <h3>¿Dónde opera DesDiBot?</h3>
-      <p>Demo simula con precios públicos reales. La cuenta real solo se habilitará cuando exista un ejecutor verificado y protección efectiva de tu dinero.</p>
-      <div class="mode-options">
-        <button id="mode-option-demo" class="mode-option selected" type="button">
-          <span class="mode-option-icon">D</span><span class="mode-option-copy"><strong>Demo · Paper</strong><small>Capital simulado de 200 USDT · no usa credenciales reales</small></span><span class="mode-state-tag">ACTIVO</span>
-        </button>
-        <button id="mode-option-real" class="mode-option locked" type="button" aria-controls="mode-real-info">
-          <span class="mode-option-icon">R</span><span class="mode-option-copy"><strong>Cuenta real</strong><small>Dinero real en Binance USDⓈ-M · próximamente</small></span><span class="mode-state-tag lock-tag">BLOQUEADO</span>
-        </button>
-      </div>
-      <div id="mode-demo-info" class="mode-info">
-        <strong>Estás en Demo.</strong> Las órdenes, el saldo y el PnL son simulados. El gráfico y los precios de futuros sí son datos públicos reales.
-      </div>
-      <div id="mode-real-info" class="mode-info mode-real-info" hidden>
-        <strong>La cuenta real todavía no puede activarse.</strong>
-        <ul id="mode-blockers" class="mode-blockers"></ul>
-        <p>No hay ningún campo de API keys ni órdenes reales conectadas. Los depósitos y retiros se hacen siempre desde Binance, nunca desde este bot.</p>
-      </div>
-      <div class="modal-actions"><button id="mode-dialog-close" class="btn btn-primary" type="button">Entendido</button></div>
     </div>
   </dialog>
 

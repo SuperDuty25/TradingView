@@ -15,7 +15,7 @@ def png_size(path: Path) -> tuple[int, int]:
 
 def test_theme_shell_assets_and_toggle_controls(client):
     html = client.get("/").text
-    for expected in ['data-theme="dark"', 'id="btn-theme"', 'id="btn-theme-auth"', 'id="theme-color-meta"', 'href="/theme.css?v=0.14.4"', 'src="/theme-init.js?v=0.14.4"', 'id="favicon"']:
+    for expected in ['data-theme="dark"', 'id="btn-theme"', 'id="btn-theme-auth"', 'id="theme-color-meta"', 'href="/theme.css?v=0.14.5"', 'src="/theme-init.js?v=0.14.5"', 'id="favicon"']:
         assert expected in html
     assert html.count('class="logo-for-light"') == 3 and html.count('class="logo-for-dark"') == 3
     for path in ["/styles.css", "/theme.css", "/theme-init.js", "/brand/favicon-light.png", "/brand/favicon-dark.png", "/brand/desdibot-wordmark-light.png", "/brand/desdibot-wordmark-dark.png", "/favicon.ico"]:
@@ -26,10 +26,10 @@ def test_theme_shell_assets_and_toggle_controls(client):
     css = client.get("/theme.css").text
     assert 'html[data-theme="light"] .theme-toggle .sun' in css and 'html[data-theme="dark"] .theme-toggle .moon' in css
     assert 'html[data-theme="light"] .chart-panel' in css and 'html[data-theme="light"] .real-panel' in css
-    assert "const CACHE = 'desdibot-shell-v39'" in client.get("/sw.js").text
+    assert "const CACHE = 'desdibot-shell-v40'" in client.get("/sw.js").text
     # cache-busting de app.js y testnet.css explícitamente
-    assert 'src="/app.js?v=0.14.4"' in html and 'href="/testnet.css?v=0.14.4"' in html
-    assert 'href="/account.css?v=0.14.4"' in html and '/account.css' in client.get("/sw.js").text
+    assert 'src="/app.js?v=0.14.5"' in html and 'href="/testnet.css?v=0.14.5"' in html
+    assert 'href="/account.css?v=0.14.5"' in html and '/account.css' in client.get("/sw.js").text
     assert "ignoreSearch: true" in client.get("/sw.js").text
     # Regresión v0.4.1: una respuesta 401 tardía no reinicia el acceso ni borra lo escrito.
     app_js = client.get("/app.js").text
@@ -70,13 +70,27 @@ def test_theme_shell_assets_and_toggle_controls(client):
     assert "const title = VIEW_TITLES[state.view] || VIEW_TITLES.dashboard;" in app_js
     assert "const title = VIEW_TITLES[view] || VIEW_TITLES.dashboard;" in app_js
     assert "titles[state.view]" not in app_js
-    assert "renderChrome(data);\n  // La interfaz consolidada v0.11 oculta el dashboard paper clásico; no se" in app_js
+    assert "renderChrome(data);\n  // El dashboard paper clásico fue retirado de la interfaz en v0.14.5." in app_js
     assert "renderChrome(data);\n  renderDashboard(data);" not in app_js
     assert "const host = $('ov-accounts');" in app_js and "host.dataset.cards !== cardSignature || host.children.length !== cards.length" in app_js
     assert "setCardText(card, '.ov-venue-state', x.status);" in app_js
     assert "if (menu.hidden || window.innerWidth > 700)" in app_js and "window.addEventListener('resize', positionPanelMenu)" in app_js
     assert "@media(max-width:700px){ .panel-menu { position:fixed; top:64px; right:12px; width:min(310px, calc(100vw - 24px)); max-height:calc(100vh - 76px); overflow-y:auto; overscroll-behavior:contain; }" in testnet_css
     assert "@media(max-height:600px){ .panel-menu { max-height:calc(100vh - 96px); overflow-y:auto; overscroll-behavior:contain; } }" in testnet_css
+    # v0.14.5: retirado de la interfaz el paper clásico (hero, métricas, controles,
+    # dashboard-grid, reinicio de cuenta y selector de modo). El backend y el
+    # historial archivado de Actividad se conservan.
+    for retired in ['id="btn-toggle"', 'id="btn-close-all"', 'id="btn-reset-account"', 'id="mode-dialog"', 'id="reset-fields"', 'class="hero-card"', 'class="metrics-grid"', 'class="dashboard-grid"']:
+        assert retired not in html, retired
+    for retired_fn in ['function renderDashboard(', 'function renderSparkline(', 'function recentTradeRow(', 'async function toggleBot(', 'async function closeAll(', 'async function resetAccount(', 'function openModeDialog(', 'function showModePanel(']:
+        assert retired_fn not in app_js, retired_fn
+    for retired_binding in ["$('btn-toggle').addEventListener", "$('btn-close-all').addEventListener", "$('btn-reset-account').addEventListener", "$('mode-option-demo').addEventListener", "$('mode-dialog').addEventListener"]:
+        assert retired_binding not in app_js, retired_binding
+    assert 'function askConfirm(' in app_js and 'function settleConfirm(' in app_js
+    assert 'id="ov-accounts"' in html and 'id="price-chart"' in html and 'id="btn-refresh-activity"' in html
+    assert 'Historial paper (archivo)' in html and 'Historial paper <span' not in html
+    assert 'Paper · Demo · Testnet · Real' not in html and 'DEMO · PAPER' not in html and 'Paper, Demo, Testnet' not in html
+    assert "$id('market-tf')" not in chart_js
     # el lateral del feed público no debe sugerir una cuenta Binance conectada
     assert 'id="sidebar-feed-copy"' in html and 'Binance USDⓈ-M · público' not in html
     assert 'Mercado público activo' in app_js and 'Solo precios · no opera' in app_js

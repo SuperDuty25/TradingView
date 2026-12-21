@@ -19,7 +19,7 @@ const VIEW_TITLES = {
 const state = {
   meta: null, schema: null, defaults: null, current: null, savedConfig: null, draft: null,
   savedVersion: null, csrf: null, view: 'dashboard', sse: null, pollTimer: null,
-  saveBusy: false, controlBusy: false, deferredPrompt: null, confirmResolver: null,
+  saveBusy: false, deferredPrompt: null, confirmResolver: null,
   fieldSpecs: new Map(), activitySeq: 0, authMode: 'login', booted: false, authReady: false, user: null, users: [], accessForced: false, resetUserId: null, realAccount: null, realBusy: false, okxReal: null, okxRealBusy: false,
   testnet: null, testnetBusy: false, testnetLoading: false, testnetTimer: null, backtestBusy: false, backtestDatasets: null,
   okx: null, okxBusy: false, okxLoading: false, okxLive: null, okxLiveBusy: false, okxLiveLoading: false, okxVenue: 'demo', binanceVenue: 'bt', binanceLive: null, binanceLiveBusy: false, binanceLiveLoading: false, provider: 'okx',
@@ -296,9 +296,9 @@ function applyState(data) {
     refreshDraftUI();
   }
   renderChrome(data);
-  // La interfaz consolidada v0.11 oculta el dashboard paper clásico; no se
-  // recalculan sus ~59 nodos ocultos en cada SSE. Sus acciones heredadas
-  // conservan su render propio si se invocan.
+  // El dashboard paper clásico fue retirado de la interfaz en v0.14.5.
+  // Su motor y rutas siguen en el backend por compatibilidad; applyState ya
+  // no actualiza ese DOM antiguo en cada SSE.
   renderConfigMeta(data);
   if (state.view === 'activity') scheduleActivityReload();
 }
@@ -309,8 +309,8 @@ function renderChrome(data) {
   const market = data.market;
   const live = !!market.connected;
   const label = live ? 'Datos en vivo' : market.connecting ? 'Conectando…' : 'Sin conexión';
-  $('feed-label').textContent = label; $('market-feed-label').textContent = label; $('sidebar-feed-label').textContent = live ? 'Mercado público activo' : market.connecting ? 'Conectando mercado…' : 'Mercado público sin conexión'; $('sidebar-feed-copy').textContent = live ? 'Solo precios · no opera' : market.connecting ? 'Estableciendo conexión pública…' : 'Solo precios · sin conexión';
-  for (const id of ['feed-chip', 'market-feed-chip']) {
+  $('feed-label').textContent = label; $('sidebar-feed-label').textContent = live ? 'Mercado público activo' : market.connecting ? 'Conectando mercado…' : 'Mercado público sin conexión'; $('sidebar-feed-copy').textContent = live ? 'Solo precios · no opera' : market.connecting ? 'Estableciendo conexión pública…' : 'Solo precios · sin conexión';
+  for (const id of ['feed-chip']) {
     const chip = $(id); chip.classList.toggle('offline', !live && !market.connecting); chip.classList.toggle('connecting', !live && !!market.connecting);
     const dot = chip.querySelector('.pulse-dot'); dot.classList.toggle('warn', !live && !!market.connecting); dot.classList.toggle('off', !live && !market.connecting);
   }
@@ -318,107 +318,6 @@ function renderChrome(data) {
   $('top-symbol').textContent = market.symbol; $('top-price').textContent = fmtPrice(market.price);
   if (!(state.okx && (state.okx.enabled || state.okx.position)) && !(state.okxLive && (state.okxLive.enabled || state.okxLive.position)) && !(state.testnet && state.testnet.enabled && state.provider === 'binance')) { $('sidebar-mode-label').textContent = 'MULTICUENTA'; }
   renderOverview();
-}
-
-function renderDashboard(data) {
-  const bot = data.bot, pos = data.position, acct = data.account, cfg = data.config.config, market = data.market;
-  const orb = $('hero-orb');
-  const orbIcon = {
-    running: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg>',
-    position: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M8 8h8v8H8z"/></svg>',
-    stopped: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>',
-  };
-  let orbMode = 'stopped', title = 'Listo para empezar', caption = 'EN ESPERA';
-  let description = 'El bot está detenido. Cuando lo actives, evaluará únicamente velas cerradas y buscará oportunidades con tus reglas.';
-  if (bot.status === 'running_flat') {
-    orbMode = 'running'; title = 'Buscando una oportunidad'; caption = 'ESCANEANDO';
-    description = `El bot está activo y evalúa cada cierre de vela de ${market.chart_tf}. Esperará una señal válida que cumpla todos tus filtros antes de abrir una posición paper.`;
-  } else if (bot.status === 'running_in_position') {
-    orbMode = 'position'; title = 'Operación paper en curso'; caption = 'EN POSICIÓN';
-    description = 'El bot sigue activo, pero solo hay una posición a la vez. La operación actual conserva su configuración original y se gestiona por su SL/TP o tiempo máximo.';
-  } else if (bot.status === 'stopped_in_position') {
-    orbMode = 'position'; title = 'Posición protegida, entradas detenidas'; caption = 'GESTIONANDO';
-    description = 'No se abrirán nuevas operaciones. La posición actual sigue vigilada por su SL/TP y su cierre por tiempo; «Cerrar todo» continúa disponible como acción separada.';
-  }
-  orb.className = `orb orb-${orbMode}`;
-  orb.querySelector('.orb-core').innerHTML = orbIcon[orbMode];
-  $('hero-title').textContent = title; $('hero-description').textContent = description; $('hero-status-caption').textContent = caption;
-  $('hero-version').textContent = `Config v${data.config.version}`;
-  $('toggle-label').textContent = bot.enabled ? 'Detener entradas' : 'Iniciar bot';
-  $('btn-toggle').querySelector('.btn-glyph').textContent = bot.enabled ? '■' : '▶';
-  $('btn-toggle').disabled = state.controlBusy;
-  $('btn-close-all').disabled = !pos || state.controlBusy;
-  $('metric-equity').innerHTML = `${nf2.format(acct.equity)} <small>USDT</small>`;
-  const ret = $('metric-return'); ret.textContent = `${signed(acct.return_pct)} %`; ret.className = `delta ${acct.return_pct > 0 ? '' : acct.return_pct < 0 ? 'negative' : 'neutral'}`;
-  $('metric-open').innerHTML = `${signed(acct.unrealized_pnl)} <small>USDT</small>`; setTone($('metric-open'), acct.unrealized_pnl);
-  $('metric-open-sub').textContent = pos ? `${pos.side_label} abierto · ${fmtQty(pos.qty)} ${pos.symbol.replace('USDT', '')}` : 'Sin posición abierta';
-  $('metric-realized').innerHTML = `${signed(acct.realized_pnl)} <small>USDT</small>`; setTone($('metric-realized'), acct.realized_pnl);
-  $('metric-fees').textContent = `Comisiones pagadas: ${nf2.format(acct.fees_paid)} USDT`;
-  $('metric-risk').innerHTML = `${nf2.format(acct.planned_risk_usdt)} <small>USDT</small>`;
-  $('metric-risk-sub').textContent = `${nf2.format(cfg.riesgoPct)} % del capital · máximo ${cfg.apal}x`;
-
-  // Mercado
-  $('market-symbol').textContent = market.symbol; $('market-price').textContent = fmtPrice(market.price);
-  $('market-source').textContent = market.source; $('market-tf').textContent = market.chart_tf; $('market-htf').textContent = market.htf_tf;
-  $('market-updated').textContent = market.last_update ? `Actualizado ${fmtTime(market.last_update)}` : 'Esperando primer precio';
-  renderSparkline(market.sparkline || []);
-
-  // Posición
-  $('position-empty').hidden = !!pos; $('position-details').hidden = !pos;
-  const posPill = $('pos-status-pill');
-  if (!pos) {
-    posPill.className = 'status-pill neutral-pill'; posPill.textContent = 'SIN POSICIÓN';
-    $('position-empty-copy').textContent = bot.enabled
-      ? 'El bot está activo y esperando una señal válida. Solo puede haber una posición paper a la vez.'
-      : 'El bot está detenido. Inícialo para que evalúe las próximas velas cerradas.';
-  } else {
-    posPill.className = `status-pill ${pos.side === 1 ? 'long-pill' : 'short-pill'}`; posPill.textContent = pos.side_label;
-    const side = $('pos-side'); side.className = `side-badge ${pos.side === 1 ? 'long' : 'short'}`; side.textContent = pos.side_label;
-    $('pos-symbol').textContent = pos.symbol; $('pos-entry').textContent = fmtPrice(pos.entry_price); $('pos-sl').textContent = fmtPrice(pos.stop_price); $('pos-tp').textContent = fmtPrice(pos.take_price);
-    $('pos-qty').textContent = fmtQty(pos.qty); $('pos-notional').textContent = `${nf2.format(pos.notional)} USDT`; $('pos-risk').textContent = `${nf2.format(pos.risk_usd)} USDT`;
-    $('pos-pnl').textContent = signed(pos.unrealized_pnl); setTone($('pos-pnl'), pos.unrealized_pnl);
-    $('pos-pnl-pct').textContent = `${signed(pos.unrealized_pct)} %`; setTone($('pos-pnl-pct'), pos.unrealized_pct);
-    $('pos-leverage').textContent = `Apalancamiento efectivo ${nf2.format(pos.effective_leverage)}x · máximo ${pos.leverage_cap}x`;
-    $('pos-version').textContent = `Config v${pos.config_version}`;
-    $('position-snapshot-note').textContent = data.config.pending_for_next_trade
-      ? `Hay una versión más nueva guardada (v${data.config.version}) para la próxima operación. Esta posición conserva su configuración original v${pos.config_version}.`
-      : `Configuración v${pos.config_version} congelada: los cambios futuros no moverán por sí solos este stop ni este objetivo.`;
-  }
-
-  // Configuración y señal
-  $('sum-risk').textContent = `${nf2.format(cfg.riesgoPct)} %`; $('sum-apal').textContent = `${cfg.apal}x`; $('sum-hours').textContent = Number(cfg.maxHoras) === 0 ? 'Sin límite' : `${cfg.maxHoras} h`; $('sum-tp').textContent = cfg.modoTP;
-  $('sum-confirm').textContent = cfg.soloChoch ? 'Solo CHoCH' : 'CHoCH o BOS'; $('sum-be').textContent = cfg.usarBE ? `Break-even ${cfg.beR}R` : 'Break-even apagado';
-  $('sum-version').textContent = `v${data.config.version}`; $('sum-market').textContent = `${cfg.symbol} · ${cfg.chartTf} → ${cfg.htfTf}`;
-  $('pending-notice').hidden = !data.config.pending_for_next_trade;
-  const sig = data.last_signal;
-  $('last-signal-empty').hidden = !!sig; $('last-signal-info').hidden = !sig;
-  if (sig) {
-    const mark = $('signal-mark'); mark.textContent = sig.side === 1 ? 'LONG' : 'SHORT'; mark.className = `signal-mark ${sig.side === 1 ? 'long' : 'short'}`;
-    $('signal-side').textContent = sig.side === 1 ? 'Largo' : 'Corto'; setTone($('signal-side'), sig.side); $('signal-price').textContent = fmtPrice(sig.entry_ref); $('signal-sl').textContent = fmtPrice(sig.sl); $('signal-tp').textContent = fmtPrice(sig.tp);
-    $('signal-time').textContent = `Vela ${sig.chart_tf || market.chart_tf} cerrada · ${fmtTime(sig.time)} · ${sig.symbol || market.symbol}`;
-  } else { const mark = $('signal-mark'); mark.textContent = '—'; mark.className = 'signal-mark'; }
-
-  // Tablas y registro reciente
-  const recent = data.recent_trades || [];
-  $('recent-trades-body').innerHTML = recent.map((t) => recentTradeRow(t)).join('');
-  $('recent-trades-empty').hidden = recent.length > 0;
-  $('recent-trades-body').parentElement.parentElement.hidden = recent.length === 0;
-  renderLogs(data.logs || [], $('recent-logs'));
-}
-
-function renderSparkline(values) {
-  const line = $('spark-line'), area = $('spark-area');
-  if (!values || values.length < 2) { line.setAttribute('d', ''); area.setAttribute('d', ''); return; }
-  const lo = Math.min(...values), hi = Math.max(...values), span = hi - lo || 1;
-  const points = values.map((value, index) => [index / (values.length - 1) * 440, 85 - ((value - lo) / span) * 70]);
-  const d = points.map(([x, y], index) => `${index ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join(' ');
-  line.setAttribute('d', d);
-  area.setAttribute('d', `${d} L440 100 L0 100 Z`);
-}
-
-function recentTradeRow(t) {
-  const tone = t.pnl > 0 ? 'pos' : t.pnl < 0 ? 'neg' : '';
-  return `<tr><td><span class="trade-pair"><span class="trade-side ${t.side === 1 ? 'long' : 'short'}">${escapeHtml(t.side_label)}</span>${escapeHtml(t.symbol)}</span></td><td>${fmtPrice(t.entry_price)}</td><td>${fmtPrice(t.exit_price)}</td><td><span class="trade-result ${tone}">${signed(t.pnl)} USDT</span> <span class="muted">· ${signed(t.r_multiple)}R</span></td></tr>`;
 }
 
 function renderLogs(logs, container) {
@@ -547,9 +446,6 @@ function refreshDraftUI() {
 function renderConfigMeta(data) {
   $('params-version').textContent = `v${data.config.version}`;
   $('params-pending-banner').hidden = !data.config.pending_for_next_trade;
-  const reset = $('btn-reset-account');
-  reset.disabled = !!(data.bot.enabled || data.position);
-  reset.title = reset.disabled ? 'Detén el bot y cierra la posición para reiniciar la cuenta.' : 'Vacía las operaciones paper y reinicia el saldo.';
   if (state.fieldSpecs.size) renderParamValues();
 }
 
@@ -623,72 +519,19 @@ function loadBaseline() {
   toast(changedKeys().length ? 'Valores baseline cargados en el formulario. Revisa y guarda.' : 'Ya estabas usando los valores baseline.', 'info');
 }
 
-/* ---------------------------------------------------------------- controles */
-async function toggleBot() {
-  if (state.controlBusy || !state.current) return;
-  const wasEnabled = state.current.bot.enabled;
-  state.controlBusy = true; renderDashboard(state.current);
-  try {
-    const result = await api(wasEnabled ? '/api/control/stop' : '/api/control/start', { method: 'POST' });
-    applyState(result);
-    toast(wasEnabled ? 'Entradas detenidas. La posición abierta, si existe, sigue gestionándose.' : 'Bot activado en modo paper. Evaluará las próximas velas cerradas.', wasEnabled ? 'info' : 'success');
-  } catch (error) { toast(error.message, 'error'); }
-  finally { state.controlBusy = false; if (state.current) renderDashboard(state.current); }
-}
-
-function askConfirm({ title, message, confirmLabel = 'Confirmar', eyebrow = 'CONFIRMAR ACCIÓN', showCapital = false, capital = 200 }) {
+/* ---------------------------------------------------------------- confirmaciones */
+function askConfirm({ title, message, confirmLabel = 'Confirmar', eyebrow = 'CONFIRMAR ACCIÓN' }) {
   const dialog = $('confirm-dialog'); if (dialog.open) dialog.close();
   $('confirm-eyebrow').textContent = eyebrow; $('confirm-title').textContent = title; $('confirm-message').textContent = message; $('confirm-ok').textContent = confirmLabel;
-  $('reset-fields').hidden = !showCapital; $('reset-capital').value = String(capital);
   return new Promise((resolve) => {
     state.confirmResolver = resolve; dialog.showModal();
-    if (showCapital) window.setTimeout(() => $('reset-capital').focus(), 50); else $('confirm-ok').focus();
+    $('confirm-ok').focus();
   });
 }
 
 function settleConfirm(confirmed) {
-  const dialog = $('confirm-dialog'); let payload = null;
-  if (confirmed) {
-    if (!$('reset-fields').hidden) {
-      const capital = Number($('reset-capital').value);
-      if (!Number.isFinite(capital) || capital < 10 || capital > 1000000) { toast('El capital debe estar entre 10 y 1.000.000 USDT.', 'error'); $('reset-capital').focus(); return; }
-      payload = { confirmed: true, capital };
-    } else payload = { confirmed: true };
-  }
-  const resolver = state.confirmResolver; state.confirmResolver = null; if (dialog.open) dialog.close(); if (resolver) resolver(payload);
-}
-
-async function closeAll() {
-  if (!state.current?.position || state.controlBusy) return;
-  const pos = state.current.position;
-  const answer = await askConfirm({
-    eyebrow: 'CERRAR TODO · PAPER', title: '¿Cerrar la posición a mercado?', confirmLabel: 'Sí, cerrar todo',
-    message: `Se cerrará el ${pos.side_label.toLowerCase()} paper de ${fmtQty(pos.qty)} ${pos.symbol.replace('USDT', '')} al precio disponible, con deslizamiento adverso. Es una orden simulada; no afecta a Binance. El bot seguirá activo si estaba activo.`,
-  });
-  if (!answer) return;
-  state.controlBusy = true; renderDashboard(state.current);
-  try {
-    const result = await api('/api/control/close-all', { method: 'POST' }); applyState(result);
-    toast('Posición paper cerrada a mercado.', 'success'); loadActivitySoon();
-  } catch (error) { toast(error.message, 'error'); }
-  finally { state.controlBusy = false; if (state.current) renderDashboard(state.current); }
-}
-
-async function resetAccount() {
-  if (!state.current || state.controlBusy) return;
-  const answer = await askConfirm({
-    eyebrow: 'CUENTA PAPER', title: 'Reiniciar la cuenta paper', confirmLabel: 'Reiniciar cuenta',
-    message: 'Se borrarán todas las operaciones cerradas de esta cuenta, se restablecerá el saldo y se conservará la configuración de estrategia. No se puede deshacer.',
-    showCapital: true, capital: state.current.config.config.capital,
-  });
-  if (!answer) return;
-  state.controlBusy = true;
-  try {
-    const result = await api('/api/control/reset-account', { method: 'POST', body: { initial_capital: answer.capital } });
-    state.savedConfig = clone(result.config.config); state.draft = clone(result.config.config); state.savedVersion = result.config.version;
-    state.controlBusy = false; renderParamValues(); refreshDraftUI(); applyState(result);
-    toast(`Cuenta paper reiniciada con ${nf2.format(answer.capital)} USDT.`, 'success');
-  } catch (error) { toast(error.message, 'error'); state.controlBusy = false; if (state.current) renderDashboard(state.current); }
+  const dialog = $('confirm-dialog'); const resolver = state.confirmResolver; state.confirmResolver = null;
+  if (dialog.open) dialog.close(); if (resolver) resolver(confirmed ? { confirmed: true } : null);
 }
 
 /* ---------------------------------------------------------------- actividad */
@@ -697,8 +540,6 @@ function scheduleActivityReload() {
   if (activityTimer) return;
   activityTimer = window.setTimeout(() => { activityTimer = null; loadActivity(); }, 1800);
 }
-
-function loadActivitySoon() { if (state.view === 'activity') scheduleActivityReload(); }
 
 async function loadActivity() {
   if (state.view !== 'activity' || activityLoading || !state.schema) return;
@@ -753,7 +594,7 @@ function setView(view, updateHash = true) {
   window.scrollTo({ top: 0, behavior: 'auto' });
 }
 
-/* ---------------------------------------------------------------- ojos y modos */
+/* ---------------------------------------------------------------- ojos para contraseñas */
 function bindPasswordEyes() {
   for (const button of document.querySelectorAll('.password-eye')) {
     const baseLabel = button.dataset.passwordLabel || button.getAttribute('aria-label') || 'Mostrar contraseña';
@@ -769,29 +610,6 @@ function bindPasswordEyes() {
       input.focus();
     });
   }
-}
-
-function showModePanel(mode) {
-  const real = mode === 'real';
-  $('mode-option-demo').classList.toggle('selected', !real);
-  $('mode-option-real').classList.toggle('selected', real);
-  $('mode-demo-info').hidden = real;
-  $('mode-real-info').hidden = !real;
-}
-
-async function openModeDialog(initial = 'demo') {
-  try {
-    const info = await api('/api/mode');
-    const blockers = $('mode-blockers'); blockers.replaceChildren();
-    for (const item of info.real_blockers || []) {
-      const li = document.createElement('li'); const wrap = document.createElement('div');
-      const strong = document.createElement('b'); strong.textContent = item.label;
-      const detail = document.createElement('span'); detail.textContent = item.detail;
-      wrap.append(strong, detail); li.appendChild(wrap); blockers.appendChild(li);
-    }
-    showModePanel(initial);
-    const dialog = $('mode-dialog'); if (!dialog.open) dialog.showModal();
-  } catch (error) { toast(error.message, 'error'); }
 }
 
 /* ---------------------------------------------------------------- cuenta real: solo lectura */
@@ -1276,8 +1094,6 @@ function bindEvents() {
   $('btn-theme-auth').addEventListener('click', toggleTheme);
   bindPasswordEyes();
   $('auth-form').addEventListener('submit', submitAuth);
-  $('btn-toggle').addEventListener('click', toggleBot);
-  $('btn-close-all').addEventListener('click', closeAll);
   $('btn-logout').addEventListener('click', logout); $('btn-logout-mobile').addEventListener('click', logout);
   $('btn-account').addEventListener('click', () => openAccessDialog());
   $('pm-account').addEventListener('click', () => { closePanelMenu(); openAccessDialog(); });
@@ -1292,9 +1108,7 @@ function bindEvents() {
   $('user-reset-cancel').addEventListener('click', closeResetPanel);
   $('user-create-form').addEventListener('submit', submitUserCreate);
   for (const button of document.querySelectorAll('.nav-item')) button.addEventListener('click', () => setView(button.dataset.view));
-  $('btn-go-config').addEventListener('click', () => setView('config')); $('btn-go-activity').addEventListener('click', () => setView('activity'));
   $('btn-save-config').addEventListener('click', saveConfig); $('btn-discard-config').addEventListener('click', discardChanges); $('btn-defaults-config').addEventListener('click', loadBaseline);
-  $('btn-reset-account').addEventListener('click', resetAccount);
   $('params-search').addEventListener('input', filterParams);
   $('confirm-ok').addEventListener('click', () => settleConfirm(true)); $('confirm-cancel').addEventListener('click', () => settleConfirm(false));
   $('confirm-dialog').addEventListener('cancel', (event) => { event.preventDefault(); settleConfirm(false); });
@@ -1327,10 +1141,6 @@ function bindEvents() {
   $('btn-binance-use-okx').addEventListener('click', () => switchProvider('okx'));
   $('btn-mode-sidebar').addEventListener('click', () => setView('dashboard'));
   /* btn-mode-top: menú Panel y cuentas, conectado en initConsolidatedUi. */
-  $('mode-option-demo').addEventListener('click', () => showModePanel('demo'));
-  $('mode-option-real').addEventListener('click', () => showModePanel('real'));
-  $('mode-dialog-close').addEventListener('click', () => $('mode-dialog').close());
-  $('mode-dialog').addEventListener('click', (event) => { if (event.target === $('mode-dialog')) $('mode-dialog').close(); });
   window.addEventListener('beforeinstallprompt', (event) => { event.preventDefault(); state.deferredPrompt = event; $('btn-install').hidden = false; });
   $('btn-install').addEventListener('click', async () => {
     if (!state.deferredPrompt) return;

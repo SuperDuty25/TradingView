@@ -105,8 +105,7 @@
     const savedTf = ['1m', '5m', '15m', '1h', '4h', '1d'].includes(preferred.timeframe) ? preferred.timeframe : null;
     if (symbolSelect && [...symbolSelect.options].some((opt) => opt.value === topSymbol)) symbolSelect.value = savedSymbol || topSymbol;
     DB.symbol = symbolSelect ? symbolSelect.value : 'BTCUSDT';
-    const currentTf = $id('market-tf') && $id('market-tf').textContent;
-    if (savedTf) DB.timeframe = savedTf; else if (['1m', '5m', '15m', '1h', '4h', '1d'].includes(currentTf)) DB.timeframe = currentTf;
+    if (savedTf) DB.timeframe = savedTf;
     for (const button of document.querySelectorAll('[data-chart-tf]')) button.classList.toggle('active', button.dataset.chartTf === DB.timeframe);
     createChart();
     loadDrawings();
