@@ -15,7 +15,7 @@ def png_size(path: Path) -> tuple[int, int]:
 
 def test_theme_shell_assets_and_toggle_controls(client):
     html = client.get("/").text
-    for expected in ['data-theme="dark"', 'id="btn-theme"', 'id="btn-theme-auth"', 'id="theme-color-meta"', 'href="/theme.css?v=0.14.5"', 'src="/theme-init.js?v=0.14.5"', 'id="favicon"']:
+    for expected in ['data-theme="dark"', 'id="btn-theme"', 'id="btn-theme-auth"', 'id="theme-color-meta"', 'href="/theme.css?v=0.14.6"', 'src="/theme-init.js?v=0.14.6"', 'id="favicon"']:
         assert expected in html
     assert html.count('class="logo-for-light"') == 3 and html.count('class="logo-for-dark"') == 3
     for path in ["/styles.css", "/theme.css", "/theme-init.js", "/brand/favicon-light.png", "/brand/favicon-dark.png", "/brand/desdibot-wordmark-light.png", "/brand/desdibot-wordmark-dark.png", "/favicon.ico"]:
@@ -26,10 +26,10 @@ def test_theme_shell_assets_and_toggle_controls(client):
     css = client.get("/theme.css").text
     assert 'html[data-theme="light"] .theme-toggle .sun' in css and 'html[data-theme="dark"] .theme-toggle .moon' in css
     assert 'html[data-theme="light"] .chart-panel' in css and 'html[data-theme="light"] .real-panel' in css
-    assert "const CACHE = 'desdibot-shell-v40'" in client.get("/sw.js").text
+    assert "const CACHE = 'desdibot-shell-v41'" in client.get("/sw.js").text
     # cache-busting de app.js y testnet.css explícitamente
-    assert 'src="/app.js?v=0.14.5"' in html and 'href="/testnet.css?v=0.14.5"' in html
-    assert 'href="/account.css?v=0.14.5"' in html and '/account.css' in client.get("/sw.js").text
+    assert 'src="/app.js?v=0.14.6"' in html and 'href="/testnet.css?v=0.14.6"' in html
+    assert 'href="/account.css?v=0.14.6"' in html and '/account.css' in client.get("/sw.js").text
     assert "ignoreSearch: true" in client.get("/sw.js").text
     # Regresión v0.4.1: una respuesta 401 tardía no reinicia el acceso ni borra lo escrito.
     app_js = client.get("/app.js").text
@@ -40,14 +40,20 @@ def test_theme_shell_assets_and_toggle_controls(client):
     assert 'id="auth-username"' in html and "$('auth-username')" in app_js
     assert 'id="access-dialog"' in html and 'id="users-list"' in html and 'id="user-create-form"' in html
     assert 'function renderUsers' in app_js and 'function submitPasswordChange' in app_js
-    # v0.14.1: los tres logos recargan la página y la cuenta del lateral es una tarjeta de perfil.
-    assert html.count('data-reload-app') == 3
-    for marker in ('class="brand brand-large brand-reload"', 'class="brand brand-reload"', 'class="mobile-brand brand-reload"'):
+    # v0.14.6: los logos de la app vuelven al Resumen sin recargar; solo el del acceso recarga.
+    assert html.count('data-home-link') == 2 and html.count('data-reload-auth') == 1
+    assert 'data-reload-app' not in html and 'brand-reload' not in html
+    for marker in ('class="brand brand-large brand-link"', 'class="brand brand-link brand-home"', 'class="mobile-brand brand-link brand-home"'):
         assert marker in html
+    assert html.count('href="/#dashboard" data-home-link aria-label="Volver al inicio de DesDiBot" title="Volver al inicio"') == 2
+    assert "for (const link of document.querySelectorAll('[data-home-link]')) {" in app_js
+    assert "closePanelMenu();\n      setView('dashboard');\n      pollState();" in app_js
+    assert "for (const link of document.querySelectorAll('[data-reload-auth]')) {" in app_js
     assert "link.addEventListener('click', (event) => { event.preventDefault(); window.location.reload(); });" in app_js
     assert 'id="sidebar-avatar"' in html and 'class="account-details"' in html and 'class="account-chevron"' in html
     assert 'Administración de usuarios' in app_js and 'Usuarios y mi cuenta' not in html and 'Usuarios y mi cuenta' not in app_js
-    assert '.account-link {' in client.get("/account.css").text and '.brand-reload' in client.get("/account.css").text
+    assert '.account-link {' in client.get("/account.css").text and '.brand-link' in client.get("/account.css").text
+    assert '.brand-reload' not in client.get("/account.css").text
     # v0.14.2: acceso móvil con marca propia, gráfico decorativo animado y reduced-motion.
     account_css = client.get("/account.css").text
     assert 'class="auth-motion"' in html and 'id="authSparkFill"' in html and 'auth-motion-line-base' in html

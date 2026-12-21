@@ -9,10 +9,10 @@ html[data-theme="light"] .auth-card .auth-identity::placeholder { color: #8aa299
 .auth-motion { display: none; }
 
 /* ---------------------------------------------------- logo y tarjeta de cuenta */
-.brand-reload { text-decoration: none; color: inherit; cursor: pointer; }
-.brand-reload:focus-visible { outline: 2px solid var(--mint); outline-offset: 6px; border-radius: 9px; }
-.brand-reload:hover .brand-sub { color: var(--mint); }
-.brand-reload .brand-sub { transition: color .18s; }
+.brand-link { text-decoration: none; color: inherit; cursor: pointer; }
+.brand-link:focus-visible { outline: 2px solid var(--mint); outline-offset: 6px; border-radius: 9px; }
+.brand-link:hover .brand-sub { color: var(--mint); }
+.brand-link .brand-sub { transition: color .18s; }
 .account-link { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 10px; border: 1px solid var(--line); border-radius: 12px; background: linear-gradient(135deg, rgba(102, 239, 209, .06), rgba(102, 239, 209, .015)); color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: border-color .18s, background .18s; }
 .account-link:hover { border-color: rgba(102, 239, 209, .32); background: rgba(102, 239, 209, .08); }
 .account-link:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
@@ -100,7 +100,7 @@ html[data-theme="light"] .auth-card .auth-identity::placeholder { color: #8aa299
 .user-create form { padding: 13px; }
 
 /* --------------------------------------------------------- tema claro */
-html[data-theme="light"] .brand-reload:hover .brand-sub { color: var(--mint); }
+html[data-theme="light"] .brand-link:hover .brand-sub { color: var(--mint); }
 html[data-theme="light"] .account-link { color: var(--text); border-color: #cfdfd7; background: linear-gradient(135deg, #f8fcfa, #eff7f3); }
 html[data-theme="light"] .account-link:hover { border-color: #9dc9b9; background: #eaf5f0; }
 html[data-theme="light"] .account-avatar { color: #04251c; }

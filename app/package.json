@@ -1,6 +1,6 @@
 {
   "name": "desdibot-frontend",
-  "version": "0.14.5",
+  "version": "0.14.6",
   "private": true,
   "description": "Dependencias de build solo para el gráfico local de DesDiBot.",
   "scripts": {

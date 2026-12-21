@@ -9,14 +9,14 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" id="favicon" type="image/png" href="/brand/favicon-light.png">
   <link rel="apple-touch-icon" href="/icons/icon-180.png">
-  <script src="/theme-init.js?v=0.14.5"></script>
-  <link rel="stylesheet" href="/styles.css?v=0.14.5">
-  <link rel="stylesheet" href="/theme.css?v=0.14.5">
-  <link rel="stylesheet" href="/testnet.css?v=0.14.5">
-  <link rel="stylesheet" href="/account.css?v=0.14.5">
+  <script src="/theme-init.js?v=0.14.6"></script>
+  <link rel="stylesheet" href="/styles.css?v=0.14.6">
+  <link rel="stylesheet" href="/theme.css?v=0.14.6">
+  <link rel="stylesheet" href="/testnet.css?v=0.14.6">
+  <link rel="stylesheet" href="/account.css?v=0.14.6">
   <script src="/vendor/lightweight-charts.js" defer></script>
-  <script src="/chart.js?v=0.14.5" defer></script>
-  <script src="/app.js?v=0.14.5" defer></script>
+  <script src="/chart.js?v=0.14.6" defer></script>
+  <script src="/app.js?v=0.14.6" defer></script>
 </head>
 <body>
   <noscript>Necesitas JavaScript para usar este panel.</noscript>
@@ -31,7 +31,7 @@
     <div class="auth-glow auth-glow-two"></div>
     <div class="auth-layout">
       <div class="auth-story">
-        <a class="brand brand-large brand-reload" href="/" data-reload-app aria-label="Recargar la página de DesDiBot" title="Recargar página">
+        <a class="brand brand-large brand-link" href="/" data-reload-auth aria-label="Recargar la página de DesDiBot" title="Recargar página">
           <span class="brand-logo" role="img" aria-label="DesDiBot">
             <img class="logo-for-light" src="/brand/desdibot-wordmark-light.png" alt="">
             <img class="logo-for-dark" src="/brand/desdibot-wordmark-dark.png" alt="">
@@ -111,7 +111,7 @@
   <!-- Aplicación instalable -->
   <div id="app-shell" class="app-shell" hidden>
     <aside class="sidebar">
-      <a class="brand brand-reload" href="/" data-reload-app aria-label="Recargar la página de DesDiBot" title="Recargar página">
+      <a class="brand brand-link brand-home" href="/#dashboard" data-home-link aria-label="Volver al inicio de DesDiBot" title="Volver al inicio">
         <span class="brand-logo" role="img" aria-label="DesDiBot">
           <img class="logo-for-light" src="/brand/desdibot-wordmark-light.png" alt="">
           <img class="logo-for-dark" src="/brand/desdibot-wordmark-dark.png" alt="">
@@ -143,13 +143,13 @@
         <button id="btn-install" class="text-btn accent" type="button" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M8 11l4 4 4-4M5 19h14"/></svg> Instalar como app</button>
         <button id="btn-account" class="account-link" type="button" aria-haspopup="dialog" aria-controls="access-dialog" title="Abrir mi cuenta y la administración de usuarios"><span class="account-avatar" id="sidebar-avatar" aria-hidden="true">A</span><span class="account-details"><strong id="sidebar-username">—</strong><small id="btn-account-label">Cuenta y seguridad</small></span><svg class="account-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
         <button id="btn-logout" class="text-btn" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"/></svg> Cerrar sesión</button>
-        <span class="version-line" id="sidebar-version">DesDiBot · v0.14.5</span>
+        <span class="version-line" id="sidebar-version">DesDiBot · v0.14.6</span>
       </div>
     </aside>
 
     <div class="workspace">
       <header class="topbar">
-        <a class="mobile-brand brand-reload" href="/" data-reload-app aria-label="Recargar la página de DesDiBot" title="Recargar página"><span class="brand-logo" role="img" aria-label="DesDiBot"><img class="logo-for-light" src="/brand/desdibot-wordmark-light.png" alt=""><img class="logo-for-dark" src="/brand/desdibot-wordmark-dark.png" alt=""></span></a>
+        <a class="mobile-brand brand-link brand-home" href="/#dashboard" data-home-link aria-label="Volver al inicio de DesDiBot" title="Volver al inicio"><span class="brand-logo" role="img" aria-label="DesDiBot"><img class="logo-for-light" src="/brand/desdibot-wordmark-light.png" alt=""><img class="logo-for-dark" src="/brand/desdibot-wordmark-dark.png" alt=""></span></a>
         <div class="topbar-title"><span class="eyebrow" id="page-eyebrow">CENTRO DE CONTROL</span><h1 id="page-title">Resumen</h1></div>
         <div class="topbar-right">
           <button id="btn-theme" class="theme-toggle" type="button" aria-label="Cambiar a modo claro" title="Modo claro">

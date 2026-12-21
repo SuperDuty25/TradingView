@@ -1087,7 +1087,15 @@ function initTheme() { updateThemeControls(activeTheme()); }
 
 /* ---------------------------------------------------------------- arranque */
 function bindEvents() {
-  for (const link of document.querySelectorAll('[data-reload-app]')) {
+  for (const link of document.querySelectorAll('[data-home-link]')) {
+    link.addEventListener('click', (event) => {
+      event.preventDefault();
+      closePanelMenu();
+      setView('dashboard');
+      pollState();
+    });
+  }
+  for (const link of document.querySelectorAll('[data-reload-auth]')) {
     link.addEventListener('click', (event) => { event.preventDefault(); window.location.reload(); });
   }
   $('btn-theme').addEventListener('click', toggleTheme);
