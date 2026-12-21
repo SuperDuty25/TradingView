@@ -930,7 +930,7 @@ function renderTestnet() {
   }
   const trades = d.trades || [];
   $('tn-trades-count').textContent = String(trades.length);
-  $('tn-trades-empty').hidden = trades.length > 0; $('tn-trades-body').innerHTML = trades.map((t) => `<tr><td><strong>${escapeHtml(t.symbol)}</strong></td><td><span class="trade-side ${t.side > 0 ? 'long' : 'short'}">${escapeHtml(t.side_label)}</span></td><td>${fmtQty(t.qty)}</td><td>${fmtPrice(t.entry_price)}</td><td>${fmtPrice(t.exit_price)}</td><td>${escapeHtml(t.reason)}</td><td class="${t.pnl > 0 ? 'pos' : t.pnl < 0 ? 'neg' : ''}">${signed(t.pnl)} USDT</td><td>${signed(t.r_multiple)}</td></tr>`).join('');
+  $('tn-trades-empty').hidden = trades.length > 0; $('tn-trades-body').innerHTML = trades.map((t) => `<tr><td><strong>${escapeHtml(t.symbol)}</strong></td><td><span class="trade-side ${t.side > 0 ? 'long' : 'short'}">${escapeHtml(t.side_label)}</span></td><td>${fmtQty(t.qty)}</td><td>${fmtPrice(t.entry_price)}</td><td>${fmtPrice(t.exit_price)}</td><td>${escapeHtml(t.reason)}</td><td class="${t.pnl > 0 ? 'pos' : t.pnl < 0 ? 'neg' : ''}">${signed(t.pnl)} USDT</td><td>${signed(t.r_multiple)}</td><td>${t.snapshot_url ? `<a class="okx-snapshot-open" href="${escapeHtml(t.snapshot_url)}" target="_blank" rel="noopener">Ver captura ↗</a>` : '—'}</td></tr>`).join('');
   renderLogs(d.logs || [], $('tn-logs'));
 }
 
@@ -1081,9 +1081,11 @@ function renderOkx() {
     $('okx-pos-inst').textContent = p.inst_id || p.symbol; $('okx-pos-contracts').textContent = `${fmtQty(p.contracts)} contratos`; $('okx-pos-lev').textContent = `${p.leverage}x · ${p.margin_mode === 'cross' ? 'CRUZADO' : p.margin_mode}`;
     $('okx-pos-entry').textContent = fmtPrice(p.entry_price); $('okx-pos-stop').textContent = fmtPrice(p.stop_price); $('okx-pos-take').textContent = fmtPrice(p.take_price); $('okx-pos-notional').textContent = fmtUsdt(p.notional);
     $('okx-pos-qty').textContent = `${fmtQty(p.quantity)} ${(p.inst_id || '').split('-')[0]}`; $('okx-pos-opened').textContent = fmtTime(p.opened_at); $('okx-pos-config').textContent = `v${p.config_version}`; $('okx-pos-algo').textContent = p.algo_id || '—';
+    const sw = $('okx-snapshot-wrap'), surl = p.snapshot_url || ''; sw.hidden = !surl;
+    if (surl) { $('okx-snapshot-link').href = surl; $('okx-snapshot-open').href = surl; const simg = $('okx-snapshot-img'); if (!simg.getAttribute('src') || simg.dataset.snapshot !== p.snapshot_id) { simg.src = surl; simg.dataset.snapshot = p.snapshot_id || ''; simg.alt = `Captura de entrada ${p.side_label} en ${p.inst_id}: velas, entrada, SL y TP`; } }
   }
   const trades = d.trades || []; $('okx-trades-count').textContent = String(trades.length); $('okx-trades-empty').hidden = trades.length > 0;
-  $('okx-trades-body').innerHTML = trades.map((t) => `<tr><td><strong>${escapeHtml(t.symbol)}</strong></td><td><span class="trade-side ${Number(t.side) > 0 ? 'long' : 'short'}">${escapeHtml(t.side_label)}</span></td><td>${fmtQty(t.qty)}</td><td>${fmtPrice(t.entry_price)}</td><td>${fmtPrice(t.exit_price)}</td><td>${escapeHtml(t.reason)}</td><td class="${t.pnl > 0 ? 'pos' : t.pnl < 0 ? 'neg' : ''}">${signed(t.pnl)} USDT</td><td>${signed(t.r_multiple)}</td></tr>`).join('');
+  $('okx-trades-body').innerHTML = trades.map((t) => `<tr><td><strong>${escapeHtml(t.symbol)}</strong></td><td><span class="trade-side ${Number(t.side) > 0 ? 'long' : 'short'}">${escapeHtml(t.side_label)}</span></td><td>${fmtQty(t.qty)}</td><td>${fmtPrice(t.entry_price)}</td><td>${fmtPrice(t.exit_price)}</td><td>${escapeHtml(t.reason)}</td><td class="${t.pnl > 0 ? 'pos' : t.pnl < 0 ? 'neg' : ''}">${signed(t.pnl)} USDT</td><td>${signed(t.r_multiple)}</td><td>${t.snapshot_url ? `<a class="okx-snapshot-open" href="${escapeHtml(t.snapshot_url)}" target="_blank" rel="noopener">Ver captura ↗</a>` : '—'}</td></tr>`).join('');
   renderLogs(d.logs || [], $('okx-logs'));
 }
 async function loadOkxStatus(showErrors = false) {

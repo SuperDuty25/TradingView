@@ -187,3 +187,12 @@ html[data-theme="light"] .bt-grid input, html[data-theme="light"] .bt-grid selec
 .nav-item[data-view="backtest"] .icon { color: var(--mint); }
 @media (max-width: 1100px) { .bt-grid.four { grid-template-columns: repeat(2, minmax(0, 1fr)); } .bt-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 700px) { .bt-grid.two, .bt-grid.four { grid-template-columns: 1fr; } .bt-form { padding: 16px; } .bt-form-panel .panel-head { align-items: flex-start; flex-wrap: wrap; } .bt-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } .bt-actions .btn { width: 100%; } .nav .nav-item { padding-left: 0; padding-right: 0; min-width: 0; } .nav .nav-item span { font-size: 7.5px; letter-spacing: -.01em; white-space: nowrap; } .nav .nav-item .icon { width: 16px; height: 16px; } }
+/* Captura automática de entradas OKX (SVG generado en servidor) */
+.okx-snapshot { margin-top: 14px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: #08150f; }
+.okx-snapshot-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 13px 15px; background: rgba(8, 22, 17, .92); }
+.okx-snapshot-head p { margin: 5px 0 0; color: var(--muted); font-size: 10.5px; line-height: 1.55; }
+.okx-snapshot > a { display: block; line-height: 0; }
+.okx-snapshot img { display: block; width: 100%; height: auto; min-height: 140px; background: #07140f; }
+.okx-snapshot-open { color: var(--mint); font-size: 10.5px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.okx-snapshot-open:hover { text-decoration: underline; }
+@media (max-width: 700px) { .okx-snapshot-head { flex-direction: column; align-items: flex-start; gap: 8px; } }

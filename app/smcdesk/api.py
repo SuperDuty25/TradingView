@@ -394,6 +394,12 @@ def create_app(
         store.add_log("info", "provider.switched", f"Proveedor de ejecución activo: {'OKX Demo Trading' if body.provider == 'okx' else 'Binance Futures Testnet'}. Las credenciales guardadas no se borran ni se mezclan.")
         return await get_providers()
 
+    @app.get("/api/okx/snapshots/{snapshot_id}")
+    async def get_okx_snapshot(snapshot_id: str, _: dict[str, Any] = Depends(require_user)) -> Response:
+        row = await asyncio.to_thread(store.okx_entry_snapshot, snapshot_id)
+        if not row or len(snapshot_id) > 100: raise HTTPException(404, detail={"code": "snapshot_not_found", "message": "Captura de entrada no encontrada."})
+        safe_id = "".join(c for c in str(row["snapshot_id"]) if c.isalnum() or c in "-_")[:80]
+        return Response(content=bytes(row["image_svg"]), media_type="image/svg+xml", headers={"Cache-Control": "private, max-age=3600", "Content-Disposition": f'inline; filename="desdibot-entrada-{safe_id}.svg"', "X-Content-Type-Options": "nosniff"})
     @app.get("/api/okx")
     async def get_okx(_: dict[str, Any] = Depends(require_user)) -> dict[str, Any]:
         data = okx.status(); data["active_provider"] = (store.get_meta("execution_provider") or "okx") == "okx"; return data

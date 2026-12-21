@@ -31,6 +31,8 @@ python -m venv .venv
 La primera vez abre `http://127.0.0.1:8765` y pide crear una contraseña local. Para la nube, consulta la [preparación para Railway](docs/RAILWAY.md) (aún no publicada). Las credenciales y `app/var/` no se clonan: vuelve a conectar tus API en la PC nueva. La guía detalla requisitos, actualización, pruebas y datasets incluidos.
 Para las pruebas de desarrollo: instala `requirements-dev.txt`. No descargues navegadores de Playwright si ya tienes Microsoft Edge; se usó el Edge instalado.
 
+- **Captura automática de entradas OKX (v0.9.3):** al confirmar una entrada y su OCO se genera en el servidor una imagen SVG con las últimas 96 velas cerradas, volumen, entrada, SL, TP, zonas de riesgo/beneficio y vela de señal. Queda guardada en SQLite y se puede abrir desde la posición y el historial de operaciones cerradas; no depende del móvil y nunca bloquea la orden.
+
 ## Qué ya funciona
 
 - **Acceso local:** primer uso con contraseña propia; botones de ojo para mostrar/ocultar contraseña en acceso y confirmación; hash `scrypt` con sal, sesión en cookie `HttpOnly`, `SameSite=Strict`, CSRF y límite de intentos. No hay usuario/contraseña embebidos.

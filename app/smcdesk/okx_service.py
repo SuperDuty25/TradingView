@@ -8,6 +8,7 @@ import json
 import threading
 import time
 from typing import Any, Callable
+from urllib.parse import quote
 
 from .market import MarketError
 from .okx import OkxDemoClient, OkxError, OkxExecutionAdapter, OkxReadOnlyMarket, okx_inst_id
@@ -229,6 +230,15 @@ class OkxTradingService:
             with suppress(Exception): self._capture_account(client)
             return
         pos = dict(state); pos.update({"base": plan.client_base, "config_json": json.dumps(cfg, ensure_ascii=False), "config_version": int(info["version"]), "config_hash": info["hash"], "risk_budget": float(plan.risk_budget), "signal_time": bar.t})
+        # Captura inmutable de la estructura justo al confirmar fill + OCO. Nunca bloquea la operación.
+        try:
+            from .snapshots import render_entry_snapshot
+            svg = render_entry_snapshot(self.history, inst_id=inst, timeframe=str(cfg["chartTf"]), side=side, entry=float(pos["entry_price"]), stop=float(pos["stop_price"]), take=float(pos["take_price"]), signal_time=int(bar.t), opened_at=int(pos.get("opened_at") or 0), config_version=int(info["version"]))
+            snapshot_id = str(pos.get("base") or pos.get("entry_order_id") or bar.t)
+            self.store.save_okx_entry_snapshot(snapshot_id=snapshot_id, entry_order_id=str(pos.get("entry_order_id") or ""), symbol=inst, side=side, signal_ts=int(bar.t), opened_at=int(pos.get("opened_at") or 0), timeframe=str(cfg["chartTf"]), image_svg=svg)
+            pos["snapshot_id"] = snapshot_id
+        except Exception as exc:
+            self._log("warning", "okx.snapshot_failed", f"Entrada OKX ejecutada, pero no se pudo generar la captura: {type(exc).__name__}: {exc}"[:300])
         self.store.save_okx_position(pos); self.position = pos
         self._log("success", "okx.trade_open", f"OKX DEMO {'LARGO' if side == 1 else 'CORTO'} {pos['inst_id']} entrada {pos['entry_price']:.2f} · contratos {pos['contracts']} · cantidad equivalente {pos['quantity']} · SL {pos['stop_price']:.2f} · TP {pos['take_price']:.2f}. OCO confirmado en exchange.", {"side": side, "contracts": pos["contracts"], "qty": pos["quantity"], "entry": pos["entry_price"], "stop": pos["stop_price"], "take": pos["take_price"], "config_version": info["version"], "entry_order_id": pos.get("entry_order_id")})
         with suppress(Exception): self._capture_account(client)
@@ -305,6 +315,7 @@ class OkxTradingService:
         if not pos: return None
         p = {k: v for k, v in pos.items() if k not in ("config_json", "base", "entry_client_id", "algo_client_id", "meta")}
         p.update({"side_label": "LARGO" if int(pos["side"]) > 0 else "CORTO", "opened_at_iso": iso_utc(pos.get("opened_at")), "stop_price": float(pos["stop_price"]), "take_price": float(pos["take_price"]), "entry_price": float(pos["entry_price"]), "quantity": float(pos["quantity"]), "contracts": float(pos["contracts"])})
+        if p.get("snapshot_id"): p["snapshot_url"] = "/api/okx/snapshots/" + quote(str(p["snapshot_id"]), safe="")
         return p
 
     def status(self) -> dict[str, Any]:
@@ -318,7 +329,7 @@ class OkxTradingService:
             else: phase, label = "idle", "OKX conectado · detenido"
             trades = []
             for row in self.store.okx_trades(30):
-                t = dict(row); t["side_label"] = "LARGO" if int(t["side"]) > 0 else "CORTO"; t["entry_time"] = iso_utc(t["entry_ts"]); t["exit_time"] = iso_utc(t["exit_ts"]); trades.append(t)
+                t = dict(row); t["side_label"] = "LARGO" if int(t["side"]) > 0 else "CORTO"; t["entry_time"] = iso_utc(t["entry_ts"]); t["exit_time"] = iso_utc(t["exit_ts"]); sid = self.store.okx_snapshot_id_for_order(t.get("entry_order_id")); t["snapshot_url"] = ("/api/okx/snapshots/" + quote(sid, safe="")) if sid else None; trades.append(t)
             logs = [x for x in self.store.logs(120) if str(x.get("event", "")).startswith("okx.")][:12]
             inst = okx_inst_id(cfg["symbol"])
             return {"provider": "okx", "provider_label": "OKX Demo Trading", "connected": connected, "api_key_hint": meta.get("api_key_hint") if meta else None, "fingerprint": meta.get("fingerprint") if meta else None, "verified_at": meta.get("verified_at") if meta else None, "updated_at": meta.get("updated_at") if meta else None, "enabled": self.enabled, "blocked_reason": self.blocked_reason or None, "phase": phase, "phase_label": label, "account": meta.get("account") if meta else None, "position": self._public_position(), "trades": trades, "risk": risk, "logs": logs, "market": {"connected": self.market.get("connected"), "symbol": inst, "chart_tf": cfg["chartTf"], "price": self.market.get("price"), "last_update": iso_utc(self.market.get("last_update")), "error": self.market.get("error")}, "execution": {"venue": "OKX Demo Trading", "money": "ficticio", "max_positions": 1, "break_even_supported": False, "uses_okx_swaps": True}, "notice": "Solo OKX Demo Trading con dinero ficticio. El símbolo de exchange es BTC-USDT-SWAP/ETH-USDT-SWAP; una orden se expresa en contratos. PnL local estimado sin funding; saldo/posiciones de OKX son autoritativos."}
