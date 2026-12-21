@@ -15,9 +15,9 @@ def png_size(path: Path) -> tuple[int, int]:
 
 def test_theme_shell_assets_and_toggle_controls(client):
     html = client.get("/").text
-    for expected in ['data-theme="dark"', 'id="btn-theme"', 'id="btn-theme-auth"', 'id="theme-color-meta"', 'href="/theme.css?v=0.14.6"', 'src="/theme-init.js?v=0.14.6"', 'id="favicon"']:
+    for expected in ['data-theme="dark"', 'id="btn-theme"', 'id="btn-theme-auth"', 'id="theme-color-meta"', 'href="/theme.css?v=0.14.7"', 'src="/theme-init.js?v=0.14.7"', 'id="favicon"']:
         assert expected in html
-    assert html.count('class="logo-for-light"') == 3 and html.count('class="logo-for-dark"') == 3
+    assert html.count('class="logo-for-light"') == 4 and html.count('class="logo-for-dark"') == 4
     for path in ["/styles.css", "/theme.css", "/theme-init.js", "/brand/favicon-light.png", "/brand/favicon-dark.png", "/brand/desdibot-wordmark-light.png", "/brand/desdibot-wordmark-dark.png", "/favicon.ico"]:
         response = client.get(path)
         assert response.status_code == 200 and len(response.content) > 200, path
@@ -26,10 +26,10 @@ def test_theme_shell_assets_and_toggle_controls(client):
     css = client.get("/theme.css").text
     assert 'html[data-theme="light"] .theme-toggle .sun' in css and 'html[data-theme="dark"] .theme-toggle .moon' in css
     assert 'html[data-theme="light"] .chart-panel' in css and 'html[data-theme="light"] .real-panel' in css
-    assert "const CACHE = 'desdibot-shell-v41'" in client.get("/sw.js").text
+    assert "const CACHE = 'desdibot-shell-v42'" in client.get("/sw.js").text
     # cache-busting de app.js y testnet.css explícitamente
-    assert 'src="/app.js?v=0.14.6"' in html and 'href="/testnet.css?v=0.14.6"' in html
-    assert 'href="/account.css?v=0.14.6"' in html and '/account.css' in client.get("/sw.js").text
+    assert 'src="/app.js?v=0.14.7"' in html and 'href="/testnet.css?v=0.14.7"' in html
+    assert 'href="/account.css?v=0.14.7"' in html and '/account.css' in client.get("/sw.js").text
     assert "ignoreSearch: true" in client.get("/sw.js").text
     # Regresión v0.4.1: una respuesta 401 tardía no reinicia el acceso ni borra lo escrito.
     app_js = client.get("/app.js").text
@@ -54,6 +54,21 @@ def test_theme_shell_assets_and_toggle_controls(client):
     assert 'Administración de usuarios' in app_js and 'Usuarios y mi cuenta' not in html and 'Usuarios y mi cuenta' not in app_js
     assert '.account-link {' in client.get("/account.css").text and '.brand-link' in client.get("/account.css").text
     assert '.brand-reload' not in client.get("/account.css").text
+    # v0.14.7: pantalla de arranque antes de revelar login/app (evita el destello del login).
+    desktop_css = client.get("/styles.css").text
+    testnet_css = client.get("/testnet.css").text
+    assert 'id="boot-screen"' in html and 'Comprobando sesión…' in html
+    assert '<section id="auth-screen" class="auth-screen" aria-labelledby="auth-title" hidden>' in html
+    assert "boot-screen').hidden = true" in app_js
+    assert '.boot-screen {' in desktop_css and '@keyframes bootSlide' in desktop_css
+    # v0.14.7: iconos de la barra inferior acordes a cada sección.
+    nav_html = html[html.index('<nav class="nav"'):html.index('</nav>')]
+    for needle in ['<span class="pm-logo okx nav-exchange-logo" aria-hidden="true"></span><span>OKX</span>', '<span class="pm-logo binance nav-exchange-logo" aria-hidden="true"></span><span>Binance</span>', '<path d="M3 12h4l2.5-6 4.5 12 2.5-6h3.5"/>', '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/>']:
+        assert needle in nav_html, needle
+    assert '<path d="M9 3h6M10 3v6l-5 9a2 2 0 001.8 3h10.4A2 2 0 0019 18l-5-9V3M7.5 14h9"/>' not in nav_html
+    assert '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.5 12h7M12 8.5v7"/>' not in nav_html
+    assert '.nav-item .nav-exchange-logo { width:18px; height:18px; flex:0 0 18px; }' in testnet_css
+    assert '.nav-item.active .nav-exchange-logo { background-color:var(--mint); }' in testnet_css
     # v0.14.2: acceso móvil con marca propia, gráfico decorativo animado y reduced-motion.
     account_css = client.get("/account.css").text
     assert 'class="auth-motion"' in html and 'id="authSparkFill"' in html and 'auth-motion-line-base' in html

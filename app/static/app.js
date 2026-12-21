@@ -1184,6 +1184,8 @@ async function init() {
     } else showAuth(!!status.setup_required, flash);
   } catch (error) {
     showAuth(false, error.message);
+  } finally {
+    $('boot-screen').hidden = true;
   }
 }
 

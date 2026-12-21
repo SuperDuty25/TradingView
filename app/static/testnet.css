@@ -382,6 +382,9 @@ html[data-theme="light"] .pm-icon.okx { color:#0d251e; background:rgba(7,33,26,.
 .pm-logo { display:block; width:22px; height:22px; background:currentColor; -webkit-mask-position:center; mask-position:center; -webkit-mask-repeat:no-repeat; mask-repeat:no-repeat; -webkit-mask-size:contain; mask-size:contain; }
 .pm-logo.okx { -webkit-mask-image:url('/brand/exchanges/okx.svg'); mask-image:url('/brand/exchanges/okx.svg'); }
 .pm-logo.binance { -webkit-mask-image:url('/brand/exchanges/binance.svg'); mask-image:url('/brand/exchanges/binance.svg'); }
+.nav-item .nav-exchange-logo { width:18px; height:18px; flex:0 0 18px; }
+.nav-item.active .nav-exchange-logo { background-color:var(--mint); }
+@media(max-width:700px){ .nav-item .nav-exchange-logo { width:15px; height:15px; flex-basis:15px; } }
 .pm-copy { flex:1; min-width:0; display:flex; flex-direction:column; gap:1px; }
 .pm-copy small { color:var(--faint); font-size:7.5px; font-weight:700; letter-spacing:.075em; line-height:1.25; }
 .pm-copy strong { font-size:11.5px; font-weight:700; }

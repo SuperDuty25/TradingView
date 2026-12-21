@@ -57,6 +57,12 @@ body::before {
     radial-gradient(700px 500px at -10% 100%, rgba(34, 106, 116, .08), transparent 65%);
 }
 [hidden] { display: none !important; }
+.boot-screen { position:fixed; inset:0; z-index:2000; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:17px; padding:24px; background:radial-gradient(700px 420px at 50% 35%, rgba(53,214,164,.09), transparent 70%), var(--bg); color:var(--text); text-align:center; }
+.boot-screen .boot-logo img { height:42px; }
+.boot-bar { width:132px; height:3px; overflow:hidden; border-radius:999px; background:var(--line); }
+.boot-bar::after { content:""; display:block; width:42%; height:100%; border-radius:inherit; background:linear-gradient(90deg, transparent, var(--mint), transparent); animation:bootSlide 1.15s ease-in-out infinite; }
+.boot-copy { color:var(--faint); font:700 9.5px var(--mono); letter-spacing:.12em; text-transform:uppercase; }
+@keyframes bootSlide { from { transform:translateX(-110%); } to { transform:translateX(260%); } }
 button, input, select { font: inherit; }
 button { color: inherit; }
 button, a, input, select, summary { -webkit-tap-highlight-color: transparent; }
@@ -713,4 +719,5 @@ td:nth-child(2), td:nth-child(3), td:nth-child(4) { text-align: right; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+  .boot-bar::after { animation: none !important; transform: none; opacity: .65; }
 }

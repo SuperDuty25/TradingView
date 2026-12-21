@@ -9,20 +9,28 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" id="favicon" type="image/png" href="/brand/favicon-light.png">
   <link rel="apple-touch-icon" href="/icons/icon-180.png">
-  <script src="/theme-init.js?v=0.14.6"></script>
-  <link rel="stylesheet" href="/styles.css?v=0.14.6">
-  <link rel="stylesheet" href="/theme.css?v=0.14.6">
-  <link rel="stylesheet" href="/testnet.css?v=0.14.6">
-  <link rel="stylesheet" href="/account.css?v=0.14.6">
+  <script src="/theme-init.js?v=0.14.7"></script>
+  <link rel="stylesheet" href="/styles.css?v=0.14.7">
+  <link rel="stylesheet" href="/theme.css?v=0.14.7">
+  <link rel="stylesheet" href="/testnet.css?v=0.14.7">
+  <link rel="stylesheet" href="/account.css?v=0.14.7">
   <script src="/vendor/lightweight-charts.js" defer></script>
-  <script src="/chart.js?v=0.14.6" defer></script>
-  <script src="/app.js?v=0.14.6" defer></script>
+  <script src="/chart.js?v=0.14.7" defer></script>
+  <script src="/app.js?v=0.14.7" defer></script>
 </head>
 <body>
+  <div id="boot-screen" class="boot-screen" role="status" aria-live="polite">
+    <span class="brand-logo boot-logo" role="img" aria-label="DesDiBot">
+      <img class="logo-for-light" src="/brand/desdibot-wordmark-light.png" alt="">
+      <img class="logo-for-dark" src="/brand/desdibot-wordmark-dark.png" alt="">
+    </span>
+    <span class="boot-bar" aria-hidden="true"></span>
+    <span class="boot-copy">Comprobando sesión…</span>
+  </div>
   <noscript>Necesitas JavaScript para usar este panel.</noscript>
 
   <!-- Acceso: primera vez crea la cuenta administradora; después usuario + contraseña. -->
-  <section id="auth-screen" class="auth-screen" aria-labelledby="auth-title">
+  <section id="auth-screen" class="auth-screen" aria-labelledby="auth-title" hidden>
     <button class="theme-toggle auth-theme-toggle" id="btn-theme-auth" type="button" aria-label="Cambiar a modo claro" title="Modo claro">
       <svg class="theme-ic sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.6"/><path d="M12 2v2.2M12 19.8V22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2 12h2.2M19.8 12H22M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6"/></svg>
       <svg class="theme-ic moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.4 15.2A8.7 8.7 0 018.8 3.6 8.8 8.8 0 1020.4 15.2z"/></svg>
@@ -130,20 +138,20 @@
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M14 4v6M10 14v6"/></svg><span>Parámetros</span><span class="nav-unsaved" id="nav-unsaved" hidden></span>
         </button>
         <button class="nav-item" data-view="activity" type="button">
-          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5M4 19h16M8 15l3-4 3 2 5-7"/></svg><span>Actividad</span>
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l2.5-6 4.5 12 2.5-6h3.5"/></svg><span>Actividad</span>
         </button>
-        <button class="nav-item" data-view="backtest" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5M4 19h16M7 16v-5m4 5V7m4 9v-3m4 3V4"/></svg><span>Backtest</span></button>
+          <button class="nav-item" data-view="backtest" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg><span>Backtest</span></button>
         <button class="nav-item" data-view="okx" type="button">
-          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.5 12h7M12 8.5v7"/></svg><span>OKX</span><span class="testnet-nav-dot" id="okx-nav-dot" hidden></span><span class="testnet-nav-dot" id="okxl-nav-dot" hidden></span>
+            <span class="pm-logo okx nav-exchange-logo" aria-hidden="true"></span><span>OKX</span><span class="testnet-nav-dot" id="okx-nav-dot" hidden></span><span class="testnet-nav-dot" id="okxl-nav-dot" hidden></span>
         </button>
-        <button class="nav-item" data-view="testnet" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v6l-5 9a2 2 0 001.8 3h10.4A2 2 0 0019 18l-5-9V3M7.5 14h9"/></svg><span>Binance</span><span class="testnet-nav-dot" id="testnet-nav-dot" hidden></span></button>
+          <button class="nav-item" data-view="testnet" type="button"><span class="pm-logo binance nav-exchange-logo" aria-hidden="true"></span><span>Binance</span><span class="testnet-nav-dot" id="testnet-nav-dot" hidden></span></button>
       </nav>
       <div class="sidebar-foot">
         <div class="local-status"><span class="pulse-dot" id="sidebar-feed-dot"></span><div><strong id="sidebar-feed-label">Conectando mercado…</strong><span id="sidebar-feed-copy">Solo precios · no opera</span></div></div>
         <button id="btn-install" class="text-btn accent" type="button" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M8 11l4 4 4-4M5 19h14"/></svg> Instalar como app</button>
         <button id="btn-account" class="account-link" type="button" aria-haspopup="dialog" aria-controls="access-dialog" title="Abrir mi cuenta y la administración de usuarios"><span class="account-avatar" id="sidebar-avatar" aria-hidden="true">A</span><span class="account-details"><strong id="sidebar-username">—</strong><small id="btn-account-label">Cuenta y seguridad</small></span><svg class="account-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
         <button id="btn-logout" class="text-btn" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"/></svg> Cerrar sesión</button>
-        <span class="version-line" id="sidebar-version">DesDiBot · v0.14.6</span>
+        <span class="version-line" id="sidebar-version">DesDiBot · v0.14.7</span>
       </div>
     </aside>
 
