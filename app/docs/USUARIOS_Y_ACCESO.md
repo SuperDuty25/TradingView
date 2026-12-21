@@ -1,4 +1,4 @@
-# Usuarios y acceso en DesDiBot v0.15.0
+# Usuarios y acceso en DesDiBot v0.15.1
 
 ## Qué cambió
 

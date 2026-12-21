@@ -15,7 +15,7 @@ def png_size(path: Path) -> tuple[int, int]:
 
 def test_theme_shell_assets_and_toggle_controls(client):
     html = client.get("/").text
-    for expected in ['data-theme="dark"', 'id="btn-theme"', 'id="btn-theme-auth"', 'id="theme-color-meta"', 'href="/theme.css?v=0.15.0"', 'src="/theme-init.js?v=0.15.0"', 'id="favicon"']:
+    for expected in ['data-theme="dark"', 'id="btn-theme"', 'id="btn-theme-auth"', 'id="theme-color-meta"', 'href="/theme.css?v=0.15.1"', 'src="/theme-init.js?v=0.15.1"', 'id="favicon"']:
         assert expected in html
     assert html.count('class="logo-for-light"') == 4 and html.count('class="logo-for-dark"') == 4
     for path in ["/styles.css", "/theme.css", "/theme-init.js", "/brand/favicon-light.png", "/brand/favicon-dark.png", "/brand/desdibot-wordmark-light.png", "/brand/desdibot-wordmark-dark.png", "/favicon.ico"]:
@@ -26,10 +26,10 @@ def test_theme_shell_assets_and_toggle_controls(client):
     css = client.get("/theme.css").text
     assert 'html[data-theme="light"] .theme-toggle .sun' in css and 'html[data-theme="dark"] .theme-toggle .moon' in css
     assert 'html[data-theme="light"] .chart-panel' in css and 'html[data-theme="light"] .real-panel' in css
-    assert "const CACHE = 'desdibot-shell-v43'" in client.get("/sw.js").text
+    assert "const CACHE = 'desdibot-shell-v44'" in client.get("/sw.js").text
     # cache-busting de app.js y testnet.css explícitamente
-    assert 'src="/app.js?v=0.15.0"' in html and 'href="/testnet.css?v=0.15.0"' in html
-    assert 'href="/account.css?v=0.15.0"' in html and '/account.css' in client.get("/sw.js").text
+    assert 'src="/app.js?v=0.15.1"' in html and 'href="/testnet.css?v=0.15.1"' in html
+    assert 'href="/account.css?v=0.15.1"' in html and '/account.css' in client.get("/sw.js").text
     assert "ignoreSearch: true" in client.get("/sw.js").text
     # Regresión v0.4.1: una respuesta 401 tardía no reinicia el acceso ni borra lo escrito.
     app_js = client.get("/app.js").text
@@ -69,6 +69,11 @@ def test_theme_shell_assets_and_toggle_controls(client):
     assert '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.5 12h7M12 8.5v7"/>' not in nav_html
     assert '.nav-item .nav-exchange-logo { width:18px; height:18px; flex:0 0 18px; }' in testnet_css
     assert '.nav-item.active .nav-exchange-logo { background-color:var(--mint); }' in testnet_css
+    # v0.15.1: grupos de parámetros cerrados al entrar y pestañas OKX/Binance separadas en móvil.
+    assert "details.open = false;" in app_js and "details.open = groupIndex < 2" not in app_js
+    assert '.venue-switch { display:flex; align-items:stretch; width:100%; max-width:100%; gap:8px; padding:0; border:0;' in testnet_css
+    assert '.venue-tab { flex:1 1 0; min-width:0; padding:10px 9px; border:1px solid var(--line); border-radius:12px; background:var(--panel-2);' in testnet_css
+    assert '.venue-tab.active { border-color:rgba(255,255,255,.18); }' in testnet_css
     # v0.14.2: acceso móvil con marca propia, gráfico decorativo animado y reduced-motion.
     account_css = client.get("/account.css").text
     assert 'class="auth-motion"' in html and 'id="authSparkFill"' in html and 'auth-motion-line-base' in html
@@ -187,7 +192,7 @@ def test_english_locale_routes_assets_and_device_default(client):
         assert 'id="btn-lang-auth"' in response.text and 'id="btn-lang"' in response.text
     assert html.count('id="btn-lang-auth"') == 1 and html.count('id="btn-lang"') == 1
     assert html.count('class="lang-toggle') == 2
-    for expected in ['src="/locale-init.js?v=0.15.0"', 'src="/i18n-en.js?v=0.15.0"', 'src="/i18n.js?v=0.15.0"']:
+    for expected in ['src="/locale-init.js?v=0.15.1"', 'src="/i18n-en.js?v=0.15.1"', 'src="/i18n.js?v=0.15.1"']:
         assert expected in html, expected
     locale = client.get("/locale-init.js").text
     assert "navigator.language" in locale and "location.replace('/en'" in locale
@@ -201,6 +206,6 @@ def test_english_locale_routes_assets_and_device_default(client):
     sw = client.get("/sw.js").text
     for asset in ("/en", "/locale-init.js", "/i18n.js", "/i18n-en.js"):
         assert f"'{asset}'" in sw, asset
-    assert "const CACHE = 'desdibot-shell-v43'" in sw
+    assert "const CACHE = 'desdibot-shell-v44'" in sw
     assert 'id="btn-lang"' in html and 'id="btn-lang-auth"' in html
     assert 'lang-toggle' in client.get("/theme.css").text

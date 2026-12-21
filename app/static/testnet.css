@@ -532,3 +532,12 @@ html[data-theme="light"] .panel-menu { box-shadow:0 24px 60px rgba(8,44,34,.18);
   .content { padding-bottom:calc(100px + env(safe-area-inset-bottom, 0px)); }
   .toasts { bottom:calc(86px + env(safe-area-inset-bottom, 0px)); }
 }
+
+/* Móvil: OKX y Binance son dos opciones independientes, no una sola ventana. */
+@media (max-width:700px) {
+  .venue-switch { display:flex; align-items:stretch; width:100%; max-width:100%; gap:8px; padding:0; border:0; border-radius:0; background:transparent; box-shadow:none; overflow:visible; }
+  .venue-tab { flex:1 1 0; min-width:0; padding:10px 9px; border:1px solid var(--line); border-radius:12px; background:var(--panel-2); white-space:normal; flex-wrap:wrap; gap:4px 6px; line-height:1.25; text-align:center; }
+  .venue-tab:hover { background:var(--panel-3); }
+  .venue-tab.active { border-color:rgba(255,255,255,.18); }
+  .venue-tab.venue-real > span { font-size:6.5px; padding:2px 5px; white-space:nowrap; }
+}

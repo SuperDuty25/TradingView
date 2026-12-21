@@ -342,9 +342,9 @@ const GROUP_META = {
 
 function renderParamGroups() {
   const host = $('params-groups'); host.replaceChildren(); state.fieldSpecs = new Map();
-  state.schema.groups.forEach((group, groupIndex) => {
+  state.schema.groups.forEach((group) => {
     const meta = GROUP_META[group.name] || ['·', 'Parámetros del motor.'];
-    const details = document.createElement('details'); details.className = 'param-group'; details.dataset.group = group.name; details.open = groupIndex < 2;
+  const details = document.createElement('details'); details.className = 'param-group'; details.dataset.group = group.name; details.open = false;
     const summary = document.createElement('summary');
     const left = document.createElement('div'); left.className = 'param-group-title';
     const icon = document.createElement('span'); icon.className = 'param-group-icon'; icon.textContent = meta[0];
