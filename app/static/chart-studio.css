@@ -167,3 +167,20 @@ html[data-theme="light"] .chart-panel.is-expanded .chart-toolbar { background: #
 @media (prefers-reduced-motion: reduce) {
   .chart-panel.is-expanded { scroll-behavior: auto; }
 }
+
+/* Capturas históricas: la revisión posterior al cierre es la acción principal. */
+.trade-captures { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.trade-captures .okx-snapshot-open {
+  display: inline-flex; align-items: center; min-height: 27px; padding: 4px 9px; border-radius: 8px;
+  text-decoration: none; white-space: nowrap; font: 650 9.5px var(--font); line-height: 1.2;
+  transition: background .15s ease, border-color .15s ease, color .15s ease, transform .15s ease;
+}
+.trade-captures .okx-review-open { color: #05251c; background: var(--mint); border: 1px solid var(--mint); box-shadow: 0 3px 12px rgba(53, 214, 164, .14); }
+.trade-captures .okx-review-open:hover { color: #041b15; background: #72f0d3; border-color: #72f0d3; transform: translateY(-1px); }
+.trade-captures .okx-entry-open { color: #8ab4a6; background: rgba(102, 239, 209, .045); border: 1px solid rgba(102, 239, 209, .2); }
+.trade-captures .okx-entry-open:hover { color: #dffaf0; border-color: rgba(102, 239, 209, .42); background: rgba(102, 239, 209, .09); }
+html[data-theme="light"] .trade-captures .okx-review-open { color: #ffffff; background: #087f6c; border-color: #087f6c; box-shadow: 0 3px 10px rgba(8, 127, 108, .16); }
+html[data-theme="light"] .trade-captures .okx-review-open:hover { color: #ffffff; background: #066b5b; border-color: #066b5b; }
+html[data-theme="light"] .trade-captures .okx-entry-open { color: #315f50; background: #f2f9f6; border-color: #bdd7cd; }
+html[data-theme="light"] .trade-captures .okx-entry-open:hover { color: #0a5b4c; border-color: #7fbaa8; background: #e8f4ef; }
+@media (max-width: 700px) { .trade-captures { flex-direction: column; align-items: stretch; } .trade-captures .okx-snapshot-open { justify-content: center; min-height: 32px; } }

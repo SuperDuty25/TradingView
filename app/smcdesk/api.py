@@ -599,6 +599,13 @@ def create_app(
         if not row or len(snapshot_id) > 100: raise HTTPException(404, detail={"code": "snapshot_not_found", "message": "Captura de entrada no encontrada."})
         safe_id = "".join(c for c in str(row["snapshot_id"]) if c.isalnum() or c in "-_")[:80]
         return Response(content=bytes(row["image_svg"]), media_type="image/svg+xml", headers={"Cache-Control": "private, max-age=3600", "Content-Disposition": f'inline; filename="desdibot-entrada-{safe_id}.svg"', "X-Content-Type-Options": "nosniff"})
+
+    @app.get("/api/okx/reviews/{review_id}")
+    async def get_okx_review(review_id: str, ws: Workspace = Depends(require_workspace)) -> Response:
+        row = await asyncio.to_thread(ws.okx.review, review_id)
+        if not row or len(review_id) > 100: raise HTTPException(404, detail={"code": "review_not_found", "message": "Revisión al cierre no encontrada."})
+        safe_id = "".join(c for c in str(row["review_id"]) if c.isalnum() or c in "-_")[:80]
+        return Response(content=bytes(row["image_svg"]), media_type="image/svg+xml", headers={"Cache-Control": "private, max-age=3600", "Content-Disposition": f'inline; filename="desdibot-revision-{safe_id}.svg"', "X-Content-Type-Options": "nosniff"})
     # ------------------------------------------ Binance USDⓈ-M REAL: DINERO REAL (aislado)
     @app.get("/api/binance-live")
     async def get_binance_live(ws: Workspace = Depends(require_workspace)) -> dict[str, Any]:
@@ -679,6 +686,13 @@ def create_app(
         if not row or len(snapshot_id) > 100: raise HTTPException(404, detail={"code": "snapshot_not_found", "message": "Captura de entrada no encontrada."})
         safe_id = "".join(c for c in str(row["snapshot_id"]) if c.isalnum() or c in "-_")[:80]
         return Response(content=bytes(row["image_svg"]), media_type="image/svg+xml", headers={"Cache-Control": "private, max-age=3600", "Content-Disposition": f'inline; filename="desdibot-real-{safe_id}.svg"', "X-Content-Type-Options": "nosniff"})
+
+    @app.get("/api/okx-live/reviews/{review_id}")
+    async def get_okx_live_review(review_id: str, ws: Workspace = Depends(require_workspace)) -> Response:
+        row = await asyncio.to_thread(ws.okx_live.review, review_id)
+        if not row or len(review_id) > 100: raise HTTPException(404, detail={"code": "review_not_found", "message": "Revisión al cierre no encontrada."})
+        safe_id = "".join(c for c in str(row["review_id"]) if c.isalnum() or c in "-_")[:80]
+        return Response(content=bytes(row["image_svg"]), media_type="image/svg+xml", headers={"Cache-Control": "private, max-age=3600", "Content-Disposition": f'inline; filename="desdibot-real-revision-{safe_id}.svg"', "X-Content-Type-Options": "nosniff"})
 
     @app.get("/api/okx")
     async def get_okx(ws: Workspace = Depends(require_workspace)) -> dict[str, Any]:

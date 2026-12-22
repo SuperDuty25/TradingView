@@ -539,6 +539,12 @@ function settleConfirm(confirmed) {
 function snapshotAttrs(title, subtitle, alt = '', eyebrow = 'CAPTURA DE ENTRADA') {
   return `data-snapshot-title="${escapeHtml(title)}" data-snapshot-subtitle="${escapeHtml(subtitle)}" data-snapshot-alt="${escapeHtml(alt || title)}" data-snapshot-eyebrow="${escapeHtml(eyebrow)}"`;
 }
+function tradeCaptureLinks(t, venue, live = false) {
+  const links = [];
+  if (t.review_url) links.push(`<a class="okx-snapshot-open okx-review-open" href="${escapeHtml(t.review_url)}" ${snapshotAttrs(`Revisión al cierre · ${venue}`, `${t.side_label} · ${t.symbol} · ${fmtTime(t.entry_ts)} → ${fmtTime(t.exit_ts)}`, 'Revisión gráfica posterior al cierre de la operación', live ? 'CAPTURA POSTERIOR AL CIERRE REAL' : 'CAPTURA POSTERIOR AL CIERRE')}>Revisión al cierre</a>`);
+  if (t.snapshot_url) links.push(`<a class="okx-snapshot-open okx-entry-open" href="${escapeHtml(t.snapshot_url)}" ${snapshotAttrs(`Captura de entrada · ${venue}`, `${t.side_label} · ${t.symbol} · ${fmtTime(t.entry_ts)}`, 'Captura inmutable del momento de la entrada', live ? 'CAPTURA DE ENTRADA REAL · OPERACIÓN CERRADA' : 'CAPTURA DE ENTRADA · OPERACIÓN CERRADA')}>Entrada</a>`);
+  return links.length ? `<div class="trade-captures">${links.join('')}</div>` : '—';
+}
 function snapshotFit() {
   const viewport = $('snapshot-viewport'); if (!viewport) return 1;
   const w = Math.max(100, viewport.clientWidth - 20), h = Math.max(100, viewport.clientHeight - 20);
@@ -625,7 +631,7 @@ function bindSnapshotViewer() {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const link = event.target.closest('a[href]'); if (!link) return;
     const href = link.getAttribute('href') || '';
-    if (!/^\/api\/okx(?:-live)?\/snapshots\/[A-Za-z0-9_.-]+$/.test(href)) return;
+    if (!/^\/api\/okx(?:-live)?\/(?:snapshots|reviews)\/[A-Za-z0-9_.-]+$/.test(href)) return;
     event.preventDefault(); closePanelMenu();
     openSnapshotDialog(href, {
       title: link.dataset.snapshotTitle || 'Captura de la operación',
@@ -1079,7 +1085,7 @@ function renderOkx() {
     }
   }
   const trades = d.trades || []; $('okx-trades-count').textContent = String(trades.length); $('okx-trades-empty').hidden = trades.length > 0;
-  $('okx-trades-body').innerHTML = trades.map((t) => `<tr><td><strong>${escapeHtml(t.symbol)}</strong></td><td><span class="trade-side ${Number(t.side) > 0 ? 'long' : 'short'}">${escapeHtml(t.side_label)}</span></td><td>${fmtQty(t.qty)}</td><td>${fmtPrice(t.entry_price)}</td><td>${fmtPrice(t.exit_price)}</td><td>${escapeHtml(t.reason)}</td><td class="${t.pnl > 0 ? 'pos' : t.pnl < 0 ? 'neg' : ''}">${signed(t.pnl)} USDT</td><td>${signed(t.r_multiple)}</td><td>${t.snapshot_url ? `<a class="okx-snapshot-open" href="${escapeHtml(t.snapshot_url)}" ${snapshotAttrs('Operación cerrada · OKX - Demo', `${t.side_label} · ${t.symbol} · ${fmtTime(t.entry_ts)}`, 'Captura de la entrada de esta operación cerrada', 'CAPTURA DE ENTRADA · OPERACIÓN CERRADA')}>Ver captura</a>` : '—'}</td></tr>`).join('');
+  $('okx-trades-body').innerHTML = trades.map((t) => `<tr><td><strong>${escapeHtml(t.symbol)}</strong></td><td><span class="trade-side ${Number(t.side) > 0 ? 'long' : 'short'}">${escapeHtml(t.side_label)}</span></td><td>${fmtQty(t.qty)}</td><td>${fmtPrice(t.entry_price)}</td><td>${fmtPrice(t.exit_price)}</td><td>${escapeHtml(t.reason)}</td><td class="${t.pnl > 0 ? 'pos' : t.pnl < 0 ? 'neg' : ''}">${signed(t.pnl)} USDT</td><td>${signed(t.r_multiple)}</td><td>${tradeCaptureLinks(t, 'OKX - Demo')}</td></tr>`).join('');
   renderLogs(d.logs || [], $('okx-logs'));
 }
 async function loadOkxStatus(showErrors = false) {
@@ -1349,7 +1355,7 @@ function renderOkxLive() {
     }
   }
   const trades = d.trades || []; $('okxl-trades-count').textContent = String(trades.length); $('okxl-trades-empty').hidden = trades.length > 0;
-  $('okxl-trades-body').innerHTML = trades.map((t) => `<tr><td><strong>${escapeHtml(t.symbol)}</strong></td><td><span class="trade-side ${Number(t.side) > 0 ? 'long' : 'short'}">${escapeHtml(t.side_label)}</span></td><td>${fmtPrice(t.entry_price)}</td><td>${fmtPrice(t.exit_price)}</td><td>${escapeHtml(t.reason)}</td><td class="${t.pnl > 0 ? 'pos' : t.pnl < 0 ? 'neg' : ''}">${signed(t.pnl)} USDT</td><td>${signed(t.r_multiple)}</td><td>${t.snapshot_url ? `<a class="okx-snapshot-open" href="${escapeHtml(t.snapshot_url)}" ${snapshotAttrs('Operación cerrada · OKX - Cuenta Real', `${t.side_label} · ${t.symbol} · ${fmtTime(t.entry_ts)}`, 'Captura de la entrada de esta operación real cerrada', 'CAPTURA DE ENTRADA REAL · OPERACIÓN CERRADA')}>Ver captura</a>` : '—'}</td></tr>`).join('');
+  $('okxl-trades-body').innerHTML = trades.map((t) => `<tr><td><strong>${escapeHtml(t.symbol)}</strong></td><td><span class="trade-side ${Number(t.side) > 0 ? 'long' : 'short'}">${escapeHtml(t.side_label)}</span></td><td>${fmtPrice(t.entry_price)}</td><td>${fmtPrice(t.exit_price)}</td><td>${escapeHtml(t.reason)}</td><td class="${t.pnl > 0 ? 'pos' : t.pnl < 0 ? 'neg' : ''}">${signed(t.pnl)} USDT</td><td>${signed(t.r_multiple)}</td><td>${tradeCaptureLinks(t, 'OKX - Cuenta Real', true)}</td></tr>`).join('');
   renderLogs(d.logs || [], $('okxl-logs'));
 }
 async function loadOkxLiveStatus(showErrors = false) {

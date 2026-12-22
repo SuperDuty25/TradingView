@@ -54,6 +54,12 @@ def wire(app, ex):
     return app.state.okx
 
 
+def review_bars(inst_id, timeframe, start_ms, end_ms):
+    """Ventana pública mínima para probar la revisión sin salir a Internet."""
+    mid = (int(start_ms) + int(end_ms)) // 2
+    return [Bar(int(start_ms), 47000.0, 47120.0, 46850.0, 47020.0, 80.0), Bar(mid, 47020.0, 47200.0, 46900.0, 47150.0, 110.0), Bar(int(end_ms), 47150.0, 47400.0, 46950.0, 47123.45, 95.0)]
+
+
 def test_okx_contract_sizing_and_protected_roundtrip(app, client, authed):
     ex = SimulatedOkxDemo(); svc = wire(app, ex)
     assert client.get("/api/providers", headers=authed).json()["active"] == "okx"
@@ -75,7 +81,8 @@ def test_okx_contract_sizing_and_protected_roundtrip(app, client, authed):
     assert all(x not in str(st) for x in (KEY, SECRET, PHRASE))
     assert client.post("/api/okx/close-all", headers=authed, json={"confirm": False}).status_code == 409
     r = client.post("/api/okx/stop", headers=authed); assert r.json()["phase"] == "stopped_in_position"
-    r = client.post("/api/okx/close-all", headers=authed, json={"confirm": True}); assert r.status_code == 200, r.text
+    with patch("smcdesk.okx_service.OkxReadOnlyMarket.review_window", side_effect=review_bars):
+        r = client.post("/api/okx/close-all", headers=authed, json={"confirm": True}); assert r.status_code == 200, r.text
     st = r.json(); assert st["position"] is None and st["trades"][0]["symbol"] == "BTC-USDT-SWAP" and ex.pos is None
     r = client.delete("/api/okx", headers=authed); assert r.status_code == 200, r.text
     assert r.json()["connected"] is False
@@ -134,7 +141,8 @@ def test_okx_oco_close_records_real_exchange_execution_price(app, client, authed
     # El OCO se ejecutó al alza: el último cierre de vela (47000) ya no es el precio de salida real.
     ex.pos = None; ex.algos = []; ex.algo_result = {"state": "effective", "ordId": "CLOSE-ORD-1"}
     ex.closed_history[("BTC-USDT-SWAP", opened)] = {"instId": "BTC-USDT-SWAP", "cTime": str(opened), "uTime": str(opened + 9000), "closeAvgPx": "47123.45"}
-    svc._monitor_position(ex, OkxExecutionAdapter(ex), now=opened + 30000)
+    with patch("smcdesk.okx_service.OkxReadOnlyMarket.review_window", side_effect=review_bars):
+        svc._monitor_position(ex, OkxExecutionAdapter(ex), now=opened + 30000)
     t = client.get("/api/okx", headers=authed).json()["trades"][0]
     expected_gross = (47123.45 - 47000.0) * 0.02 * -1
     expected_fees = (47000.0 + 47123.45) * 0.02 * 0.0005

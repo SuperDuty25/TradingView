@@ -7,7 +7,7 @@ from smcdesk.okx import OkxLiveClient
 from smcdesk.okx_live_service import OkxLiveTradingService
 from smcdesk.strategy import Bar
 from smcdesk.okx import OkxExecutionAdapter
-from test_okx_service import KEY, PHRASE, SECRET, SimulatedOkxDemo
+from test_okx_service import KEY, PHRASE, SECRET, SimulatedOkxDemo, review_bars
 
 
 class SimulatedOkxLive(SimulatedOkxDemo):
@@ -82,3 +82,21 @@ def test_live_close_requires_confirmation_and_disconnect_blocked_while_active(ap
     assert client.post("/api/okx-live/close-all", headers=authed, json={"confirm": False}).status_code == 409
     assert client.post("/api/okx-live/stop", headers=authed).status_code == 200
     assert client.delete("/api/okx-live", headers=authed).status_code == 200
+
+
+def test_live_manual_close_saves_review_in_isolated_live_table(app, client, authed):
+    ex = SimulatedOkxLive(); svc = wire_live(app, ex)
+    assert client.post("/api/okx-live/connect", headers=authed, json={"api_key": KEY, "api_secret": SECRET, "passphrase": PHRASE}).status_code == 200
+    assert client.post("/api/okx-live/start", headers=authed, json={"confirm_real": True}).status_code == 200
+    bar = Bar(1797701400000, 47000.0, 47100.0, 46900.0, 47000.0, 100.0); svc.history = [bar]; svc.history_inst = "BTC-USDT-SWAP"; svc.history_tf = "5m"; info = svc.store.latest_config_info(); cfg = {**info["config"], "chartTf": "5m"}
+    sig = {"side": 1, "entry_ref": 47000.0, "sl": 46500.0, "tp": 48500.0, "risk_unit": 500.0, "bar_time": bar.t, "ob_time": 1}
+    with patch("smcdesk.okx_service.scan_signals", return_value=[sig]): svc._on_closed_bar(bar, cfg, info, ex, OkxExecutionAdapter(ex))
+    with patch("smcdesk.okx_service.OkxReadOnlyMarket.review_window", side_effect=review_bars):
+        r = client.post("/api/okx-live/close-all", headers=authed, json={"confirm": True})
+    assert r.status_code == 200, r.text
+    trade = r.json()["trades"][0]; assert trade["review_url"].startswith("/api/okx-live/reviews/") and (trade["snapshot_url"] is None or trade["snapshot_url"].startswith("/api/okx-live/snapshots/"))
+    review = client.get(trade["review_url"], headers=authed)
+    assert review.status_code == 200 and review.headers["content-type"].startswith("image/svg+xml") and "CIERRE MANUAL".encode() in review.content
+    db = sqlite3.connect(svc.base_store.path)
+    assert db.execute("SELECT count(*) FROM okx_live_trade_reviews").fetchone()[0] == 1 and db.execute("SELECT count(*) FROM okx_trade_reviews").fetchone()[0] == 0
+    db.close()

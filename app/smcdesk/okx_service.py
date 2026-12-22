@@ -247,16 +247,31 @@ class OkxTradingService:
         self._log("success", "okx.trade_open", f"OKX DEMO {'LARGO' if side == 1 else 'CORTO'} {pos['inst_id']} entrada {pos['entry_price']:.2f} · contratos {pos['contracts']} · cantidad equivalente {pos['quantity']} · SL {pos['stop_price']:.2f} · TP {pos['take_price']:.2f}. OCO confirmado en exchange.", {"side": side, "contracts": pos["contracts"], "qty": pos["quantity"], "entry": pos["entry_price"], "stop": pos["stop_price"], "take": pos["take_price"], "config_version": info["version"], "entry_order_id": pos.get("entry_order_id")})
         with suppress(Exception): self._capture_account(client)
 
-    def _record_close(self, pos: dict[str, Any], exit_price: float, reason: str, exit_order_id: str | None = None, exit_ts: int | None = None) -> dict[str, Any]:
+    def _record_close(self, pos: dict[str, Any], exit_price: float, reason: str, exit_order_id: str | None = None, exit_ts: int | None = None, *, trigger_kind: str | None = None, exit_verified: bool = True) -> dict[str, Any]:
         if exit_price <= 0: exit_price = float(pos.get("entry_price") or 0)
         qty, side, entry = float(pos["quantity"]), int(pos["side"]), float(pos["entry_price"])
         try: cfg = json.loads(pos.get("config_json") or "{}")
         except Exception: cfg = {}
         comision = float(cfg.get("comision", 0.05)); gross = (exit_price - entry) * qty * side; fees = (entry + exit_price) * qty * comision / 100.0; pnl = gross - fees; risk = abs(entry - float(pos.get("stop_price") or entry)) * qty; now = now_ms()
         trade = {"symbol": pos["inst_id"], "side": side, "qty": qty, "entry_price": entry, "exit_price": exit_price, "entry_ts": int(pos["opened_at"]), "exit_ts": int(exit_ts or 0) or now, "stop_price": float(pos["stop_price"]), "take_price": float(pos["take_price"]), "gross_pnl": gross, "fees": fees, "pnl": pnl, "r_multiple": pnl / risk if risk > 0 else 0.0, "reason": reason, "entry_order_id": str(pos.get("entry_order_id") or ""), "exit_order_id": exit_order_id, "config_version": int(pos.get("config_version") or 1)}
-        self.store.insert_okx_trade(trade); self.store.delete_okx_position(); self.position = None
+        trade["id"] = self.store.insert_okx_trade(trade); self.store.delete_okx_position(); self.position = None
         self._log("success" if pnl > 0 else "warning", "okx.trade_close", f"OKX DEMO cerrado por {reason}: PnL neto estimado {pnl:+.2f} USDT · R {trade['r_multiple']:+.2f}. El saldo real de OKX Demo se lee del exchange.", {"trade": {k: trade[k] for k in ("symbol", "side", "qty", "entry_price", "exit_price", "pnl", "r_multiple", "reason")}})
+        # La captura de entrada es inmutable y no puede mostrar el futuro. Al registrar el
+        # cierre se genera aparte una revisión con el desarrollo completo y los fills reales;
+        # un fallo de datos públicos nunca revierte el cierre ya confirmado.
+        try: self._save_trade_review(trade, trigger_kind=trigger_kind, exit_verified=exit_verified)
+        except Exception as exc: self._log("warning", "okx.review_failed", f"Cierre registrado, pero no se pudo generar la revisión gráfica: {type(exc).__name__}: {exc}"[:300])
         return trade
+
+    def _save_trade_review(self, trade: dict[str, Any], *, trigger_kind: str | None = None, exit_verified: bool = True) -> str:
+        from .snapshots import render_trade_review, review_plan
+        timeframe, start_ms, end_ms = review_plan(int(trade["entry_ts"]), int(trade["exit_ts"]))
+        bars = OkxReadOnlyMarket.review_window(str(trade["symbol"]), timeframe, start_ms, end_ms)
+        svg = render_trade_review(bars, inst_id=str(trade["symbol"]), timeframe=timeframe, side=int(trade["side"]), entry=float(trade["entry_price"]), stop=float(trade["stop_price"]), take=float(trade["take_price"]), exit_price=float(trade["exit_price"]), entry_ts=int(trade["entry_ts"]), exit_ts=int(trade["exit_ts"]), reason=str(trade.get("reason") or ""), trigger_kind=trigger_kind, pnl=float(trade.get("pnl")) if trade.get("pnl") is not None else None, r_multiple=float(trade.get("r_multiple")) if trade.get("r_multiple") is not None else None, config_version=int(trade.get("config_version") or 0) or None, exit_verified=exit_verified)
+        identity = f"{trade.get('entry_order_id') or trade['entry_ts']}:{trade['exit_ts']}"
+        review_id = "rv" + hashlib.sha256(identity.encode()).hexdigest()[:24]
+        self.store.save_okx_trade_review(review_id=review_id, entry_order_id=str(trade.get("entry_order_id") or ""), symbol=str(trade["symbol"]), timeframe=timeframe, image_svg=svg)
+        return review_id
 
     def _monitor_position(self, client: Any, adapter: OkxExecutionAdapter, now: int) -> None:
         pos = self.position
@@ -284,7 +299,7 @@ class OkxTradingService:
                 except (TypeError, ValueError): pass
             reason = "SL/TP OKX" if algo and str(algo.get("state", "")).lower() in ("effective", "filled", "partially_effective") else "Cierre externo"
             closing_order_id = str((algo or {}).get("ordId") or pos.get("algo_id") or "")
-            self._record_close(pos, fallback, reason, closing_order_id, exit_ts=closed_at)
+            self._record_close(pos, fallback, reason, closing_order_id, exit_ts=closed_at, trigger_kind=str((algo or {}).get("actualSide") or "").lower() or None, exit_verified=actual_exit)
             if not actual_exit:
                 self._log("warning", "okx.close_price_estimated", "No se pudo leer el precio de cierre real de la posición OKX; se usó la última vela cerrada como estimación.")
             if reason == "Cierre externo": self._block("external_close_unknown", "La posición OKX Demo desapareció sin OCO efectivo identificable. Revisa el historial del exchange antes de rearmar.")
@@ -347,6 +362,13 @@ class OkxTradingService:
     def _snapshot_url(snapshot_id: str) -> str:
         return "/api/okx/snapshots/" + quote(str(snapshot_id), safe="")
 
+    @staticmethod
+    def _review_url(review_id: str) -> str:
+        return "/api/okx/reviews/" + quote(str(review_id), safe="")
+
+    def review(self, review_id: str) -> dict[str, Any] | None:
+        return self.store.okx_trade_review(review_id)
+
     def status(self) -> dict[str, Any]:
         with self._lock:
             meta = self.store.okx_credential_meta(); connected = meta is not None; risk = self._risk(); cfg = self.store.latest_config_info()["config"]
@@ -358,7 +380,7 @@ class OkxTradingService:
             else: phase, label = "idle", "OKX - Demo conectado · detenido"
             trades = []
             for row in self.store.okx_trades(30):
-                t = dict(row); t["side_label"] = "LARGO" if int(t["side"]) > 0 else "CORTO"; t["entry_time"] = iso_utc(t["entry_ts"]); t["exit_time"] = iso_utc(t["exit_ts"]); sid = self.store.okx_snapshot_id_for_order(t.get("entry_order_id")); t["snapshot_url"] = self._snapshot_url(sid) if sid else None; trades.append(t)
+                t = dict(row); t["side_label"] = "LARGO" if int(t["side"]) > 0 else "CORTO"; t["entry_time"] = iso_utc(t["entry_ts"]); t["exit_time"] = iso_utc(t["exit_ts"]); sid = self.store.okx_snapshot_id_for_order(t.get("entry_order_id")); t["snapshot_url"] = self._snapshot_url(sid) if sid else None; rid = self.store.okx_review_id_for_order(t.get("entry_order_id")); t["review_url"] = self._review_url(rid) if rid else None; trades.append(t)
             logs = [x for x in self.store.logs(120) if str(x.get("event", "")).startswith("okx.")][:12]
             inst = okx_inst_id(cfg["symbol"])
             return {"provider": "okx", "provider_label": "OKX - Demo", "connected": connected, "api_key_hint": meta.get("api_key_hint") if meta else None, "fingerprint": meta.get("fingerprint") if meta else None, "verified_at": meta.get("verified_at") if meta else None, "updated_at": meta.get("updated_at") if meta else None, "enabled": self.enabled, "blocked_reason": self.blocked_reason or None, "phase": phase, "phase_label": label, "account": meta.get("account") if meta else None, "position": self._public_position(), "trades": trades, "risk": risk, "logs": logs, "market": {"connected": self.market.get("connected"), "symbol": inst, "chart_tf": cfg["chartTf"], "price": self.market.get("price"), "last_update": iso_utc(self.market.get("last_update")), "error": self.market.get("error")}, "execution": {"venue": "OKX Demo Trading", "money": "ficticio", "max_positions": 1, "break_even_supported": False, "uses_okx_swaps": True}, "notice": "Solo OKX Demo Trading con dinero ficticio. El símbolo de exchange es BTC-USDT-SWAP/ETH-USDT-SWAP; una orden se expresa en contratos. PnL local estimado sin funding; saldo/posiciones de OKX son autoritativos."}

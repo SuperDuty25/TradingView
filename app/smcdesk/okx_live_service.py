@@ -40,6 +40,15 @@ CREATE TABLE IF NOT EXISTS okx_live_entry_snapshots (
     signal_ts INTEGER NOT NULL, opened_at INTEGER NOT NULL, timeframe TEXT NOT NULL, created_at INTEGER NOT NULL, image_svg BLOB NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_okx_live_snapshots_order ON okx_live_entry_snapshots(entry_order_id);
+CREATE TABLE IF NOT EXISTS okx_live_trade_reviews (
+    review_id TEXT PRIMARY KEY,
+    entry_order_id TEXT,
+    symbol TEXT NOT NULL,
+    timeframe TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    image_svg BLOB NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_okx_live_reviews_order ON okx_live_trade_reviews(entry_order_id);
 """
 
 
@@ -141,9 +150,25 @@ class OkxLiveStoreView:
             row = self.base.conn.execute("SELECT snapshot_id FROM okx_live_entry_snapshots WHERE entry_order_id=? ORDER BY created_at DESC LIMIT 1", (str(entry_order_id),)).fetchone()
             return str(row["snapshot_id"]) if row else None
 
+    def save_okx_trade_review(self, *, review_id: str, entry_order_id: str | None, symbol: str, timeframe: str, image_svg: bytes) -> None:
+        with self.base.lock, self.base.conn:
+            self.base.conn.execute("""INSERT INTO okx_live_trade_reviews(review_id,entry_order_id,symbol,timeframe,created_at,image_svg)
+                VALUES(?,?,?,?,?,?) ON CONFLICT(review_id) DO NOTHING""", (str(review_id), entry_order_id, symbol, timeframe, now_ms(), sqlite3.Binary(image_svg)))
+
+    def okx_trade_review(self, review_id: str) -> dict[str, Any] | None:
+        with self.base.lock:
+            row = self.base.conn.execute("SELECT review_id,entry_order_id,symbol,timeframe,created_at,image_svg FROM okx_live_trade_reviews WHERE review_id=?", (str(review_id),)).fetchone()
+            return dict(row) if row else None
+
+    def okx_review_id_for_order(self, entry_order_id: str | None) -> str | None:
+        if not entry_order_id: return None
+        with self.base.lock:
+            row = self.base.conn.execute("SELECT review_id FROM okx_live_trade_reviews WHERE entry_order_id=? ORDER BY created_at DESC LIMIT 1", (str(entry_order_id),)).fetchone()
+            return str(row["review_id"]) if row else None
+
     def clear_okx_journal(self) -> None:
         with self.base.lock, self.base.conn:
-            self.base.conn.execute("DELETE FROM okx_live_trades"); self.base.conn.execute("DELETE FROM okx_live_entry_snapshots")
+            self.base.conn.execute("DELETE FROM okx_live_trades"); self.base.conn.execute("DELETE FROM okx_live_entry_snapshots"); self.base.conn.execute("DELETE FROM okx_live_trade_reviews")
 
 
 class OkxLiveTradingService(OkxTradingService):
@@ -230,3 +255,7 @@ class OkxLiveTradingService(OkxTradingService):
     @staticmethod
     def _snapshot_url(snapshot_id: str) -> str:
         return "/api/okx-live/snapshots/" + quote(str(snapshot_id), safe="")
+
+    @staticmethod
+    def _review_url(review_id: str) -> str:
+        return "/api/okx-live/reviews/" + quote(str(review_id), safe="")

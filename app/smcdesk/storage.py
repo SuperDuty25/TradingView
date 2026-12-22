@@ -199,6 +199,15 @@ class Storage:
                     image_svg BLOB NOT NULL
                 );
                 CREATE INDEX IF NOT EXISTS idx_okx_snapshots_order ON okx_entry_snapshots(entry_order_id);
+                CREATE TABLE IF NOT EXISTS okx_trade_reviews (
+                    review_id TEXT PRIMARY KEY,
+                    entry_order_id TEXT,
+                    symbol TEXT NOT NULL,
+                    timeframe TEXT NOT NULL,
+                    created_at INTEGER NOT NULL,
+                    image_svg BLOB NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_okx_reviews_order ON okx_trade_reviews(entry_order_id);
                 CREATE TABLE IF NOT EXISTS okx_real_credentials (
                     id INTEGER PRIMARY KEY CHECK (id = 1),
                     api_key_enc BLOB NOT NULL, api_secret_enc BLOB NOT NULL, passphrase_enc BLOB NOT NULL,
@@ -716,10 +725,27 @@ class Storage:
             row = self.conn.execute("SELECT snapshot_id FROM okx_entry_snapshots WHERE entry_order_id=? ORDER BY created_at DESC LIMIT 1", (str(entry_order_id),)).fetchone()
             return str(row["snapshot_id"]) if row else None
 
+    def save_okx_trade_review(self, *, review_id: str, entry_order_id: str | None, symbol: str, timeframe: str, image_svg: bytes) -> None:
+        with self.lock, self.conn:
+            self.conn.execute("""INSERT INTO okx_trade_reviews(review_id,entry_order_id,symbol,timeframe,created_at,image_svg)
+                VALUES(?,?,?,?,?,?) ON CONFLICT(review_id) DO NOTHING""", (str(review_id), entry_order_id, symbol, timeframe, now_ms(), sqlite3.Binary(image_svg)))
+
+    def okx_trade_review(self, review_id: str) -> dict[str, Any] | None:
+        with self.lock:
+            row = self.conn.execute("SELECT review_id,entry_order_id,symbol,timeframe,created_at,image_svg FROM okx_trade_reviews WHERE review_id=?", (str(review_id),)).fetchone()
+            return dict(row) if row else None
+
+    def okx_review_id_for_order(self, entry_order_id: str | None) -> str | None:
+        if not entry_order_id: return None
+        with self.lock:
+            row = self.conn.execute("SELECT review_id FROM okx_trade_reviews WHERE entry_order_id=? ORDER BY created_at DESC LIMIT 1", (str(entry_order_id),)).fetchone()
+            return str(row["review_id"]) if row else None
+
     def clear_okx_journal(self) -> None:
         with self.lock, self.conn:
             self.conn.execute("DELETE FROM okx_trades")
             self.conn.execute("DELETE FROM okx_entry_snapshots")
+            self.conn.execute("DELETE FROM okx_trade_reviews")
 
     # OKX cuenta real: SOLO LECTURA, tabla separada de OKX Demo.
     def save_okx_real_credentials(self, *, api_key_enc: bytes, api_secret_enc: bytes, passphrase_enc: bytes, api_key_hint: str, fingerprint: str, verified_at: int, account: dict[str, Any]) -> None:

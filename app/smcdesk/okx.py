@@ -151,6 +151,28 @@ class OkxReadOnlyMarket:
                 continue
         return out
 
+    @classmethod
+    def review_window(cls, inst_id: str, timeframe: str, start_ms: int, end_ms: int) -> list[Bar]:
+        """Velas públicas para la revisión al cierre; incluye la vela en curso que contiene el fill."""
+        step = {"1m": 60_000, "5m": 300_000, "15m": 900_000, "1h": 3_600_000, "4h": 14_400_000, "1d": 86_400_000}.get(timeframe, 60_000)
+        recent: dict[int, Bar] = {}
+        try:
+            for row in cls.recent_klines(inst_id, timeframe, 300):
+                t = int(row["t"]); recent[t] = Bar(t, float(row["o"]), float(row["h"]), float(row["l"]), float(row["c"]), float(row.get("v", 0) or 0))
+        except OkxError:
+            if not recent: pass
+        merged: dict[int, Bar] = {}
+        if not recent or min(recent) > int(start_ms):
+            needed = int((time.time() * 1000 - int(start_ms)) / step) + 140
+            try:
+                for b in cls.closed_bars(inst_id, timeframe, max(200, min(5000, needed))): merged[int(b.t)] = b
+            except OkxError:
+                if not recent: raise
+        merged.update(recent)
+        selected = [b for t, b in sorted(merged.items()) if int(start_ms) <= t <= int(end_ms)]
+        if not selected: raise OkxError("OKX no devolvió velas para la ventana de la revisión.", "okx_empty_review", 502)
+        return selected
+
 
 class OkxDemoClient:
     """Solo OKX: header x-simulated-trading=1 y credenciales creadas en Demo Trading."""
