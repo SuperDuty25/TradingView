@@ -15,7 +15,7 @@ def png_size(path: Path) -> tuple[int, int]:
 
 def test_theme_shell_assets_and_toggle_controls(client):
     html = client.get("/").text
-    for expected in ['data-theme="dark"', 'id="btn-theme"', 'id="btn-theme-auth"', 'id="theme-color-meta"', 'href="/theme.css?v=0.26.0"', 'src="/theme-init.js?v=0.26.0"', 'id="favicon"']:
+    for expected in ['data-theme="dark"', 'id="btn-theme"', 'id="btn-theme-auth"', 'id="theme-color-meta"', 'href="/theme.css?v=0.26.1"', 'src="/theme-init.js?v=0.26.1"', 'id="favicon"']:
         assert expected in html
     assert html.count('class="logo-for-light"') == 4 and html.count('class="logo-for-dark"') == 4
     for path in ["/styles.css", "/theme.css", "/theme-init.js", "/brand/favicon-light.png", "/brand/favicon-dark.png", "/brand/desdibot-wordmark-light.png", "/brand/desdibot-wordmark-dark.png", "/favicon.ico"]:
@@ -26,10 +26,10 @@ def test_theme_shell_assets_and_toggle_controls(client):
     css = client.get("/theme.css").text
     assert 'html[data-theme="light"] .theme-toggle .sun' in css and 'html[data-theme="dark"] .theme-toggle .moon' in css
     assert 'html[data-theme="light"] .chart-panel' in css and 'html[data-theme="light"] .real-panel' in css
-    assert "const CACHE = 'desdibot-shell-v58'" in client.get("/sw.js").text and '/chart-studio.css' in client.get("/sw.js").text
+    assert "const CACHE = 'desdibot-shell-v59'" in client.get("/sw.js").text and '/chart-studio.css' in client.get("/sw.js").text
     # cache-busting de app.js y testnet.css explícitamente
-    assert 'src="/app.js?v=0.26.0"' in html and 'href="/testnet.css?v=0.26.0"' in html
-    assert 'href="/account.css?v=0.26.0"' in html and 'href="/chart-studio.css?v=0.26.0"' in html and '/account.css' in client.get("/sw.js").text
+    assert 'src="/app.js?v=0.26.1"' in html and 'href="/testnet.css?v=0.26.1"' in html
+    assert 'href="/account.css?v=0.26.1"' in html and 'href="/chart-studio.css?v=0.26.1"' in html and '/account.css' in client.get("/sw.js").text
     assert "ignoreSearch: true" in client.get("/sw.js").text
     # Regresión v0.4.1: una respuesta 401 tardía no reinicia el acceso ni borra lo escrito.
     app_js = client.get("/app.js").text
@@ -104,7 +104,7 @@ def test_theme_shell_assets_and_toggle_controls(client):
     assert "@media(max-width:700px){ .panel-menu { position:fixed; top:64px; right:12px; width:min(310px, calc(100vw - 24px)); max-height:calc(100vh - 76px); overflow-y:auto; overscroll-behavior:contain; }" in testnet_css
     assert "@media(max-height:600px){ .panel-menu { max-height:calc(100vh - 96px); overflow-y:auto; overscroll-behavior:contain; } }" in testnet_css
     # v0.14.5: retirado de la interfaz el paper clásico (hero, métricas, controles,
-    # dashboard-grid, reinicio de cuenta y selector de modo). v0.26.0 retira
+    # dashboard-grid, reinicio de cuenta y selector de modo). v0.26.1 retira
     # también el archivo paper de Actividad; el motor/API interna se conserva.
     for retired in ['id="btn-toggle"', 'id="btn-close-all"', 'id="btn-reset-account"', 'id="mode-dialog"', 'id="reset-fields"', 'class="hero-card"', 'class="metrics-grid"', 'class="dashboard-grid"']:
         assert retired not in html, retired
@@ -193,7 +193,7 @@ def test_chart_studio_mobile_viewer_active_menu_and_trade_history(client):
         assert selector in css, selector
     for entry in ('"Elige un marcador para ver el detalle":"Choose a marker to see details"', '"Detalle de la operación cerrada":"Closed trade details"', '"Las operaciones cerradas se numeran en la franja bajo las velas.":"Closed trades are numbered in the strip below the candles."'):
         assert entry in dictionary, entry
-    assert 'const CACHE = \'desdibot-shell-v58\'' in client.get("/sw.js").text and "'/chart-studio.css'" in client.get("/sw.js").text
+    assert 'const CACHE = \'desdibot-shell-v59\'' in client.get("/sw.js").text and "'/chart-studio.css'" in client.get("/sw.js").text
     for entry in ('"Canal":"Channel"', '"Rayo":"Ray"', '"Riesgo/Beneficio":"Risk/Reward"', '"Estudio técnico":"Technical studio"', '"Cerrar captura":"Close capture"'):
         assert entry in dictionary, entry
     # Tras el cierre se ofrecen dos evidencias separadas: la entrada inmutable y la revisión con el desarrollo.
@@ -262,7 +262,7 @@ def test_english_locale_routes_assets_and_device_default(client):
         assert 'id="btn-lang-auth"' in response.text and 'id="btn-lang"' in response.text
     assert html.count('id="btn-lang-auth"') == 1 and html.count('id="btn-lang"') == 1
     assert html.count('class="lang-toggle') == 2
-    for expected in ['src="/locale-init.js?v=0.26.0"', 'src="/i18n-en.js?v=0.26.0"', 'src="/i18n.js?v=0.26.0"']:
+    for expected in ['src="/locale-init.js?v=0.26.1"', 'src="/i18n-en.js?v=0.26.1"', 'src="/i18n.js?v=0.26.1"']:
         assert expected in html, expected
     locale = client.get("/locale-init.js").text
     assert "navigator.language" in locale and "location.replace('/en'" in locale
@@ -276,7 +276,7 @@ def test_english_locale_routes_assets_and_device_default(client):
     sw = client.get("/sw.js").text
     for asset in ("/en", "/locale-init.js", "/i18n.js", "/i18n-en.js"):
         assert f"'{asset}'" in sw, asset
-    assert "const CACHE = 'desdibot-shell-v58'" in sw
+    assert "const CACHE = 'desdibot-shell-v59'" in sw
     assert 'id="btn-lang"' in html and 'id="btn-lang-auth"' in html
     assert 'lang-toggle' in client.get("/theme.css").text
 
@@ -312,5 +312,6 @@ def test_mobile_indicator_menu_countdown_and_theme_contrast_guards(client):
     assert '.mode-chip.testnet-active { color: #dcfff6;' in testnet and '.mode-chip.testnet-active { color: #09261e;' not in testnet
     assert 'html[data-theme="light"] .mode-chip.testnet-active { color: #fff; background: #087f6c; }' in testnet
     assert 'html[data-theme="light"] .pm-icon.binance { color:#7a5100; }' in testnet
+    assert '--faint: #819b91;' in styles and '--faint: #58756b;' in styles
     for entry in ('"CIERRA EN":"CLOSES IN"', '"Tiempo restante de la vela actual":"Time remaining in the current candle"'):
         assert entry in dictionary, entry
