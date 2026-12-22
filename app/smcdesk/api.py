@@ -235,13 +235,15 @@ def create_app(
     @app.middleware("http")
     async def security_headers(request: Request, call_next):
         # Dominio canónico: la www redirige al ápice con certificado propio.
-        # El antiguo host de Railway no se redirige para no romper PWA/push ya instaladas.
+        # El host público antiguo de Railway quedó retirado en v0.25.0.
         host = (request.headers.get("host") or "").split(":", 1)[0].strip().lower()
         if host == "www.desdibot.com":
             destination = f"https://desdibot.com{request.url.path}"
             if request.url.query:
                 destination += f"?{request.url.query}"
             return RedirectResponse(destination, status_code=308)
+        if host == "desdibot-production.up.railway.app":
+            return JSONResponse(status_code=410, content={"error": {"code": "legacy_host_gone", "message": "DesDiBot solo está disponible en https://desdibot.com."}})
         response = await call_next(request)
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("X-Frame-Options", "DENY")
