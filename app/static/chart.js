@@ -488,7 +488,7 @@
   function tradeDuration(ms) {
     const secs = Math.max(0, Math.round(Number(ms || 0) / 1000)), hours = Math.floor(secs / 3600), minutes = Math.floor((secs % 3600) / 60), seconds = secs % 60;
     if (hours >= 24) { const days = Math.floor(hours / 24); return `${days} d ${hours % 24} h ${minutes} min`; }
-    const parts = []; if (hours) parts.push(`${hours} h`); if (hours || minutes) parts.push(`${minutes} min`); if (!hours) parts.push(`${seconds} s`);
+    const parts = []; if (hours) parts.push(`${hours} h`); if (hours || minutes) parts.push(`${minutes} min`); parts.push(`${seconds} s`);
     return parts.join(' ');
   }
   function tradeTime(ms) {
@@ -517,7 +517,7 @@
       evidence.push(`<a class="trade-detail-link okx-snapshot-open okx-entry-open" href="${tradeEsc(t.snapshot_url)}" data-snapshot-title="${tradeEsc(title)}" data-snapshot-subtitle="${tradeEsc(`${sideLabel} · ${t.symbol} · ${tradeTime(t.entry_ts)}`)}" data-snapshot-alt="${tradeEsc(alt)}" data-snapshot-eyebrow="${tradeEsc(eyebrow)}">${en ? 'Entry' : 'Entrada'}</a>`);
     }
     return `<article class="trade-detail-card">
-      <header class="trade-detail-head"><div class="trade-detail-title"><span class="eyebrow">${labels.kicker} · N.º ${item.index + 1}</span><h4><span class="trade-detail-side ${sideClass}">${sideLabel}</span><span>${tradeEsc(item.venue)} · ${tradeEsc(t.symbol || '—')}</span></h4></div>
+      <header class="trade-detail-head"><div class="trade-detail-title"><span class="eyebrow">${labels.kicker} · N.º ${item.number}</span><h4><span class="trade-detail-side ${sideClass}">${sideLabel}</span><span>${tradeEsc(item.venue)} · ${tradeEsc(t.symbol || '—')}</span></h4></div>
       <div class="trade-detail-result ${pnlClass}"><span>${labels.net}</span><strong>${tradeSigned(pnl, ' USDT')}</strong><b>${tradeSigned(r, ' R')}</b></div>
       <button type="button" class="trade-detail-close" data-trade-detail-close aria-label="${en ? 'Close trade details' : 'Cerrar detalle de la operación'}">×</button></header>
       <dl class="trade-detail-grid">
