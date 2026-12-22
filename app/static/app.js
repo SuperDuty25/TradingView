@@ -4,6 +4,8 @@
 
 const $ = (id) => document.getElementById(id);
 const clone = (value) => JSON.parse(JSON.stringify(value));
+const APP_TIMEZONE = 'America/Caracas';
+const APP_TZ_LABEL = 'Caracas, GMT-4';
 const nf2 = new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const nfRisk = new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: 'always' });
 const USERNAME_RE = /^[a-z0-9](?:[a-z0-9._-]{1,30}[a-z0-9])$/;
@@ -64,16 +66,16 @@ function riskPolicySummary(risk = {}, kind = 'ficticios') {
   const maxLosses = Number(risk.max_losing_trades_per_day ?? 5), losing = Number(risk.losing_trades_today || 0);
   const capital = Number(risk.capital_reference || 0), limitPct = Number(risk.daily_loss_limit_pct ?? 5);
   const money = (value) => nfRisk.format(Number(value) || 0);
-  if (!(capital > 0)) return `Hoy (UTC): ${losing}/${maxLosses} operaciones perdedoras · capital de referencia pendiente de conexión · tope diario ${nf2.format(limitPct)} % del capital.`;
+  if (!(capital > 0)) return `Hoy (${APP_TZ_LABEL}): ${losing}/${maxLosses} operaciones perdedoras · capital de referencia pendiente de conexión · tope diario ${nf2.format(limitPct)} % del capital.`;
   const flags = `${risk.loss_limit_reached ? ' · LÍMITE DE PÉRDIDA ALCANZADO' : ''}${risk.losing_trades_limit_reached ? ' · MÁXIMO DE OPERACIONES PERDEDORAS ALCANZADO' : ''}`;
-  return `Hoy (UTC): ${losing}/${maxLosses} operaciones perdedoras · pérdida diaria estimada ${money(risk.loss_used)} USDT ${kind} (${nf2.format(Number(risk.loss_pct_used || 0))} % del capital de referencia ${money(capital)} USDT) · tope ${nf2.format(limitPct)} % = ${money(risk.daily_loss_limit_usdt)} USDT · restante ${money(risk.remaining_loss_budget)} USDT${flags}.`;
+  return `Hoy (${APP_TZ_LABEL}): ${losing}/${maxLosses} operaciones perdedoras · pérdida diaria estimada ${money(risk.loss_used)} USDT ${kind} (${nf2.format(Number(risk.loss_pct_used || 0))} % del capital de referencia ${money(capital)} USDT) · tope ${nf2.format(limitPct)} % = ${money(risk.daily_loss_limit_usdt)} USDT · restante ${money(risk.remaining_loss_budget)} USDT${flags}.`;
 }
 
 function fmtTime(value) {
   if (value === null || value === undefined || value === '') return '—';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '—';
-  return new Intl.DateTimeFormat('es-VE', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(date);
+  return new Intl.DateTimeFormat('es-VE', { timeZone: APP_TIMEZONE, timeZoneName: 'short', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).format(date);
 }
 
 function setTone(element, value) {
@@ -926,7 +928,7 @@ function renderTestnet() {
   if (document.activeElement !== $('tn-daily-loss')) $('tn-daily-loss').value = String(risk.daily_loss_limit ?? 5);
   if (document.activeElement !== $('tn-max-trades')) $('tn-max-trades').value = String(risk.max_trades_per_day ?? 3);
   const used = Number(risk.realized_pnl_today || 0);
-  $('tn-risk-summary').textContent = `Hoy (UTC): ${risk.trades_today || 0} de ${risk.max_trades_per_day} operaciones · resultado local estimado ${signed(used)} USDT · límite de pérdida ${risk.daily_loss_limit} USDT ficticios${risk.loss_limit_reached ? ' · LÍMITE ALCANZADO' : risk.trade_limit_reached ? ' · MÁXIMO DE OPERACIONES ALCANZADO' : ''}.`;
+  $('tn-risk-summary').textContent = `Hoy (${APP_TZ_LABEL}): ${risk.trades_today || 0} de ${risk.max_trades_per_day} operaciones · resultado local estimado ${signed(used)} USDT · límite de pérdida ${risk.daily_loss_limit} USDT ficticios${risk.loss_limit_reached ? ' · LÍMITE ALCANZADO' : risk.trade_limit_reached ? ' · MÁXIMO DE OPERACIONES ALCANZADO' : ''}.`;
   $('tn-position-empty').hidden = !!p; $('tn-position-detail').hidden = !p;
   $('tn-pos-status').textContent = p ? 'POSICIÓN ABIERTA' : 'SIN POSICIÓN';
   if (p) {
@@ -1183,7 +1185,7 @@ function renderBacktest(res) {
   $('bt-m-net').textContent = `${s.netoPct > 0 ? '+' : ''}${fmtNum(s.netoPct)}%`; setTone($('bt-m-net'), s.netoPct);
   $('bt-m-pf').textContent = s.pf == null ? '∞' : fmtNum(s.pf); $('bt-m-win').textContent = fmtNum(s.aciertos, 1); $('bt-m-dd').textContent = fmtNum(s.ddMax, 1); $('bt-m-r').textContent = `${s.mediaR > 0 ? '+' : ''}${fmtNum(s.mediaR, 3)}`; setTone($('bt-m-r'), s.mediaR); $('bt-m-t').textContent = fmtNum(s.tStat, 2); $('bt-m-exits').textContent = `${s.tp || 0} / ${s.sl || 0} / ${s.tiempo || 0}`;
   $('bt-trades-empty').hidden = res.trades.length > 0;
-  $('bt-trades-body').innerHTML = res.trades.map((t) => `<tr><td>${escapeHtml(t.entry_time.slice(0, 16).replace('T', ' '))}</td><td>${escapeHtml(t.exit_time.slice(0, 16).replace('T', ' '))}</td><td><span class="trade-side ${t.dir > 0 ? 'long' : 'short'}">${escapeHtml(t.side_label)}</span></td><td>${fmtPrice(t.ent)}</td><td>${fmtPrice(t.sal)}</td><td>${fmtQty(t.qty)}</td><td>${escapeHtml(t.motivo)}</td><td class="${t.pnl > 0 ? 'pos' : t.pnl < 0 ? 'neg' : ''}">${signed(t.pnl)} USDT</td><td>${signed(t.R)}</td></tr>`).join('');
+  $('bt-trades-body').innerHTML = res.trades.map((t) => `<tr><td>${escapeHtml(fmtTime(Date.parse(t.entry_time)))}</td><td>${escapeHtml(fmtTime(Date.parse(t.exit_time)))}</td><td><span class="trade-side ${t.dir > 0 ? 'long' : 'short'}">${escapeHtml(t.side_label)}</span></td><td>${fmtPrice(t.ent)}</td><td>${fmtPrice(t.sal)}</td><td>${fmtQty(t.qty)}</td><td>${escapeHtml(t.motivo)}</td><td class="${t.pnl > 0 ? 'pos' : t.pnl < 0 ? 'neg' : ''}">${signed(t.pnl)} USDT</td><td>${signed(t.R)}</td></tr>`).join('');
 }
 async function runBacktestFromUi(event) {
   event.preventDefault(); if (state.backtestBusy) return; btError('');
@@ -1540,7 +1542,7 @@ function renderBinanceLive() {
   const busy = state.binanceLiveBusy || false;
   $('btn-bnbl-start').disabled = busy || d.enabled || !!blocked || !!p; $('btn-bnbl-stop').disabled = busy || !d.enabled; $('btn-bnbl-close').disabled = busy || !p; $('btn-bnbl-refresh').disabled = busy; $('btn-bnbl-reconcile').disabled = busy; $('btn-bnbl-disconnect').disabled = busy || d.enabled || !!p;
   if (document.activeElement !== $('bnbl-daily-loss')) $('bnbl-daily-loss').value = String(risk.daily_loss_limit ?? 5); if (document.activeElement !== $('bnbl-max-trades')) $('bnbl-max-trades').value = String(risk.max_trades_per_day ?? 3);
-  $('bnbl-risk-summary').textContent = `Hoy (UTC): ${risk.trades_today || 0} de ${risk.max_trades_per_day} operaciones reales · PnL neto local estimado ${signed(Number(risk.realized_pnl_today || 0))} USDT · límite de pérdida ${risk.daily_loss_limit} USDT reales${risk.loss_limit_reached ? ' · LÍMITE ALCANZADO' : risk.trade_limit_reached ? ' · MÁXIMO ALCANZADO' : ''}.`;
+  $('bnbl-risk-summary').textContent = `Hoy (${APP_TZ_LABEL}): ${risk.trades_today || 0} de ${risk.max_trades_per_day} operaciones reales · PnL neto local estimado ${signed(Number(risk.realized_pnl_today || 0))} USDT · límite de pérdida ${risk.daily_loss_limit} USDT reales${risk.loss_limit_reached ? ' · LÍMITE ALCANZADO' : risk.trade_limit_reached ? ' · MÁXIMO ALCANZADO' : ''}.`;
   $('bnbl-position-empty').hidden = !!p; $('bnbl-position-detail').hidden = !p; $('bnbl-pos-status').textContent = p ? 'POSICIÓN REAL ABIERTA' : 'SIN POSICIÓN';
   if (p) {
     const sideEl = $('bnbl-pos-side'); sideEl.textContent = p.side_label; sideEl.className = `trade-side ${Number(p.side) > 0 ? 'long' : 'short'}`;

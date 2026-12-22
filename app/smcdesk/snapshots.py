@@ -5,14 +5,16 @@ quede inmutable aunque el móvil esté apagado. El SVG se guarda en SQLite junto
 """
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime
 from html import escape
 import math
 from typing import Any, Sequence
 
+from .timeutil import CARACAS_TZ
 
-def _utc(ms: int, fmt: str = "%Y-%m-%d %H:%M:%S UTC") -> str:
-    try: return datetime.fromtimestamp(int(ms) / 1000, timezone.utc).strftime(fmt)
+
+def _caracas(ms: int, fmt: str = "%Y-%m-%d %H:%M:%S GMT-4") -> str:
+    try: return datetime.fromtimestamp(int(ms) / 1000, CARACAS_TZ).strftime(fmt)
     except Exception: return "—"
 
 
@@ -53,7 +55,7 @@ def render_entry_snapshot(bars: Sequence[Any], *, inst_id: str, timeframe: str, 
     pill = "#12392e" if side_long else "#3a1e27"
     parts.append(f'<rect x="1012" y="24" width="124" height="36" rx="18" fill="{pill}" stroke="{side_col}"/>')
     parts.append(f'<text x="1074" y="48" text-anchor="middle" fill="{side_col}" font-family="Segoe UI,Arial,sans-serif" font-size="15" font-weight="700">{side_txt}</text>')
-    parts.append(f'<text x="64" y="94" fill="#a8c8bc" font-family="Segoe UI,Arial,sans-serif" font-size="12">Vela de señal {esc(_utc(signal_time, "%Y-%m-%d %H:%M UTC"))}' + (f' · Entrada confirmada {esc(_utc(int(opened_at), "%H:%M:%S UTC"))}' if opened_at else '') + (f' · Config v{int(config_version)}' if config_version else '') + '</text>')
+    parts.append(f'<text x="64" y="94" fill="#a8c8bc" font-family="Segoe UI,Arial,sans-serif" font-size="12">Vela de señal {esc(_caracas(signal_time, "%Y-%m-%d %H:%M GMT-4"))}' + (f' · Entrada confirmada {esc(_caracas(int(opened_at), "%H:%M:%S GMT-4"))}' if opened_at else '') + (f' · Config v{int(config_version)}' if config_version else '') + '</text>')
     # Cuadrícula y eje de precios
     for n in range(6):
         v = lo + (hi - lo) * n / 5; yy = y(v)
@@ -94,9 +96,9 @@ def render_entry_snapshot(bars: Sequence[Any], *, inst_id: str, timeframe: str, 
     for frac, anchor in ((0, "start"), (0.5, "middle"), (1, "end")):
         ii = min(len(window)-1, int(frac * (len(window)-1)))
         tx = x0 + (ii + 0.5) * step
-        label = datetime.fromtimestamp(int(window[ii].t)/1000, timezone.utc).strftime("%d/%m %H:%M" if frac != 0.5 else "%d/%m %H:%M")
-        parts.append(f'<text x="{tx:.2f}" y="{vbottom+23}" text-anchor="{anchor}" fill="#7fa699" font-family="Consolas,monospace" font-size="11">{esc(label)} UTC</text>')
-    parts.append(f'<text x="64" y="682" fill="#a6c7ba" font-family="Segoe UI,Arial,sans-serif" font-size="12">Últimas {len(window)} velas cerradas antes de la entrada · zonas sombreadas = riesgo (rojo) y beneficio (verde).</text>')
+        label = datetime.fromtimestamp(int(window[ii].t)/1000, CARACAS_TZ).strftime("%d/%m %H:%M")
+        parts.append(f'<text x="{tx:.2f}" y="{vbottom+23}" text-anchor="{anchor}" fill="#7fa699" font-family="Consolas,monospace" font-size="11">{esc(label)} GMT-4</text>')
+    parts.append(f'<text x="64" y="682" fill="#a6c7ba" font-family="Segoe UI,Arial,sans-serif" font-size="12">Últimas {len(window)} velas cerradas antes de la entrada · zonas sombreadas = riesgo (rojo) y beneficio (verde) · horas de Caracas (GMT-4).</text>')
     parts.append(f'<text x="64" y="702" fill="#587b6f" font-family="Segoe UI,Arial,sans-serif" font-size="11">Foto inmutable generada al confirmar la orden y su OCO en OKX Demo (dinero ficticio). No modifica la operación.</text>')
     parts.append('</svg>')
     return ("\n".join(parts) + "\n").encode("utf-8")
@@ -176,7 +178,7 @@ def render_trade_review(bars: Sequence[Any], *, inst_id: str, timeframe: str, si
     pad = (hi0 - lo0) * 0.065; lo, hi = lo0 - pad, hi0 + pad
     def y(v: float) -> float: return top + (hi - float(v)) / (hi - lo) * (bottom - top)
     def esc(v: Any) -> str: return escape(str(v), quote=True)
-    def hm(ms: int) -> str: return _utc(int(ms), "%H:%M:%S")
+    def hm(ms: int) -> str: return _caracas(int(ms), "%H:%M:%S")
     def x_at(ms: int) -> float:
         return max(x0, min(x1, x0 + ((int(ms) - first_t) / step_ms + 0.5) / max(1, len(ordered)) * (x1 - x0)))
     def signed_num(v: float | None, suffix: str = "") -> str:
@@ -194,8 +196,8 @@ def render_trade_review(bars: Sequence[Any], *, inst_id: str, timeframe: str, si
     pnl_color = "#35d6a4" if (pnl is not None and pnl >= 0) else "#ff7185" if pnl is not None else "#c9d9d2"
     parts.append(f'<rect x="{x0:.0f}" y="84" width="{x1-x0:.0f}" height="45" rx="9" fill="#0a1f19" stroke="#21473b"/>')
     cols = [
-        (f"ENTRADA · {hm(entry_ts)} UTC", f"{_price(entry)} USDT", "#58dcff"),
-        (f"{exit_label} · {hm(exit_ts)} UTC", f"{_price(exit_price)} USDT", exit_color),
+        (f"ENTRADA · {hm(entry_ts)} GMT-4", f"{_price(entry)} USDT", "#58dcff"),
+        (f"{exit_label} · {hm(exit_ts)} GMT-4", f"{_price(exit_price)} USDT", exit_color),
         ("RESULTADO", (signed_num(pnl, " USDT") if pnl is not None else "—") + (f" · {signed_num(r_multiple)}R" if r_multiple is not None else ""), pnl_color),
         ("DURACIÓN", _duration_text(exit_ts - entry_ts) + (f" · Config v{int(config_version)}" if config_version else ""), "#c9d9d2"),
     ]
@@ -234,8 +236,8 @@ def render_trade_review(bars: Sequence[Any], *, inst_id: str, timeframe: str, si
         w = len(text) * 6.15 + 18; tx = x + 6 if align == "left" else x - 6 - w; tx = max(x0 + 2, min(x1 - w - 2, tx))
         return f'<rect x="{tx:.1f}" y="{tag_y:.1f}" width="{w:.1f}" height="20" rx="5" fill="#0b211b" stroke="{color}" stroke-opacity="0.78"/><text x="{tx+9:.1f}" y="{tag_y+14:.1f}" fill="{color}" font-family="Consolas,monospace" font-size="10.5" font-weight="700">{esc(text)}</text>'
     close_tags = abs(xx - xe) < 270
-    parts.append(event_tag(xe, f"ENTRADA {hm(entry_ts)} UTC", "#58dcff", "left", top + 7))
-    parts.append(event_tag(xx, f"{exit_label} {hm(exit_ts)} UTC", exit_color, "right" if not close_tags else "left", top + (30 if close_tags else 7)))
+    parts.append(event_tag(xe, f"ENTRADA {hm(entry_ts)} GMT-4", "#58dcff", "left", top + 7))
+    parts.append(event_tag(xx, f"{exit_label} {hm(exit_ts)} GMT-4", exit_color, "right" if not close_tags else "left", top + (30 if close_tags else 7)))
     # Niveles horizontales y etiquetas en el eje derecho (apiladas si están próximas)
     levels: list[dict[str, Any]] = [
         {"value": exit_price, "color": "#ffce66", "label": "SALIDA", "dash": ""},
@@ -269,13 +271,13 @@ def render_trade_review(bars: Sequence[Any], *, inst_id: str, timeframe: str, si
     # Eje temporal
     for frac, anchor in ((0, "start"), (0.25, "start"), (0.5, "middle"), (0.75, "end"), (1, "end")):
         ii = min(nbars - 1, int(round(frac * (nbars - 1)))); tx = x0 + (ii + 0.5) * step
-        label = datetime.fromtimestamp(int(ordered[ii].t) / 1000, timezone.utc).strftime("%d/%m %H:%M")
-        parts.append(f'<text x="{tx:.2f}" y="{vbottom+23}" text-anchor="{anchor}" fill="#7fa699" font-family="Consolas,monospace" font-size="10.5">{esc(label)} UTC</text>')
+        label = datetime.fromtimestamp(int(ordered[ii].t) / 1000, CARACAS_TZ).strftime("%d/%m %H:%M")
+        parts.append(f'<text x="{tx:.2f}" y="{vbottom+23}" text-anchor="{anchor}" fill="#7fa699" font-family="Consolas,monospace" font-size="10.5">{esc(label)} GMT-4</text>')
     # Pie explicativo
     pre_count = sum(1 for b in ordered if int(b.t) < (entry_ts // step_ms) * step_ms)
     first_line = f"Desde {pre_count} velas previas a la entrada hasta la vela que contiene el cierre · {nbars} velas {timeframe} · azul=entrada, rojo/verde=nivel OCO, ámbar=salida."
-    second_line = ("Entrada y salida usan las horas reales del fill de OKX, no solo el borde de la vela. La vela del cierre puede estar en curso." if exit_verified
-                   else "No se pudo leer el fill real de la salida: precio y hora son la mejor estimación local disponible.")
+    second_line = ("Horas de Caracas (GMT-4). Entrada y salida usan las horas reales del fill de OKX, no solo el borde de la vela; la vela del cierre puede estar en curso." if exit_verified
+                   else "Horas de Caracas (GMT-4). No se pudo leer el fill real de la salida: precio y hora son la mejor estimación disponible.")
     parts.append(f'<text x="64" y="664" fill="#a6c7ba" font-family="Segoe UI,Arial,sans-serif" font-size="11.5">{esc(first_line)}</text>')
     parts.append(f'<text x="64" y="685" fill="#79a092" font-family="Segoe UI,Arial,sans-serif" font-size="10.5">{esc(second_line)}</text>')
     parts.append(f'<text x="64" y="705" fill="#587b6f" font-family="Segoe UI,Arial,sans-serif" font-size="10.5">Revisión inmutable generada por DesDiBot al registrar el cierre · no modifica la operación ni el historial.</text>')

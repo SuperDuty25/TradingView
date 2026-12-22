@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from unittest.mock import patch
 
 import pytest
 
@@ -44,11 +45,13 @@ def test_trade_correction_rejects_non_reconciling_values_without_writing(app):
 def test_corrected_trade_and_anchor_recalculate_two_new_daily_limits(app, client, authed):
     svc = wire(app, SimulatedOkxDemo()); assert client.post("/api/okx/connect", headers=authed, json={"api_key": KEY, "api_secret": SECRET, "passphrase": PHRASE}).status_code == 200
     store = svc.store; trade_id = store.insert_okx_trade(OLD); wallet = 49044.79902472223
-    store.update_okx_account(now_ms(), {"summary": {"wallet_balance": wallet}}); svc._remember_daily_capital(wallet, now_ms(), reset=True)
-    old = svc._risk(); assert old["capital_reference"] == pytest.approx(49452.13190452) and old["loss_used"] == pytest.approx(407.33287979999864)
+    store.update_okx_account(now_ms(), {"summary": {"wallet_balance": wallet}}); moment = 1797906801000  # 21-dic 22:33:21 en Caracas, mismo día de la operación
+    svc._remember_daily_capital(wallet, moment, reset=True)
+    with patch("smcdesk.okx_service.now_ms", return_value=moment): old = svc._risk()
+    assert old["capital_reference"] == pytest.approx(49452.13190452) and old["loss_used"] == pytest.approx(407.33287979999864)
     store.correct_okx_trade_execution(trade_id, expected=EXPECTED, corrected=CORRECTED, source="OKX Demo positions-history", note="auditoría")
-    svc._remember_daily_capital(wallet, now_ms(), reset=True)  # el ancla se reconstruye con la pérdida real ya corregida
-    risk = svc._risk()
+    svc._remember_daily_capital(wallet, moment, reset=True)  # el ancla se reconstruye con la pérdida real ya corregida
+    with patch("smcdesk.okx_service.now_ms", return_value=moment): risk = svc._risk()
     assert risk["realized_pnl_today"] == pytest.approx(-548.802687354) and risk["loss_used"] == pytest.approx(548.802687354)
     assert risk["capital_reference"] == pytest.approx(49593.60171207623) and risk["daily_loss_limit_usdt"] == pytest.approx(2479.6800856038115)
     assert risk["remaining_loss_budget"] == pytest.approx(1930.8773982498115) and risk["loss_pct_used"] == pytest.approx(1.1065997798267684)

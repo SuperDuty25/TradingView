@@ -21,6 +21,7 @@ def test_render_entry_snapshot_is_valid_svg_and_escapes_text():
     text = svg.decode("utf-8")
     for expected in ("BTC-USDT-SWAP", "LARGO", "ENTRADA 47,000.00", "SL 46,500.00", "TP 48,500.00", "Objetivo 3.00R", "SEÑAL", "Config v4"):
         assert expected in text, expected
+    assert "GMT-4" in text and "horas de Caracas" in text and " UTC" not in text
     assert text.count('<rect x="') > len(bars) * 2
     assert b"<script" not in svg.lower()
 
@@ -67,8 +68,9 @@ def test_render_trade_review_shows_entry_stop_moment_and_more_candles():
     svg = render_trade_review(bars, inst_id="BTC-USDT-SWAP", timeframe=timeframe, side=-1, entry=44841.78, stop=45476.2, take=42900.3, exit_price=45509.335205194805, entry_ts=entry_ts, exit_ts=exit_ts, reason="SL/TP OKX", trigger_kind="sl", pnl=-548.802687354, r_multiple=-1.123437, config_version=2)
     root = ET.fromstring(svg); assert root.tag.endswith("svg") and root.attrib["width"] == "1200"
     text = svg.decode("utf-8")
-    for expected in ("Revisión al cierre", "CORTO", "ENTRADA 01:05:02 UTC", "STOP LOSS EJECUTADO 02:33:20 UTC", "SL 45,476.20", "SALIDA 45,509.34", "ENTRADA 44,841.78", "−548,80 USDT · −1,12R", "DURACIÓN", "1 h 28 min 18 s", "129 velas 1m", "horas reales del fill"):
+    for expected in ("Revisión al cierre", "CORTO", "ENTRADA · 21:05:02 GMT-4", "ENTRADA 21:05:02 GMT-4", "STOP LOSS EJECUTADO 22:33:20 GMT-4", "SL 45,476.20", "SALIDA 45,509.34", "ENTRADA 44,841.78", "−548,80 USDT · −1,12R", "DURACIÓN", "1 h 28 min 18 s", "129 velas 1m", "Horas de Caracas (GMT-4)", "horas reales del fill"):
         assert expected in text, expected
+    assert " UTC" not in text and "21/12 20:25 GMT-4" in text
     assert b"<script" not in svg.lower() and text.count("<line x1=\"64.0\" y1=\"") >= 6
     estimate = render_trade_review(bars, inst_id="BTC-USDT-SWAP", timeframe="1m", side=-1, entry=44841.78, stop=45476.2, take=42900.3, exit_price=45325.7, entry_ts=entry_ts, exit_ts=exit_ts + 2000, reason="SL/TP OKX", pnl=-407.33, r_multiple=-0.83, exit_verified=False).decode("utf-8")
-    assert "mejor estimación local" in estimate
+    assert "mejor estimación disponible" in estimate and "Horas de Caracas (GMT-4)" in estimate

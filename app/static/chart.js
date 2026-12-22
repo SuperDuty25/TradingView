@@ -2,6 +2,7 @@
 (function () {
   'use strict';
   const $id = (id) => document.getElementById(id);
+  const APP_TIMEZONE = 'America/Caracas';
   const nf2 = new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const nfPrice = (value) => {
     const n = Number(value);
@@ -12,6 +13,22 @@
   const MINI_PANES = ['rsi', 'macd', 'stoch', 'atr'];
   const INDICATOR_NAMES = ['volume', 'ema20', 'ema50', 'ema200', 'sma200', 'bollinger', 'keltner', 'vwap', 'rsi', 'macd', 'stoch', 'atr'];
   const TOOL_POINTS = { cursor: 0, horizontal: 1, vertical: 1, trend: 2, ray: 2, rect: 2, fib: 2, measure: 2, channel: 3, position: 2 };
+  function caracasTick(time, tickType) {
+    const date = new Date(Number(time) * 1000); if (!Number.isFinite(date.getTime())) return '';
+    const locale = document.documentElement.lang === 'en' ? 'en-US' : 'es-VE';
+    try {
+      const opts = { timeZone: APP_TIMEZONE };
+      if (tickType === 0) opts.year = 'numeric';
+      else if (tickType === 1) opts.month = 'short';
+      else if (tickType === 2) opts.day = 'numeric';
+      else { opts.hour = '2-digit'; opts.minute = '2-digit'; opts.hourCycle = 'h23'; }
+      return new Intl.DateTimeFormat(locale, opts).format(date).replace('.', '');
+    } catch (_) { return ''; }
+  }
+  function caracasChartTime(time) {
+    const date = new Date(Number(time) * 1000); if (!Number.isFinite(date.getTime())) return '';
+    return new Intl.DateTimeFormat(document.documentElement.lang === 'en' ? 'en-US' : 'es-VE', { timeZone: APP_TIMEZONE, timeZoneName: 'short', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).format(date);
+  }
   const DB = {
     initialized: false, chart: null, candle: null, volume: null, candles: [],
     symbol: 'BTCUSDT', timeframe: '15m', hasData: false, seq: 0,
@@ -152,8 +169,9 @@
       timeScale: {
         borderColor: P.border, borderVisible: !mini, visible: !mini, timeVisible: !mini, secondsVisible: false,
         rightOffset: mini ? 0 : 5, barSpacing: mini ? 4 : 7, minBarSpacing: 1.5,
+        tickMarkFormatter: caracasTick,
       },
-      localization: { locale: 'es-ES', priceFormatter: (price) => nfPrice(price) },
+      localization: { locale: document.documentElement.lang === 'en' ? 'en-US' : 'es-VE', priceFormatter: (price) => nfPrice(price), timeFormatter: caracasChartTime },
       handleScroll: { mouseWheel: !mini, pressedMouseMove: !mini, horzTouchDrag: !mini, vertTouchDrag: !mini },
       handleScale: { axisPressedMouseMove: !mini, mouseWheel: !mini, pinch: !mini },
     };
@@ -233,7 +251,7 @@
       const wasEmpty = !DB.hasData; DB.hasData = true;
       if (wasEmpty) { DB.chart.timeScale().fitContent(); DB.chart.timeScale().scrollToRealTime(); }
       $id('chart-legend-symbol').textContent = `${DB.symbol} · ${DB.timeframe}`;
-      $id('chart-source').textContent = `${data.source} · actualizado ${new Date(data.fetched_at).toLocaleTimeString('es-VE', { hour12: false })}`;
+      $id('chart-source').textContent = `${data.source} · actualizado ${new Date(data.fetched_at).toLocaleTimeString('es-VE', { timeZone: APP_TIMEZONE, timeZoneName: 'short', hourCycle: 'h23' })}`;
       setMessage('');
       renderIndicators();
       updateReadout(DB.candles[DB.candles.length - 1]);
@@ -493,15 +511,15 @@
   }
   function tradeTime(ms) {
     const date = new Date(Number(ms || 0)); if (!Number.isFinite(date.getTime())) return '—';
-    return new Intl.DateTimeFormat(tradeIsEnglish() ? 'en-US' : 'es-VE', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(date);
+    return new Intl.DateTimeFormat(tradeIsEnglish() ? 'en-US' : 'es-VE', { timeZone: APP_TIMEZONE, timeZoneName: 'short', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).format(date);
   }
   function tradeDetailHtml(item) {
     const t = item.trade, en = tradeIsEnglish(), long = Number(t.side) > 0, sideClass = long ? 'long' : 'short', sideLabel = en ? (long ? 'LONG' : 'SHORT') : (long ? 'LARGO' : 'CORTO');
     const pnl = Number(t.pnl), r = Number(t.r_multiple), base = String(t.symbol || '').split('-')[0] || '';
     const pnlClass = pnl > 0 ? 'pos' : pnl < 0 ? 'neg' : '';
     const quantity = new Intl.NumberFormat(en ? 'en-US' : 'es-VE', { maximumFractionDigits: 6 }).format(Number(t.qty) || 0);
-    const labels = en ? { kicker: 'CLOSED TRADE DETAIL', net: 'NET RESULT', entry: 'Entry', exit: 'Exit', stop: 'Stop Loss', take: 'Take Profit', qty: 'Base quantity', duration: 'Duration', entryTime: 'Entry · local time', exitTime: 'Exit · local time', reason: 'Close reason', evidence: 'CHART EVIDENCE', hint: 'Opens only when you choose it.' }
-      : { kicker: 'DETALLE DE LA OPERACIÓN CERRADA', net: 'RESULTADO NETO', entry: 'Entrada', exit: 'Salida', stop: 'Stop Loss', take: 'Take Profit', qty: 'Cantidad base', duration: 'Duración', entryTime: 'Entrada · hora local', exitTime: 'Salida · hora local', reason: 'Motivo de cierre', evidence: 'EVIDENCIA GRÁFICA', hint: 'Se abre solo cuando la eliges.' };
+    const labels = en ? { kicker: 'CLOSED TRADE DETAIL', net: 'NET RESULT', entry: 'Entry', exit: 'Exit', stop: 'Stop Loss', take: 'Take Profit', qty: 'Base quantity', duration: 'Duration', entryTime: 'Entry · Caracas (GMT-4)', exitTime: 'Exit · Caracas (GMT-4)', reason: 'Close reason', evidence: 'CHART EVIDENCE', hint: 'Opens only when you choose it.' }
+      : { kicker: 'DETALLE DE LA OPERACIÓN CERRADA', net: 'RESULTADO NETO', entry: 'Entrada', exit: 'Salida', stop: 'Stop Loss', take: 'Take Profit', qty: 'Cantidad base', duration: 'Duración', entryTime: 'Entrada · Caracas (GMT-4)', exitTime: 'Salida · Caracas (GMT-4)', reason: 'Motivo de cierre', evidence: 'EVIDENCIA GRÁFICA', hint: 'Se abre solo cuando la eliges.' };
     const cell = (label, value) => `<div><dt>${label}</dt><dd>${value}</dd></div>`;
     const evidence = [];
     if (typeof t.review_url === 'string' && /^\/api\/okx(?:-live)?\/reviews\/[A-Za-z0-9_.-]+$/.test(t.review_url)) {
@@ -621,7 +639,7 @@
     }
     if (type === 'vertical') {
       const x = pts[0].x, idx = Math.max(0, Math.min(DB.candles.length - 1, Math.round(points[0].logical))), c = DB.candles[idx];
-      const stamp = c ? new Date(c.time * 1000).toLocaleString('es-VE', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false }) : '';
+      const stamp = c ? new Date(c.time * 1000).toLocaleString('es-VE', { timeZone: APP_TIMEZONE, timeZoneName: 'short', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) : '';
       const lx = Math.max(4, Math.min(width - 116, x + 4));
       return `${svgLine(x, 0, x, height, color, dash)}<rect x="${lx.toFixed(1)}" y="5" width="112" height="18" rx="4" fill="${P.shapeLabelBg}" opacity=".94"/><text x="${(lx + 6).toFixed(1)}" y="18" fill="${color}">${stamp}</text>`;
     }

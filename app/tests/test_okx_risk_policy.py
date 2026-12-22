@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from unittest.mock import patch
 
 from smcdesk.okx import OkxExecutionAdapter
 from smcdesk.storage import now_ms
 from smcdesk.strategy import Bar
+from smcdesk.timeutil import caracas_day_start_ms
 from test_okx_service import KEY, PHRASE, SECRET, SimulatedOkxDemo, wire
 from test_okx_live import SimulatedOkxLive, wire_live
 
@@ -38,7 +40,7 @@ def test_okx_risk_api_defaults_percent_ceiling_and_anchor(app, client, authed):
 
 def test_okx_risk_counts_only_losing_trades_and_uses_reference_capital(app, client, authed):
     svc = wire(app, SimulatedOkxDemo()); assert client.post("/api/okx/connect", headers=authed, json={"api_key": KEY, "api_secret": SECRET, "passphrase": PHRASE}).status_code == 200
-    day = int(now_ms() // 86_400_000 * 86_400_000); svc.store.set_meta("okx_risk_anchor_day", str(day)); svc.store.set_meta("okx_risk_anchor_capital", "10000")
+    day = caracas_day_start_ms(now_ms()); svc.store.set_meta("okx_risk_anchor_day", str(day)); svc.store.set_meta("okx_risk_anchor_capital", "10000")
     _wallet(svc.store, 9700.0)
     for i, pnl in enumerate((-50.0, -30.0, -20.0)): _closed(svc.store, pnl, i)
     _closed(svc.store, 25.0, 3)
@@ -57,7 +59,7 @@ def test_okx_risk_counts_only_losing_trades_and_uses_reference_capital(app, clie
 
 def test_okx_risk_percentage_cap_blocks_before_five_losses_and_anchor_stays_fixed(app, client, authed):
     svc = wire(app, SimulatedOkxDemo()); assert client.post("/api/okx/connect", headers=authed, json={"api_key": KEY, "api_secret": SECRET, "passphrase": PHRASE}).status_code == 200
-    day = int(now_ms() // 86_400_000 * 86_400_000); svc.store.set_meta("okx_risk_anchor_day", str(day)); svc.store.set_meta("okx_risk_anchor_capital", "10000")
+    day = caracas_day_start_ms(now_ms()); svc.store.set_meta("okx_risk_anchor_day", str(day)); svc.store.set_meta("okx_risk_anchor_capital", "10000")
     _wallet(svc.store, 9500.0); _closed(svc.store, -300.0, 1); _closed(svc.store, -200.0, 2)
     risk = svc._risk()
     assert risk["losing_trades_today"] == 2 and risk["loss_limit_reached"] is True and risk["losing_trades_limit_reached"] is False
@@ -94,3 +96,20 @@ def test_okx_live_risk_policy_is_separate_and_uses_same_percentage_cap(app, clie
     assert float(svc.base_store.get_meta("okx_live_okx_risk_anchor_capital")) == 1000.0
     demo = client.get("/api/okx", headers=authed).json()["risk"]
     assert demo["daily_loss_limit_pct"] == 5.0 and demo["max_losing_trades_per_day"] == 5 and demo["capital_reference"] == 0.0
+
+
+def test_caracas_risk_day_starts_at_0400_utc_and_previous_night_loss_is_not_today(app, client, authed):
+    moment = int(datetime(2026, 12, 22, 16, 14, tzinfo=timezone.utc).timestamp() * 1000)
+    start = caracas_day_start_ms(moment)
+    assert start == int(datetime(2026, 12, 22, 4, 0, tzinfo=timezone.utc).timestamp() * 1000)
+    svc = wire(app, SimulatedOkxDemo()); assert client.post("/api/okx/connect", headers=authed, json={"api_key": KEY, "api_secret": SECRET, "passphrase": PHRASE}).status_code == 200
+    # Cierre real: 22-dic 02:33 UTC = 21-dic 22:33 en Caracas; pertenece al día anterior.
+    _closed(svc.store, -548.802687354, 1, exit_ts=1797906800711)
+    svc.store.update_okx_account(moment, {"summary": {"wallet_balance": 49044.79902472223}})
+    svc.store.set_meta("okx_risk_anchor_day", str(start)); svc.store.set_meta("okx_risk_anchor_capital", "49044.79902472223")
+    with patch("smcdesk.okx_service.now_ms", return_value=moment):
+        risk = svc._risk()
+    assert risk["risk_timezone"] == "America/Caracas" and risk["risk_utc_offset"] == "-04:00"
+    assert risk["capital_reference_day"] == str(start) and risk["capital_reference"] == 49044.79902472223
+    assert risk["trades_today"] == 0 and risk["losing_trades_today"] == 0 and risk["loss_used"] == 0.0 and risk["remaining_loss_budget"] == 49044.79902472223 * 0.05
+    assert risk["loss_limit_reached"] is False and risk["losing_trades_limit_reached"] is False

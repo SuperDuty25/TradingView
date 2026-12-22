@@ -16,6 +16,7 @@ from typing import Any, Callable
 from .config import ConfigError
 from .market import MarketError, fetch_klines, fetch_recent
 from .service import ServiceError, iso_utc
+from .timeutil import caracas_day_start_ms
 from .storage import Storage, now_ms
 from .strategy import Bar, scan_signals
 from .testnet import (
@@ -243,8 +244,8 @@ class TestnetTradingService:
     # --------------------------------------------------------------- riesgo
     def _risk(self) -> dict[str, Any]:
         limits = self._get_limits()
-        utc_day = int(time.time() // 86400 * 86400 * 1000)
-        today = [t for t in self.store.testnet_trades(200) if int(t["exit_ts"]) >= utc_day]
+        day_start = caracas_day_start_ms(time.time() * 1000)
+        today = [t for t in self.store.testnet_trades(200) if int(t["exit_ts"]) >= day_start]
         realized = sum(float(t["pnl"]) for t in today)
         return {**limits, "trades_today": len(today), "realized_pnl_today": realized, "loss_limit_reached": realized <= -float(limits["daily_loss_limit"]), "trade_limit_reached": len(today) >= int(limits["max_trades_per_day"])}
 

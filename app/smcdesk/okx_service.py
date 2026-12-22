@@ -15,6 +15,7 @@ from .okx import OkxDemoClient, OkxError, OkxExecutionAdapter, OkxReadOnlyMarket
 from .service import ServiceError, iso_utc
 from .storage import Storage, now_ms
 from .strategy import Bar, scan_signals
+from .timeutil import APP_TIMEZONE, APP_UTC_OFFSET, caracas_day_start_ms
 from .vault import VaultError, protect, unprotect
 
 
@@ -139,13 +140,13 @@ class OkxTradingService:
     def update_settings(self, *, daily_loss_limit_pct: float, max_losing_trades_per_day: int) -> dict[str, Any]:
         if isinstance(daily_loss_limit_pct, bool) or not isinstance(daily_loss_limit_pct, (int, float)) or not (0 < daily_loss_limit_pct <= 5): raise ServiceError("El límite de pérdida diaria debe ser mayor que 0 % y no superar el 5 % del capital de referencia.", 422, "invalid_okx_limit")
         if isinstance(max_losing_trades_per_day, bool) or not isinstance(max_losing_trades_per_day, int) or not (1 <= max_losing_trades_per_day <= 5): raise ServiceError("El máximo de operaciones perdedoras diarias debe ser un entero entre 1 y 5.", 422, "invalid_okx_limit")
-        self.store.set_meta("okx_daily_loss_limit_pct", str(float(daily_loss_limit_pct))); self.store.set_meta("okx_max_losing_trades_per_day", str(int(max_losing_trades_per_day))); self._log("info", "okx.settings", f"Riesgo diario OKX guardado: pérdida máxima {float(daily_loss_limit_pct):.2f} % del capital de referencia y hasta {max_losing_trades_per_day} operaciones perdedoras/día UTC."); return self.status()
+        self.store.set_meta("okx_daily_loss_limit_pct", str(float(daily_loss_limit_pct))); self.store.set_meta("okx_max_losing_trades_per_day", str(int(max_losing_trades_per_day))); self._log("info", "okx.settings", f"Riesgo diario OKX guardado: pérdida máxima {float(daily_loss_limit_pct):.2f} % del capital de referencia y hasta {max_losing_trades_per_day} operaciones perdedoras/día Caracas (GMT-4)."); return self.status()
 
     def _remember_daily_capital(self, wallet: float, when_ms: int | None = None, *, reset: bool = False) -> None:
-        """Ancla el capital de referencia al inicio del día UTC; nunca se mueve con cada pérdida."""
+        """Ancla el capital de referencia al inicio del día de Caracas (04:00 UTC); nunca se mueve con cada pérdida."""
         wallet = float(wallet or 0)
         if wallet <= 0: return
-        day = int(int(when_ms or now_ms()) // 86_400_000 * 86_400_000)
+        day = caracas_day_start_ms(int(when_ms or now_ms()))
         if not reset and self.store.get_meta("okx_risk_anchor_day") == str(day):
             try:
                 if float(self.store.get_meta("okx_risk_anchor_capital") or 0) > 0: return
@@ -157,12 +158,12 @@ class OkxTradingService:
         self.store.set_meta("okx_risk_anchor_day", str(day)); self.store.set_meta("okx_risk_anchor_capital", f"{baseline:.8f}")
 
     def _risk(self) -> dict[str, Any]:
-        lim = self._limits(); now = now_ms(); day = int(now // 86_400_000 * 86_400_000); today = [t for t in self.store.okx_trades(200) if int(t["exit_ts"]) >= day]
+        lim = self._limits(); now = now_ms(); day = caracas_day_start_ms(now); today = [t for t in self.store.okx_trades(200) if int(t["exit_ts"]) >= day]
         local_realized = sum(float(t["pnl"]) for t in today); losing_today = sum(1 for t in today if float(t["pnl"]) < 0)
         meta = self.store.okx_credential_meta(); account = (meta or {}).get("account") or {}; wallet = float((account.get("summary") or {}).get("wallet_balance") or 0)
         anchor_day = str(self.store.get_meta("okx_risk_anchor_day") or ""); anchor = float(self.store.get_meta("okx_risk_anchor_capital") or 0)
         if anchor_day != str(day) or anchor <= 0:
-            # Lectura sin red entre días UTC: el último saldo conocido es la referencia hasta el próximo sondeo.
+            # Lectura sin red tras cambiar el día de Caracas: el último saldo conocido es la referencia hasta el próximo sondeo.
             anchor = max(0.0, wallet - local_realized) if wallet > 0 else 0.0
         account_delta = wallet - anchor if wallet > 0 and anchor > 0 else local_realized
         # Para pérdidas se toma el peor entre el registro local y la caída real del saldo de la cuenta.
@@ -170,7 +171,7 @@ class OkxTradingService:
         loss_used = max(0.0, -daily_pnl); cap = anchor * lim["daily_loss_limit_pct"] / 100.0 if anchor > 0 else 0.0
         remaining = max(0.0, cap - loss_used); loss_reached = cap > 0 and loss_used >= cap - 1e-9
         losing_count_reached = losing_today >= lim["max_losing_trades_per_day"]
-        return {**lim, "capital_reference": anchor, "capital_reference_day": anchor_day if anchor_day == str(day) else str(day), "wallet_balance": wallet,
+        return {**lim, "capital_reference": anchor, "capital_reference_day": anchor_day if anchor_day == str(day) else str(day), "risk_timezone": APP_TIMEZONE, "risk_utc_offset": APP_UTC_OFFSET, "wallet_balance": wallet,
                 "daily_loss_limit_usdt": cap, "loss_used": loss_used, "remaining_loss_budget": remaining, "loss_pct_used": loss_used / anchor * 100.0 if anchor > 0 else 0.0,
                 "realized_pnl_today": daily_pnl, "local_realized_pnl_today": local_realized, "trades_today": len(today), "losing_trades_today": losing_today,
                 "remaining_losing_trades": max(0, lim["max_losing_trades_per_day"] - losing_today), "loss_limit_reached": loss_reached, "losing_trades_limit_reached": losing_count_reached}
@@ -315,7 +316,9 @@ class OkxTradingService:
         timeframe, start_ms, end_ms = review_plan(int(trade["entry_ts"]), int(trade["exit_ts"]))
         bars = OkxReadOnlyMarket.review_window(str(trade["symbol"]), timeframe, start_ms, end_ms)
         svg = render_trade_review(bars, inst_id=str(trade["symbol"]), timeframe=timeframe, side=int(trade["side"]), entry=float(trade["entry_price"]), stop=float(trade["stop_price"]), take=float(trade["take_price"]), exit_price=float(trade["exit_price"]), entry_ts=int(trade["entry_ts"]), exit_ts=int(trade["exit_ts"]), reason=str(trade.get("reason") or ""), trigger_kind=trigger_kind, pnl=float(trade.get("pnl")) if trade.get("pnl") is not None else None, r_multiple=float(trade.get("r_multiple")) if trade.get("r_multiple") is not None else None, config_version=int(trade.get("config_version") or 0) or None, exit_verified=exit_verified)
-        identity = f"{trade.get('entry_order_id') or trade['entry_ts']}:{trade['exit_ts']}"
+        # La versión lingüística/horaria forma parte de la identidad: una revisión anterior
+        # (por ejemplo, rotulada UTC) se conserva inmutable y la nueva se publica con otra URL.
+        identity = f"{trade.get('entry_order_id') or trade['entry_ts']}:{trade['exit_ts']}:caracas-gmt4-v1"
         review_id = "rv" + hashlib.sha256(identity.encode()).hexdigest()[:24]
         self.store.save_okx_trade_review(review_id=review_id, entry_order_id=str(trade.get("entry_order_id") or ""), symbol=str(trade["symbol"]), timeframe=timeframe, image_svg=svg)
         return review_id
