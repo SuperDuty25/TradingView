@@ -12,6 +12,16 @@
   color: var(--acc, var(--mint)); opacity: 1; transform: none; font-weight: 800;
 }
 .pm-item.active .pm-icon { border-color: color-mix(in srgb, var(--acc, var(--mint)) 38%, var(--line)); }
+/* En pantallas táctiles el hover puede quedar "pegado" tras un toque. Solo la sección
+   activa debe conservar fondo, borde y marca; las demás vuelven a su estilo neutro. */
+@media (hover: none) {
+  .pm-item:hover:not(.active) { background: transparent; border-color: transparent; transform: none; }
+  .pm-item:hover:not(.active) .pm-arrow { color: var(--faint); transform: none; }
+  .pm-item:hover:not(.active) .pm-icon { border-color: var(--line); }
+  .pm-item[data-venue]:hover:not(.active) { background: transparent; border-color: transparent; }
+  .pm-item[data-venue]:hover:not(.active) .pm-arrow { color: var(--faint); transform: none; }
+  .pm-item[data-venue]:hover:not(.active) .pm-icon { border-color: var(--line); }
+}
 
 /* ------------------------------------------------ visor de captura dentro de la app */
 html.snapshot-open { overflow: hidden; }

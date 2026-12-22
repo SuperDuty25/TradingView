@@ -373,7 +373,7 @@ html[data-theme="light"] .drawing-layer text.position-label { stroke:none; }
 .panel-menu-head small { color:var(--faint); font-size:9px; }
 .pm-item { display:flex; align-items:center; gap:10px; width:100%; padding:8px 8px; border:1px solid transparent; border-radius:10px; background:transparent; color:var(--text); cursor:pointer; text-align:left; transition:background .16s ease,border-color .16s ease,transform .16s ease; }
 .pm-item:hover,.pm-item:focus-visible { background:color-mix(in srgb,var(--mint) 9%,transparent); border-color:color-mix(in srgb,var(--mint) 27%,transparent); outline:none; transform:translateX(2px); }
-.pm-home { background:linear-gradient(135deg,color-mix(in srgb,var(--mint) 10%,transparent),transparent); border-color:color-mix(in srgb,var(--mint) 21%,transparent); margin-bottom:6px; }
+.pm-home { margin-bottom:6px; }
 .pm-icon { flex:0 0 32px; display:grid; place-items:center; width:32px; height:32px; border:1px solid var(--line); border-radius:9px; background:color-mix(in srgb,var(--panel-2) 82%,var(--text) 4%); }
 .pm-icon svg { width:15px; height:15px; fill:none; stroke:var(--mint); stroke-width:1.55; }
 .pm-icon.okx { color:#eefaf6; }
