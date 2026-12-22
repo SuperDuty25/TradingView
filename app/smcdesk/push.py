@@ -30,7 +30,7 @@ from .storage import now_ms
 
 VAPID_PRIVATE_ENV = "DESDIBOT_VAPID_PRIVATE_KEY"
 VAPID_SUBJECT_ENV = "DESDIBOT_VAPID_SUBJECT"
-DEFAULT_VAPID_SUBJECT = "https://desdibot-production.up.railway.app"
+DEFAULT_VAPID_SUBJECT = "https://desdibot.com"
 
 # Solo destinos de los servicios push reales. Se rechaza cualquier URL arbitraria
 # para que una sesión comprometida no convierta al backend en un SSRF.

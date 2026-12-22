@@ -11,7 +11,7 @@ import time
 from typing import Any, AsyncIterator
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import JSONResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -234,6 +234,14 @@ def create_app(
 
     @app.middleware("http")
     async def security_headers(request: Request, call_next):
+        # Dominio canónico: la www redirige al ápice con certificado propio.
+        # El antiguo host de Railway no se redirige para no romper PWA/push ya instaladas.
+        host = (request.headers.get("host") or "").split(":", 1)[0].strip().lower()
+        if host == "www.desdibot.com":
+            destination = f"https://desdibot.com{request.url.path}"
+            if request.url.query:
+                destination += f"?{request.url.query}"
+            return RedirectResponse(destination, status_code=308)
         response = await call_next(request)
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("X-Frame-Options", "DENY")

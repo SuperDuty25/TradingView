@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 
 def test_health_and_first_run_auth(client):
     health = client.get("/api/health").json()
-    assert health["mode"] == "PAPER" and health["app"] == "DesDiBot" and health["version"] == "0.22.0"
+    assert health["mode"] == "PAPER" and health["app"] == "DesDiBot" and health["version"] == "0.23.0"
     assert client.get("/api/state").status_code == 401
     st = client.get("/api/auth/status").json()
     assert st["setup_required"] is True and st["authenticated"] is False
@@ -135,3 +135,12 @@ def test_market_fetch_chart_explicit_provider_overrides_auto(monkeypatch):
         pass
     else:
         raise AssertionError("proveedor desconocido debe fallar")
+
+
+def test_www_domain_redirects_to_apex_and_old_railway_host_keeps_working(client):
+    r = client.get("/api/health?origen=www", headers={"host": "www.desdibot.com"}, follow_redirects=False)
+    assert r.status_code == 308 and r.headers["location"] == "https://desdibot.com/api/health?origen=www"
+    apex = client.get("/api/health", headers={"host": "desdibot.com"}, follow_redirects=False)
+    assert apex.status_code == 200 and apex.json()["ok"] is True
+    legacy = client.get("/api/health", headers={"host": "desdibot-production.up.railway.app"}, follow_redirects=False)
+    assert legacy.status_code == 200 and legacy.json()["ok"] is True

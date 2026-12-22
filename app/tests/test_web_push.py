@@ -87,6 +87,7 @@ def test_vapid_jwt_es256_signature_and_public_key(monkeypatch):
     monkeypatch.setenv("DESDIBOT_VAPID_SUBJECT", "https://example.test")
     config = push_config_from_env()
     assert config is not None and config.public_key == public_b64
+    assert push_config_from_env({"DESDIBOT_VAPID_PRIVATE_KEY": private_b64}).subject == "https://desdibot.com"
     auth = vapid_authorization("https://fcm.googleapis.com/fcm/send/token-secreto", config, now=1797900000)
     assert auth.startswith("vapid t=") and auth.endswith(", k=" + public_b64)
     token = auth.split("t=", 1)[1].split(", k=", 1)[0]
