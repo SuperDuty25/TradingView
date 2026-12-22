@@ -9,18 +9,18 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" id="favicon" type="image/png" href="/brand/favicon-light.png">
   <link rel="apple-touch-icon" href="/icons/icon-180.png">
-  <script src="/theme-init.js?v=0.23.0"></script>
-  <script src="/locale-init.js?v=0.23.0"></script>
-  <link rel="stylesheet" href="/styles.css?v=0.23.0">
-  <link rel="stylesheet" href="/theme.css?v=0.23.0">
-  <link rel="stylesheet" href="/testnet.css?v=0.23.0">
-  <link rel="stylesheet" href="/account.css?v=0.23.0">
-  <link rel="stylesheet" href="/chart-studio.css?v=0.23.0">
+  <script src="/theme-init.js?v=0.24.0"></script>
+  <script src="/locale-init.js?v=0.24.0"></script>
+  <link rel="stylesheet" href="/styles.css?v=0.24.0">
+  <link rel="stylesheet" href="/theme.css?v=0.24.0">
+  <link rel="stylesheet" href="/testnet.css?v=0.24.0">
+  <link rel="stylesheet" href="/account.css?v=0.24.0">
+  <link rel="stylesheet" href="/chart-studio.css?v=0.24.0">
   <script src="/vendor/lightweight-charts.js" defer></script>
-  <script src="/chart.js?v=0.23.0" defer></script>
-  <script src="/i18n-en.js?v=0.23.0" defer></script>
-  <script src="/i18n.js?v=0.23.0" defer></script>
-  <script src="/app.js?v=0.23.0" defer></script>
+  <script src="/chart.js?v=0.24.0" defer></script>
+  <script src="/i18n-en.js?v=0.24.0" defer></script>
+  <script src="/i18n.js?v=0.24.0" defer></script>
+  <script src="/app.js?v=0.24.0" defer></script>
 </head>
 <body>
   <div id="boot-screen" class="boot-screen" role="status" aria-live="polite">
@@ -112,7 +112,7 @@
               </button>
             </div>
           </div>
-          <p class="form-hint" id="auth-hint">Usuario de 3 a 32 caracteres (letras, números, punto, guion o guion bajo). Contraseña de al menos 10, con letras y números.</p>
+            <p class="form-hint" id="auth-hint">Usuario de 3 a 32 caracteres (letras, números, punto, guion o guion bajo). Contraseña de al menos 8, con letras y números.</p>
           <p class="form-error" id="auth-error" role="alert" hidden></p>
           <button id="auth-submit" class="btn btn-primary btn-wide" type="submit"><span id="auth-submit-label">Crear administrador y entrar</span><span aria-hidden="true">→</span></button>
         </form>
@@ -156,7 +156,7 @@
         <button id="btn-install" class="text-btn accent" type="button" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M8 11l4 4 4-4M5 19h14"/></svg> Instalar como app</button>
         <button id="btn-account" class="account-link" type="button" aria-haspopup="dialog" aria-controls="access-dialog" title="Abrir mi cuenta y la administración de usuarios"><span class="account-avatar" id="sidebar-avatar" aria-hidden="true">A</span><span class="account-details"><strong id="sidebar-username">—</strong><small id="btn-account-label">Cuenta y seguridad</small></span><svg class="account-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
         <button id="btn-logout" class="text-btn" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"/></svg> Cerrar sesión</button>
-        <span class="version-line" id="sidebar-version">DesDiBot · v0.23.0</span>
+        <span class="version-line" id="sidebar-version">DesDiBot · v0.24.0</span>
       </div>
     </aside>
 
@@ -779,7 +779,7 @@
             <div class="access-field">
               <label for="pw-new">Nueva contraseña</label>
               <div class="password-wrap">
-                <input id="pw-new" type="password" autocomplete="new-password" placeholder="Mínimo 10, con letras y números" required>
+                  <input id="pw-new" type="password" autocomplete="new-password" placeholder="Mínimo 8, con letras y números" required>
                 <button class="password-eye" type="button" data-password-target="pw-new" aria-label="Mostrar nueva contraseña" aria-pressed="false" title="Mostrar contraseña"><svg class="icon eye-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.8"/></svg><svg class="icon eye-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 9.5C2.8 10.5 2.5 12 2.5 12s3.5 6 9.5 6c1.5 0 2.8-.3 4-1M8 5.4c1.2-.9 2.6-1.4 4-1.4 6 0 9.5 6 9.5 6s-.7 1.2-1.9 2.4M4 4l16 16"/></svg></button>
               </div>
             </div>
@@ -813,7 +813,7 @@
               <div class="access-field">
                 <label for="reset-user-password">Contraseña temporal</label>
                 <div class="password-wrap">
-                  <input id="reset-user-password" type="password" autocomplete="new-password" placeholder="Mínimo 10, con letras y números" required>
+                  <input id="reset-user-password" type="password" autocomplete="new-password" placeholder="Mínimo 8, con letras y números" required>
                   <button class="password-eye" type="button" data-password-target="reset-user-password" aria-label="Mostrar contraseña temporal" aria-pressed="false" title="Mostrar contraseña"><svg class="icon eye-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.8"/></svg><svg class="icon eye-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 9.5C2.8 10.5 2.5 12 2.5 12s3.5 6 9.5 6c1.5 0 2.8-.3 4-1M8 5.4c1.2-.9 2.6-1.4 4-1.4 6 0 9.5 6 9.5 6s-.7 1.2-1.9 2.4M4 4l16 16"/></svg></button>
                 </div>
               </div>
@@ -848,7 +848,7 @@
               <div class="access-field">
                 <label for="new-user-password">Contraseña temporal</label>
                 <div class="password-wrap">
-                  <input id="new-user-password" type="password" autocomplete="new-password" placeholder="Mínimo 10, con letras y números" required>
+                  <input id="new-user-password" type="password" autocomplete="new-password" placeholder="Mínimo 8, con letras y números" required>
                   <button class="password-eye" type="button" data-password-target="new-user-password" aria-label="Mostrar contraseña temporal del nuevo usuario" aria-pressed="false" title="Mostrar contraseña"><svg class="icon eye-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.8"/></svg><svg class="icon eye-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 9.5C2.8 10.5 2.5 12 2.5 12s3.5 6 9.5 6c1.5 0 2.8-.3 4-1M8 5.4c1.2-.9 2.6-1.4 4-1.4 6 0 9.5 6 9.5 6s-.7 1.2-1.9 2.4M4 4l16 16"/></svg></button>
                 </div>
               </div>

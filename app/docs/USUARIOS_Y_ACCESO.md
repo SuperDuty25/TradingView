@@ -9,7 +9,7 @@
 ## Primer arranque
 
 1. Abre `http://127.0.0.1:8765`.
-2. En una instalación nueva verás **Crea la cuenta administradora**. Elige usuario (por ejemplo `admin`) y una contraseña de al menos 10 caracteres con letras y números. No se guarda en claro: solo su hash `scrypt`.
+2. En una instalación nueva verás **Crea la cuenta administradora**. Elige usuario (por ejemplo `admin`) y una contraseña de al menos 8 caracteres con letras y números. No se guarda en claro: solo su hash `scrypt`.
 3. Entra con usuario y contraseña. El navegador recuerda únicamente el último nombre de usuario para facilitar el siguiente acceso; nunca recuerda la contraseña.
 
 **Si vienes de la versión anterior:** tu usuario actual es `admin`. Escribe `admin` en *Usuario* y tu contraseña de siempre. Si ya tenías una sesión abierta, sigue activa; al cerrarla, el siguiente ingreso pedirá también el usuario. No se borra ni se reinicia nada.

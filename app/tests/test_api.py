@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 
 def test_health_and_first_run_auth(client):
     health = client.get("/api/health").json()
-    assert health["mode"] == "PAPER" and health["app"] == "DesDiBot" and health["version"] == "0.23.0"
+    assert health["mode"] == "PAPER" and health["app"] == "DesDiBot" and health["version"] == "0.24.0"
     assert client.get("/api/state").status_code == 401
     st = client.get("/api/auth/status").json()
     assert st["setup_required"] is True and st["authenticated"] is False
@@ -144,3 +144,22 @@ def test_www_domain_redirects_to_apex_and_old_railway_host_keeps_working(client)
     assert apex.status_code == 200 and apex.json()["ok"] is True
     legacy = client.get("/api/health", headers={"host": "desdibot-production.up.railway.app"}, follow_redirects=False)
     assert legacy.status_code == 200 and legacy.json()["ok"] is True
+
+
+def test_password_minimum_allows_eight_characters_but_not_seven():
+    from smcdesk import auth
+    for valid in ("Abc12345", "Test2026*", "ClaveSegura2026"):
+        auth.validate_password(valid, valid)
+    for short in ("Abc1234", "Test26*"):
+        try:
+            auth.validate_password(short, short)
+        except auth.PasswordError as exc:
+            assert "8 caracteres" in str(exc)
+        else:
+            raise AssertionError("Una contraseña de menos de 8 caracteres debe rechazarse")
+    try:
+        auth.validate_password("sololetras", "sololetras")
+    except auth.PasswordError as exc:
+        assert "letra y un número" in str(exc)
+    else:
+        raise AssertionError("La contraseña debe seguir exigiendo letras y números")

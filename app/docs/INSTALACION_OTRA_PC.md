@@ -50,7 +50,7 @@ Alternativa en Windows: haz doble clic en `iniciar.bat`. Si `.venv` no existe, e
 .\.venv\Scripts\python.exe -B run.py
 ```
 
-Se abrirá `http://127.0.0.1:8765` en el navegador. La primera vez te pedirá **crear la cuenta administradora**: un nombre de usuario y una contraseña de al menos 10 caracteres con letras y números. No hay contraseña por defecto. Después se inicia sesión con usuario y contraseña.
+Se abrirá `http://127.0.0.1:8765` en el navegador. La primera vez te pedirá **crear la cuenta administradora**: un nombre de usuario y una contraseña de al menos 8 caracteres con letras y números. No hay contraseña por defecto. Después se inicia sesión con usuario y contraseña.
 
 La base de datos SQLite se crea localmente en `app/var/smc_control.sqlite3`; cada usuario adicional que crees desde el panel tiene su propio archivo bajo `app/var/workspaces/`. Nada de eso se descarga de GitHub ni se comparte entre instalaciones. Para una copia de seguridad, detén el backend y respalda toda la carpeta `app/var`.
 

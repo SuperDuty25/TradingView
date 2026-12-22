@@ -45,8 +45,8 @@ def validate_username(username: str) -> str:
 
 
 def validate_password(password: str, confirmation: str | None = None) -> None:
-    if not isinstance(password, str) or len(password) < 10:
-        raise PasswordError("La contraseña debe tener al menos 10 caracteres.")
+    if not isinstance(password, str) or len(password) < 8:
+        raise PasswordError("La contraseña debe tener al menos 8 caracteres.")
     if len(password) > 128:
         raise PasswordError("La contraseña no puede superar 128 caracteres.")
     if confirmation is not None and password != confirmation:

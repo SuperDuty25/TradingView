@@ -21,7 +21,7 @@
      .\.venv\Scripts\python.exe -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
      ```
      Pegarla en Railway como variable/secret. **No escribirla en GitHub ni en Capturas.**
-   - `DESDIBOT_ADMIN_PASSWORD`: contraseña del administrador `admin`, fuerte y de al menos 10 caracteres con letras y números. En el arranque crea `admin` si falta o sincroniza su hash scrypt; la variable se retira del entorno del proceso pero Railway la vuelve a inyectar en el siguiente arranque. Mientras esté configurada es autoritativa; si quieres que el cambio de clave desde el panel sea permanente, elimínala de Railway después de confirmar el acceso. Solo aplica a `admin`: los demás usuarios se crean y restablecen desde el panel.
+   - `DESDIBOT_ADMIN_PASSWORD`: contraseña del administrador `admin`, fuerte y de al menos 8 caracteres con letras y números. En el arranque crea `admin` si falta o sincroniza su hash scrypt; la variable se retira del entorno del proceso pero Railway la vuelve a inyectar en el siguiente arranque. Mientras esté configurada es autoritativa; si quieres que el cambio de clave desde el panel sea permanente, elimínala de Railway después de confirmar el acceso. Solo aplica a `admin`: los demás usuarios se crean y restablecen desde el panel.
    - `SMC_DATA_DIR=/data` (opcional si el Volume expone `RAILWAY_VOLUME_MOUNT_PATH`; es más explícito).
    - `DESDIBOT_HOST=0.0.0.0` (opcional; el comando de inicio ya lo fija).
    - No configurar `PORT` manualmente: Railway lo inyecta.

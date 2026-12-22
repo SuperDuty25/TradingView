@@ -172,7 +172,7 @@ function showAuth(setup, message = '') {
   }
   $('auth-submit-label').textContent = setup ? 'Crear administrador y entrar' : 'Entrar al panel';
   $('auth-hint').textContent = setup
-    ? 'Usuario de 3 a 32 caracteres (letras, números, punto, guion o guion bajo). Contraseña de al menos 10, con letras y números.'
+    ? 'Usuario de 3 a 32 caracteres (letras, números, punto, guion o guion bajo). Contraseña de al menos 8, con letras y números.'
     : 'Tu contraseña nunca se guarda en el navegador. Si no la recuerdas, un administrador puede restablecerla.';
   $('auth-error').hidden = !message;
   $('auth-error').textContent = message;
@@ -1809,7 +1809,7 @@ function setFormError(id, message = '') {
 }
 
 function passwordProblem(password, confirmation = null) {
-  if (!password || password.length < 10) return 'La contraseña debe tener al menos 10 caracteres.';
+  if (!password || password.length < 8) return 'La contraseña debe tener al menos 8 caracteres.';
   if (password.length > 128) return 'La contraseña no puede superar 128 caracteres.';
   if (!/\p{L}/u.test(password) || !/\p{Nd}/u.test(password)) return 'Usa al menos una letra y un número.';
   if (confirmation !== null && password !== confirmation) return 'Las contraseñas no coinciden.';
