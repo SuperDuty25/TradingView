@@ -582,17 +582,19 @@ function resetSnapshotView(defaultZoom = 1) {
   snapshotViewer.zoom = 1; snapshotViewer.fit = snapshotFit();
   setSnapshotZoom(defaultZoom);
 }
-function openSnapshotDialog(url, { title = 'Captura de la operación', subtitle = 'Niveles ejecutados y contexto de mercado', alt = '', eyebrow = 'CAPTURA DE ENTRADA', trigger = null } = {}) {
+function openSnapshotDialog(url, { title = 'Captura de la operación', subtitle = 'Niveles ejecutados y contexto de mercado', alt = '', eyebrow = 'CAPTURA DE ENTRADA', trigger = null, review = false } = {}) {
   const dialog = $('snapshot-dialog'), img = $('snapshot-full');
   snapshotViewer.trigger = trigger || (document.activeElement instanceof HTMLElement ? document.activeElement : null);
   snapshotViewer.url = url;
+  snapshotViewer.review = review;
   $('snapshot-eyebrow').textContent = eyebrow; $('snapshot-title').textContent = title; $('snapshot-subtitle').textContent = subtitle;
   img.alt = alt || title; img.style.width = ''; img.style.height = '';
   img.onload = () => {
     snapshotViewer.naturalWidth = img.naturalWidth || 1200; snapshotViewer.naturalHeight = img.naturalHeight || 720;
     snapshotViewer.zoom = 1; snapshotViewer.fit = snapshotFit();
-    // En un teléfono vertical la captura horizontal se ve demasiado pequeña al 100 %.
-    resetSnapshotView(window.innerWidth <= 700 && snapshotViewer.naturalWidth > snapshotViewer.naturalHeight ? 1.75 : 1);
+    // La captura de entrada puede acercarse para leer niveles. La revisión al cierre se
+    // abre ajustada para mostrar de una vez todo el recorrido, desde la entrada hasta la salida.
+    resetSnapshotView(window.innerWidth <= 700 && snapshotViewer.naturalWidth > snapshotViewer.naturalHeight && !snapshotViewer.review ? 1.75 : 1);
   };
   if (!dialog.open) { dialog.showModal(); document.documentElement.classList.add('snapshot-open'); }
   img.src = url;
@@ -636,7 +638,7 @@ function bindSnapshotViewer() {
     openSnapshotDialog(href, {
       title: link.dataset.snapshotTitle || 'Captura de la operación',
       subtitle: link.dataset.snapshotSubtitle || 'Niveles ejecutados y contexto de mercado',
-      alt: link.dataset.snapshotAlt || link.querySelector('img')?.alt || '', eyebrow: link.dataset.snapshotEyebrow || 'CAPTURA DE ENTRADA', trigger: link,
+      alt: link.dataset.snapshotAlt || link.querySelector('img')?.alt || '', eyebrow: link.dataset.snapshotEyebrow || 'CAPTURA DE ENTRADA', trigger: link, review: link.classList.contains('okx-review-open'),
     });
   });
 }

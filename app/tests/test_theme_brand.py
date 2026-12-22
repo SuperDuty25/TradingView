@@ -185,7 +185,7 @@ def test_chart_studio_mobile_viewer_active_menu_and_trade_history(client):
         assert entry in dictionary, entry
     # Tras el cierre se ofrecen dos evidencias separadas: la entrada inmutable y la revisión con el desarrollo.
     assert html.count('<th>Capturas</th>') == 2 and 'okx-snapshot-open okx-review-open' in app_js and 'okx-snapshot-open okx-entry-open' in app_js
-    for needle in ['function tradeCaptureLinks', 't.review_url', 'Revisión al cierre', 'CAPTURA POSTERIOR AL CIERRE', 'api\\/okx(?:-live)?\\/(?:snapshots|reviews)\\/']:
+    for needle in ['function tradeCaptureLinks', 't.review_url', 'Revisión al cierre', 'CAPTURA POSTERIOR AL CIERRE', 'api\\/okx(?:-live)?\\/(?:snapshots|reviews)\\/', "review: link.classList.contains('okx-review-open')", '!snapshotViewer.review ? 1.75 : 1']:
         assert needle in app_js, needle
     assert '.trade-captures .okx-review-open' in css and '.trade-captures .okx-entry-open' in css
     for entry in ('"Revisión al cierre":"Close review"', '"Capturas":"Snapshots"', '"Revisión al cierre · OKX - Demo":"Close review · OKX - Demo"'):
