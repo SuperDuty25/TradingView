@@ -100,6 +100,12 @@ def validate_subscription(endpoint: str, p256dh: str, auth: str) -> tuple[str, s
     host = (parsed.hostname or "").lower()
     if parsed.scheme != "https" or not host or parsed.username or parsed.password or parsed.fragment:
         raise ValueError("El servicio de notificaciones debe usar HTTPS.")
+    try:
+        port = parsed.port
+    except ValueError as exc:
+        raise ValueError("El puerto del servicio de notificaciones no es válido.") from exc
+    if port not in (None, 443):
+        raise ValueError("El servicio de notificaciones debe usar el puerto HTTPS estándar.")
     if not any(host == allowed or host.endswith("." + allowed) for allowed in ALLOWED_PUSH_HOSTS):
         raise ValueError("El endpoint de notificaciones pertenece a un servicio no admitido.")
     try:

@@ -70,7 +70,7 @@ def test_subscription_validation_rejects_ssrf_and_bad_keys():
     assert endpoint.startswith("https://fcm.googleapis.com/")
     for bad in (
         "http://fcm.googleapis.com/fcm/send/x", "https://127.0.0.1/push", "https://evil.example/fcm.googleapis.com",
-        "https://user@fcm.googleapis.com/fcm/send/x", "https://fcm.googleapis.com.evil.example/x",
+        "https://user@fcm.googleapis.com/fcm/send/x", "https://fcm.googleapis.com.evil.example/x", "https://fcm.googleapis.com:8443/fcm/send/x",
     ):
         with pytest.raises(ValueError):
             validate_subscription(bad, p256dh, auth)
