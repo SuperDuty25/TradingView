@@ -90,8 +90,12 @@ class OkxTradingService:
         if len(vals[0]) < 8 or len(vals[1]) < 8 or len(vals[2]) < 4: raise OkxError("Revisa las credenciales de OKX Demo: parecen incompletas.", "invalid_credentials_input", 422)
         return vals[0], vals[1], vals[2]
 
-    def _block(self, reason: str, message: str) -> None:
-        self.blocked_reason = reason; self.enabled = False; self.store.set_meta("okx_block_reason", reason); self.store.set_meta("okx_enabled", "0"); self._log("error", "okx.blocked", message, {"reason": reason})
+    def _block(self, reason: str, message: str, data: dict[str, Any] | None = None) -> None:
+        already_blocked = self.blocked_reason == reason
+        self.blocked_reason = reason; self.enabled = False; self.store.set_meta("okx_block_reason", reason); self.store.set_meta("okx_enabled", "0")
+        # El monitor sigue consultando una posición bloqueada para detectar su cierre.
+        # Un estado persistente se registra una sola vez; reconciliar limpia la marca y permite auditar un nuevo incidente.
+        if not already_blocked: self._log("error", "okx.blocked", message, {"reason": reason, **(data or {})})
 
     def _capture_account(self, client: Any) -> dict[str, Any]:
         raw = client.account_snapshot(); orders = client.open_orders(); fetched = now_ms(); wallet = float(raw.get("wallet_balance") or 0); unreal = float(raw.get("unrealized_pnl") or 0)
@@ -243,13 +247,13 @@ class OkxTradingService:
         self._log("success", "okx.trade_open", f"OKX DEMO {'LARGO' if side == 1 else 'CORTO'} {pos['inst_id']} entrada {pos['entry_price']:.2f} · contratos {pos['contracts']} · cantidad equivalente {pos['quantity']} · SL {pos['stop_price']:.2f} · TP {pos['take_price']:.2f}. OCO confirmado en exchange.", {"side": side, "contracts": pos["contracts"], "qty": pos["quantity"], "entry": pos["entry_price"], "stop": pos["stop_price"], "take": pos["take_price"], "config_version": info["version"], "entry_order_id": pos.get("entry_order_id")})
         with suppress(Exception): self._capture_account(client)
 
-    def _record_close(self, pos: dict[str, Any], exit_price: float, reason: str, exit_order_id: str | None = None) -> dict[str, Any]:
+    def _record_close(self, pos: dict[str, Any], exit_price: float, reason: str, exit_order_id: str | None = None, exit_ts: int | None = None) -> dict[str, Any]:
         if exit_price <= 0: exit_price = float(pos.get("entry_price") or 0)
         qty, side, entry = float(pos["quantity"]), int(pos["side"]), float(pos["entry_price"])
         try: cfg = json.loads(pos.get("config_json") or "{}")
         except Exception: cfg = {}
         comision = float(cfg.get("comision", 0.05)); gross = (exit_price - entry) * qty * side; fees = (entry + exit_price) * qty * comision / 100.0; pnl = gross - fees; risk = abs(entry - float(pos.get("stop_price") or entry)) * qty; now = now_ms()
-        trade = {"symbol": pos["inst_id"], "side": side, "qty": qty, "entry_price": entry, "exit_price": exit_price, "entry_ts": int(pos["opened_at"]), "exit_ts": now, "stop_price": float(pos["stop_price"]), "take_price": float(pos["take_price"]), "gross_pnl": gross, "fees": fees, "pnl": pnl, "r_multiple": pnl / risk if risk > 0 else 0.0, "reason": reason, "entry_order_id": str(pos.get("entry_order_id") or ""), "exit_order_id": exit_order_id, "config_version": int(pos.get("config_version") or 1)}
+        trade = {"symbol": pos["inst_id"], "side": side, "qty": qty, "entry_price": entry, "exit_price": exit_price, "entry_ts": int(pos["opened_at"]), "exit_ts": int(exit_ts or 0) or now, "stop_price": float(pos["stop_price"]), "take_price": float(pos["take_price"]), "gross_pnl": gross, "fees": fees, "pnl": pnl, "r_multiple": pnl / risk if risk > 0 else 0.0, "reason": reason, "entry_order_id": str(pos.get("entry_order_id") or ""), "exit_order_id": exit_order_id, "config_version": int(pos.get("config_version") or 1)}
         self.store.insert_okx_trade(trade); self.store.delete_okx_position(); self.position = None
         self._log("success" if pnl > 0 else "warning", "okx.trade_close", f"OKX DEMO cerrado por {reason}: PnL neto estimado {pnl:+.2f} USDT · R {trade['r_multiple']:+.2f}. El saldo real de OKX Demo se lee del exchange.", {"trade": {k: trade[k] for k in ("symbol", "side", "qty", "entry_price", "exit_price", "pnl", "r_multiple", "reason")}})
         return trade
@@ -265,9 +269,24 @@ class OkxTradingService:
             try: algo = client.query_algo(inst, pos["algo_id"])
             except Exception: pass
             fallback = float(self.history[-1].c) if self.history else float(pos.get("entry_price") or 0)
-            # El historial del algo puede no incluir precio de fill; usamos el último precio de vela Testnet/OKX como estimación.
+            # El historial del algo no trae el precio de ejecución. La posición cerrada de OKX sí lo trae;
+            # usar la última vela cerrada como salida fue la causa del PnL local erróneo del incidente 2026-12-22.
+            closed = None
+            try: closed = client.position_history(inst, int(pos["opened_at"]))
+            except Exception: pass
+            actual_exit, closed_at = False, None
+            if isinstance(closed, dict):
+                try:
+                    observed_exit = float(closed.get("closeAvgPx") or 0)
+                    if observed_exit > 0:
+                        fallback = observed_exit; actual_exit = True
+                        closed_at = int(closed.get("uTime") or 0) or None
+                except (TypeError, ValueError): pass
             reason = "SL/TP OKX" if algo and str(algo.get("state", "")).lower() in ("effective", "filled", "partially_effective") else "Cierre externo"
-            self._record_close(pos, fallback, reason, str(pos.get("algo_id") or ""))
+            closing_order_id = str((algo or {}).get("ordId") or pos.get("algo_id") or "")
+            self._record_close(pos, fallback, reason, closing_order_id, exit_ts=closed_at)
+            if not actual_exit:
+                self._log("warning", "okx.close_price_estimated", "No se pudo leer el precio de cierre real de la posición OKX; se usó la última vela cerrada como estimación.")
             if reason == "Cierre externo": self._block("external_close_unknown", "La posición OKX Demo desapareció sin OCO efectivo identificable. Revisa el historial del exchange antes de rearmar.")
             return
         if rec["state"] == "OPEN_UNPROTECTED":
@@ -277,8 +296,14 @@ class OkxTradingService:
             except OkxError as exc: self._block(exc.code if exc.uncertain else "emergency_close_failed", f"No se confirmó el cierre de emergencia OKX Demo: {exc.message}")
             return
         actual = rec["position"]
-        if actual is None or (float(actual["contracts"]) > 0) != (int(pos["side"]) > 0) or abs(float(actual["contracts"]) - float(pos["contracts"])) > 1e-9:
-            self._block("position_mismatch", "La posición OKX Demo observada no coincide con la registrada. No se enviarán más órdenes hasta reconciliar."); return
+        observed_contracts = float(actual["contracts"]) if actual is not None else 0.0
+        registered_contracts = abs(float(pos["contracts"]))
+        # En net-mode OKX firma los contratos: negativos para corto, positivos para largo.
+        # El registro local guarda la magnitud y la dirección por separado en side/contracts.
+        wrong_direction = actual is not None and (observed_contracts > 0) != (int(pos["side"]) > 0)
+        wrong_size = actual is not None and abs(abs(observed_contracts) - registered_contracts) > 1e-9
+        if actual is None or wrong_direction or wrong_size:
+            self._block("position_mismatch", "La posición OKX Demo observada no coincide con la registrada. No se enviarán más órdenes hasta reconciliar.", {"observed_contracts": observed_contracts, "registered_contracts": registered_contracts, "registered_side": int(pos["side"])}); return
         try: cfg = json.loads(pos.get("config_json") or "{}"); max_hours = float(cfg.get("maxHoras", 48))
         except Exception: max_hours = 48.0
         if max_hours > 0 and now - int(pos["opened_at"]) >= max_hours * 3600 * 1000:

@@ -314,6 +314,11 @@ class OkxDemoClient:
         rows = self._request("GET", "/api/v5/trade/orders-algo-history", {"instType": "SWAP", "ordType": "oco", "instId": inst_id, "algoId": algo_id}, signed=True)
         return rows[0] if rows else None
 
+    def position_history(self, inst_id: str, opened_at: int) -> dict[str, Any] | None:
+        """Resultado cerrado de OKX para la posición abierta en opened_at; consulta de solo lectura."""
+        rows = self._request("GET", "/api/v5/account/positions-history", {"instType": "SWAP", "instId": inst_id, "limit": "100"}, signed=True)
+        return next((row for row in rows if str(row.get("instId") or inst_id) == inst_id and str(row.get("cTime")) == str(int(opened_at))), None)
+
 
 def _okx_client_id(base: str, suffix: str) -> str:
     clean = re.sub(r"[^A-Za-z0-9]", "", base)[:26]

@@ -5,6 +5,8 @@ import sqlite3
 import time
 from unittest.mock import patch
 
+import pytest
+
 from smcdesk.okx import OkxError, OkxExecutionAdapter, OkxInstrumentRules
 from smcdesk.strategy import Bar
 
@@ -15,7 +17,7 @@ class SimulatedOkxDemo:
     __test__ = False
 
     def __init__(self):
-        self.pos = None; self.algos = []; self.orders = {}; self.lev = None; self.price = 47000.0; self.n = 0
+        self.pos = None; self.algos = []; self.orders = {}; self.lev = None; self.price = 47000.0; self.n = 0; self.algo_result = {"state": "effective"}; self.closed_history = {}
 
     def instrument_rules(self, inst):
         return OkxInstrumentRules(inst, Decimal("0.01") if inst.startswith("BTC") else Decimal("0.1"), Decimal("1"), Decimal("0.01"), Decimal("0.01"), Decimal("35000"), Decimal("0.1"), 100)
@@ -43,7 +45,8 @@ class SimulatedOkxDemo:
         if cid in self.orders: return self.orders[cid]
         raise OkxError("no", "order_not_found", 404)
     def cancel_algo(self, inst, aid): self.algos = []
-    def query_algo(self, inst, aid): return {"state": "effective"}
+    def query_algo(self, inst, aid): return self.algo_result
+    def position_history(self, inst, opened_at): return self.closed_history.get((inst, int(opened_at)))
 
 
 def wire(app, ex):
@@ -95,6 +98,51 @@ def test_okx_binance_remains_stored_and_paused(app, client, authed):
     # Cambiar proveedor con una cuenta conectada pero detenida conserva ambas credenciales y solo deja una activa.
     assert client.get("/api/providers", headers=authed).json()["providers"][0]["active"] is False
     assert client.get("/api/okx", headers=authed).json()["active_provider"] is False
+
+
+def test_okx_short_is_managed_and_real_mismatch_is_not_logged_repeatedly(app, client, authed):
+    """Regresión del incidente 2026-12-22: OKX devuelve pos negativo en net-mode para un corto."""
+    ex = SimulatedOkxDemo(); svc = wire(app, ex)
+    assert client.post("/api/okx/connect", headers=authed, json={"api_key": KEY, "api_secret": SECRET, "passphrase": PHRASE}).status_code == 200
+    assert client.post("/api/okx/start", headers=authed).json()["phase"] == "armed_flat"
+    bar = Bar(1797701400000, 47000.0, 47100.0, 46900.0, 47000.0, 100.0); svc.history = [bar]; svc.history_inst = "BTC-USDT-SWAP"; svc.history_tf = "15m"; info = svc.store.latest_config_info(); cfg = info["config"]
+    sig = {"side": -1, "entry_ref": 47000.0, "sl": 47500.0, "tp": 45500.0, "risk_unit": 500.0, "bar_time": bar.t, "ob_time": 1}
+    with patch("smcdesk.okx_service.scan_signals", return_value=[sig]): svc._on_closed_bar(bar, cfg, info, ex, OkxExecutionAdapter(ex))
+    st = client.get("/api/okx", headers=authed).json(); p = st["position"]
+    assert p and p["side"] == -1 and p["contracts"] == 2.0 and ex.pos["contracts"] == -2.0
+    # El monitor debe comparar la magnitud observada con la registrada, conservando el signo solo para la dirección.
+    svc._monitor_position(ex, OkxExecutionAdapter(ex), now=bar.t + 5000)
+    assert not svc.blocked_reason and svc.enabled and svc.position
+    # Un desajuste real sí bloquea; el mismo estado no debe generar un log por cada sondeo.
+    ex.pos["contracts"] = -1.0
+    svc._monitor_position(ex, OkxExecutionAdapter(ex), now=bar.t + 10000)
+    svc._monitor_position(ex, OkxExecutionAdapter(ex), now=bar.t + 15000)
+    assert svc.blocked_reason == "position_mismatch" and not svc.enabled and svc.position
+    blocked = svc.store.conn.execute("SELECT count(*) FROM logs WHERE event='okx.blocked' AND level='error'").fetchone()[0]
+    assert blocked == 1
+    assert client.post("/api/okx/stop", headers=authed).status_code == 200
+
+
+def test_okx_oco_close_records_real_exchange_execution_price(app, client, authed):
+    ex = SimulatedOkxDemo(); svc = wire(app, ex)
+    assert client.post("/api/okx/connect", headers=authed, json={"api_key": KEY, "api_secret": SECRET, "passphrase": PHRASE}).status_code == 200
+    assert client.post("/api/okx/start", headers=authed).json()["phase"] == "armed_flat"
+    bar = Bar(1797701400000, 47000.0, 47100.0, 46900.0, 47000.0, 100.0); svc.history = [bar]; svc.history_inst = "BTC-USDT-SWAP"; svc.history_tf = "15m"; info = svc.store.latest_config_info(); cfg = info["config"]
+    sig = {"side": -1, "entry_ref": 47000.0, "sl": 47500.0, "tp": 45500.0, "risk_unit": 500.0, "bar_time": bar.t, "ob_time": 1}
+    with patch("smcdesk.okx_service.scan_signals", return_value=[sig]): svc._on_closed_bar(bar, cfg, info, ex, OkxExecutionAdapter(ex))
+    p = client.get("/api/okx", headers=authed).json()["position"]; opened = int(p["opened_at"])
+    # El OCO se ejecutó al alza: el último cierre de vela (47000) ya no es el precio de salida real.
+    ex.pos = None; ex.algos = []; ex.algo_result = {"state": "effective", "ordId": "CLOSE-ORD-1"}
+    ex.closed_history[("BTC-USDT-SWAP", opened)] = {"instId": "BTC-USDT-SWAP", "cTime": str(opened), "uTime": str(opened + 9000), "closeAvgPx": "47123.45"}
+    svc._monitor_position(ex, OkxExecutionAdapter(ex), now=opened + 30000)
+    t = client.get("/api/okx", headers=authed).json()["trades"][0]
+    expected_gross = (47123.45 - 47000.0) * 0.02 * -1
+    expected_fees = (47000.0 + 47123.45) * 0.02 * 0.0005
+    assert t["exit_price"] == pytest.approx(47123.45) and t["exit_ts"] == opened + 9000
+    assert t["gross_pnl"] == pytest.approx(expected_gross) and t["fees"] == pytest.approx(expected_fees)
+    assert t["pnl"] == pytest.approx(expected_gross - expected_fees) and t["r_multiple"] == pytest.approx((expected_gross - expected_fees) / 10.0)
+    assert t["exit_order_id"] == "CLOSE-ORD-1" and t["reason"] == "SL/TP OKX"
+    assert svc.position is None and not any(x["event"] == "okx.close_price_estimated" for x in svc.store.logs(20))
 
 
 def test_okx_real_account_is_separate_encrypted_and_read_only(app, client, authed):
