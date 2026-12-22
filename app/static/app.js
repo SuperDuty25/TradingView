@@ -599,7 +599,9 @@ function bindSnapshotViewer() {
   dialog.addEventListener('close', () => {
     document.documentElement.classList.remove('snapshot-open');
     const trigger = snapshotViewer.trigger; snapshotViewer.trigger = null;
-    if (trigger && document.contains(trigger)) window.setTimeout(() => trigger.focus({ preventScroll: true }), 0);
+    // Algunos navegadores restauran el foco nativo al <dialog> un instante después de 'close'.
+    // Diferirlo garantiza que el foco vuelva al enlace que abrió la captura, sin mover el scroll.
+    if (trigger && document.contains(trigger)) window.setTimeout(() => trigger.focus({ preventScroll: true }), 60);
   });
   $('snapshot-zoom-out').addEventListener('click', () => setSnapshotZoom(snapshotViewer.zoom - 0.25));
   $('snapshot-zoom-in').addEventListener('click', () => setSnapshotZoom(snapshotViewer.zoom + 0.25));
