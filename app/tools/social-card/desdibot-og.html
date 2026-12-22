@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1200, initial-scale=1">
+<title>DesDiBot · tarjeta social 1200 × 630</title>
+<style>
+  :root{
+    --ink:#f0fbf6; --mint:#66efd1; --green:#35d6a4; --red:#ff7f8d;
+    --copy:#b7d0c6; --dim:#7e9f93; --mono:"Cascadia Code","Consolas",monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{width:1200px;height:630px;margin:0;overflow:hidden}
+  body{position:relative;font-family:"Segoe UI","Inter",system-ui,sans-serif;color:var(--ink);background:#04110e}
+
+  /* Fondo: terminal nocturno, aurora menta y retícula técnica muy suave. */
+  .bg{position:absolute;inset:0;background:
+    radial-gradient(560px 510px at 86% 44%,rgba(28,178,146,.25),transparent 69%),
+    radial-gradient(500px 420px at 95% 100%,rgba(44,181,210,.13),transparent 72%),
+    radial-gradient(430px 330px at 38% 115%,rgba(24,135,108,.15),transparent 73%),
+    linear-gradient(116deg,#030d0b 0%,#061612 45%,#08241d 100%)}
+  .grid{position:absolute;inset:0;opacity:.56;background-image:
+    linear-gradient(rgba(127,222,199,.052) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(127,222,199,.052) 1px,transparent 1px);
+    background-size:48px 48px;
+    -webkit-mask-image:linear-gradient(90deg,rgba(0,0,0,.48),#000 46%,#000);
+    mask-image:linear-gradient(90deg,rgba(0,0,0,.48),#000 46%,#000)}
+  .glow{position:absolute;border-radius:50%;pointer-events:none}
+  .glow-a{width:570px;height:570px;right:-120px;top:-105px;border:1px solid rgba(102,239,209,.095);box-shadow:0 0 0 58px rgba(102,239,209,.026),0 0 0 118px rgba(102,239,209,.018)}
+  .glow-b{width:250px;height:250px;right:345px;top:375px;background:radial-gradient(circle,rgba(53,214,164,.2),transparent 68%);filter:blur(18px)}
+  .frame{position:absolute;inset:20px;border:1px solid rgba(125,225,202,.19);border-radius:27px;pointer-events:none;z-index:9}
+  .frame::before{content:"";position:absolute;left:30px;top:-1px;width:105px;height:1px;background:linear-gradient(90deg,transparent,#71efd4,transparent);opacity:.65}
+  .frame::after{content:"";position:absolute;right:34px;bottom:-1px;width:74px;height:1px;background:linear-gradient(90deg,transparent,#71efd4,transparent);opacity:.45}
+
+  /* Cabecera de marca */
+  .header{position:absolute;left:70px;right:72px;top:45px;display:flex;align-items:center;justify-content:space-between;z-index:20}
+  .wordmark{display:block;width:345px;height:auto}
+  .tagline{display:flex;align-items:center;gap:13px;font:700 11.5px/1 var(--mono);letter-spacing:.17em;color:#9dbeb2;white-space:nowrap}
+  .tagline::before{content:"";width:31px;height:1px;background:linear-gradient(90deg,transparent,var(--mint));opacity:.72}
+  .tagline b{color:var(--mint);font-weight:700}
+
+  /* Bloque editorial */
+  .copy{position:absolute;left:70px;top:167px;width:610px;z-index:10}
+  .kicker{display:flex;align-items:center;gap:12px;margin:0 0 23px;font:700 13px/1 var(--mono);letter-spacing:.17em;color:var(--mint);text-transform:uppercase}
+  .kicker::before{content:"";width:30px;height:2px;border-radius:2px;background:linear-gradient(90deg,#3ed8b7,var(--mint));box-shadow:0 0 12px rgba(102,239,209,.4)}
+  h1{margin:0;font-size:89px;line-height:.955;font-weight:800;letter-spacing:-.052em;color:#f4fcf8;text-wrap:balance;text-shadow:0 4px 28px rgba(0,0,0,.28)}
+  h1 .accent{color:var(--mint);background:linear-gradient(105deg,#a2ffee 0%,#66efd1 38%,#35d6b2 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+  .sub{margin:26px 0 0;color:#b6cec4;font-size:23px;line-height:1.43;font-weight:400;letter-spacing:-.011em;max-width:558px}
+  .sub b{color:#e2f5ed;font-weight:600}
+  .site{position:absolute;left:71px;bottom:45px;z-index:15;display:flex;align-items:center;gap:11px;font:700 15px/1 var(--mono);letter-spacing:.115em;color:var(--mint)}
+  .site .signal{position:relative;width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 0 4px rgba(53,214,164,.13),0 0 17px rgba(53,214,164,.55)}
+  .site .slash{color:#52786d;font-weight:400;margin:0 1px}
+  .site .light{color:#b3cbc1;font-weight:600;letter-spacing:.055em}
+  .site .arrow{display:inline-grid;place-items:center;width:22px;height:22px;margin-left:1px;border:1px solid rgba(102,239,209,.34);border-radius:50%;font-size:12px;letter-spacing:0;color:var(--mint)}
+
+  /* Ventana de producto estilizada, con el lenguaje real del panel. */
+  .terminal{position:absolute;left:658px;top:105px;width:508px;height:423px;z-index:3;overflow:hidden;border-radius:23px;
+    border:1px solid rgba(132,232,210,.3);
+    background:linear-gradient(158deg,rgba(18,47,39,.985) 0%,rgba(8,28,23,.99) 55%,rgba(5,19,15,.995) 100%);
+    box-shadow:0 42px 100px rgba(0,0,0,.62),0 16px 35px rgba(0,0,0,.38),0 0 100px rgba(47,207,167,.13),inset 0 1px 0 rgba(228,255,247,.085);
+    transform:rotate(2.15deg);transform-origin:50% 52%}
+  .terminal::before{content:"";position:absolute;left:0;right:0;top:0;height:1px;background:linear-gradient(90deg,transparent,rgba(133,249,224,.82),transparent);z-index:7}
+  .terminal::after{content:"";position:absolute;inset:0;background:radial-gradient(440px 250px at 78% 34%,rgba(53,214,164,.075),transparent 72%);pointer-events:none}
+  .term-head{position:relative;z-index:5;height:92px;padding:19px 21px 0 23px;display:flex;justify-content:space-between;align-items:flex-start}
+  .term-eyebrow{font:700 8.5px/1 var(--mono);letter-spacing:.145em;color:#86c8b8;margin-bottom:9px}
+  .ticker{display:flex;align-items:center;gap:7px}
+  .ticker strong{font-size:25px;line-height:1;font-weight:700;letter-spacing:-.03em;color:#f2fbf7}
+  .perp{font:700 7px/1 var(--mono);letter-spacing:.08em;color:#e0c07a;background:rgba(245,196,91,.1);border:1px solid rgba(245,196,91,.2);border-radius:5px;padding:4px 5px}
+  .live{display:flex;align-items:center;gap:6px;margin-top:8px;padding:6px 9px;border:1px solid rgba(102,239,209,.17);border-radius:999px;background:rgba(11,38,31,.72);font:700 8px/1 var(--mono);letter-spacing:.045em;color:#b9dfd2;white-space:nowrap}
+  .live i{width:5px;height:5px;border-radius:50%;background:#43e3bc;box-shadow:0 0 0 3px rgba(67,227,188,.11),0 0 10px rgba(67,227,188,.5)}
+  .chart-wrap{position:absolute;left:0;right:0;top:89px;bottom:0;z-index:2}
+  #mock-chart{display:block;width:100%;height:100%}
+  /* La etiqueta reproduce la integración de precio + cuenta atrás de la app. */
+  .price-pill{position:absolute;right:10px;display:flex;flex-direction:column;align-items:center;gap:0;min-width:78px;padding:3px 7px 4px;border:1px solid rgba(255,255,255,.14);border-radius:4px;background:#35d6a4;color:#04241b;box-shadow:0 4px 12px rgba(0,0,0,.35),0 0 15px rgba(53,214,164,.17);font-family:var(--mono);line-height:1.2;font-variant-numeric:tabular-nums;white-space:nowrap;z-index:4}
+  .price-pill strong{font-size:11px;font-weight:700;letter-spacing:-.02em}
+  .price-pill span{font-size:8.5px;font-weight:700;letter-spacing:.045em}
+  .float-chip{position:absolute;z-index:12;display:flex;align-items:center;gap:10px;padding:10px 13px 10px 11px;border:1px solid rgba(130,228,205,.25);border-radius:13px;background:linear-gradient(145deg,rgba(17,48,39,.97),rgba(7,28,22,.985));box-shadow:0 14px 32px rgba(0,0,0,.48),inset 0 1px rgba(230,255,247,.06);backdrop-filter:blur(8px)}
+  .float-chip .ico{display:grid;place-items:center;width:31px;height:31px;border:1px solid rgba(102,239,209,.25);border-radius:9px;color:var(--mint);background:rgba(102,239,209,.075)}
+  .float-chip .ico svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .float-chip small{display:block;font:700 7px/1.2 var(--mono);letter-spacing:.11em;color:#7da99b;margin-bottom:3px}
+  .float-chip strong{display:block;font-size:12.5px;line-height:1.1;font-weight:700;letter-spacing:-.012em;color:#e6f8f0;white-space:nowrap}
+  .chip-risk{left:629px;top:440px;transform:rotate(-2.1deg)}
+  .chip-risk .ico{color:#f7c85a;border-color:rgba(247,200,90,.25);background:rgba(247,200,90,.075)}
+  .chip-risk small{color:#c4ad7a}
+  .spark{display:flex;align-items:flex-end;gap:2px;height:20px;margin-left:4px}
+  .spark i{display:block;width:3px;border-radius:2px;background:linear-gradient(180deg,var(--mint),rgba(53,214,164,.28))}
+</style>
+</head>
+<body>
+  <div class="bg"></div><div class="grid"></div><div class="glow glow-a"></div><div class="glow glow-b"></div>
+
+  <header class="header">
+    <img class="wordmark" src="../../static/brand/desdibot-wordmark-dark.png" alt="DesDiBot">
+    <div class="tagline"><b>TRADING</b> CON DISCIPLINA</div>
+  </header>
+
+  <main class="copy">
+    <p class="kicker">Análisis · Riesgo · Ejecución</p>
+    <h1>Mercado<br>bajo <span class="accent">control.</span></h1>
+    <p class="sub"><b>Gráfico técnico, gestión de riesgo y ejecución multicuenta</b> en una sola mesa de control.</p>
+  </main>
+
+  <div class="site"><i class="signal"></i>DESDIBOT.COM<span class="slash">/</span><span class="light">Tu trading, con método.</span><span class="arrow">↗</span></div>
+
+  <section class="terminal" aria-label="Vista ilustrativa del panel de trading DesDiBot">
+    <div class="term-head">
+      <div>
+        <div class="term-eyebrow">GRÁFICO DE MERCADO</div>
+        <div class="ticker"><strong>BTCUSDT</strong><span class="perp">PERP</span></div>
+      </div>
+      <div class="live"><i></i>DATOS EN VIVO</div>
+    </div>
+    <div class="chart-wrap" id="chart-wrap">
+      <svg id="mock-chart" viewBox="0 0 516 334" role="img" aria-label="Gráfico de velas alcista con volumen"></svg>
+      <div class="price-pill" id="price-pill"><strong id="pill-price">45.430,20</strong><span id="pill-time">00:11:37</span></div>
+    </div>
+  </section>
+
+  <div class="float-chip chip-risk">
+    <span class="ico"><svg viewBox="0 0 24 24"><path d="M12 3 4.6 6v5.3c0 4.4 3 7.7 7.4 9.7 4.4-2 7.4-5.3 7.4-9.7V6L12 3z"/><path d="m8.7 12.1 2.2 2.2 4.4-4.6"/></svg></span>
+    <span><small>RIESGO DEFINIDO</small><strong>Gestión en cada operación</strong></span>
+    <span class="spark" aria-hidden="true"><i style="height:8px"></i><i style="height:13px"></i><i style="height:10px"></i><i style="height:17px"></i><i style="height:20px"></i></span>
+  </div>
+
+  <div class="frame"></div>
+
+<script>
+(() => {
+  const NS = "http://www.w3.org/2000/svg";
+  const svg = document.getElementById("mock-chart");
+  const W = 516, H = 334, plotR = 456, top = 12, priceBottom = 262, volTop = 278, volBottom = 321;
+  const add = (name, attrs = {}, parent = svg) => { const el = document.createElementNS(NS, name); for (const [k,v] of Object.entries(attrs)) el.setAttribute(k, v); parent.appendChild(el); return el; };
+  let seed = 28112026;
+  const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
+  const n = 39, rows = [];
+  let prev = 44272;
+  for (let i = 0; i < n; i++) {
+    // Serie ilustrativa: recuperación con retrocesos, sin corresponder a ningún precio real.
+    // Ondas de impulso y retroceso; el cierre final coincide con la etiqueta.
+    const target = 44320 + i * 28.2 + 170 * Math.sin(i * .56 + .8) + 48 * Math.sin(i * 1.17);
+    const close = i === n - 1 ? 45430.20 : target + (rnd() - .5) * 28;
+    const open = prev + (rnd() - .5) * 24;
+    const high = Math.max(open, close) + 8 + rnd() * 25;
+    const low = Math.min(open, close) - 8 - rnd() * 24;
+    const volume = 12 + rnd() * 47 + (Math.abs(close-open) > 30 ? rnd()*46 : 0);
+    rows.push({ open, close, high, low, volume });
+    prev = close;
+  }
+  const hi = Math.max(...rows.map(r => r.high)), lo = Math.min(...rows.map(r => r.low));
+  const pad = (hi - lo) * .09, maxP = hi + pad, minP = lo - pad, spanP = maxP - minP;
+  const py = p => top + (maxP - p) / spanP * (priceBottom - top);
+  const step = (plotR - 22) / n, x = i => 13 + i * step + step * .5;
+  const defs = add("defs");
+  const area = add("linearGradient", { id:"areaGlow", x1:"0", y1:"0", x2:"0", y2:"1" }, defs);
+  add("stop", { offset:"0%", "stop-color":"#35d6a4", "stop-opacity":".16" }, area);
+  add("stop", { offset:"100%", "stop-color":"#35d6a4", "stop-opacity":"0" }, area);
+  const glow = add("filter", { id:"softGlow", x:"-40%", y:"-40%", width:"180%", height:"180%" }, defs);
+  add("feGaussianBlur", { stdDeviation:"3", result:"blur" }, glow);
+  add("feMerge", {}, glow); add("feMergeNode", { in:"blur" }, glow.lastChild); add("feMergeNode", { in:"SourceGraphic" }, glow.lastChild);
+
+  // Retícula del mercado.
+  for (let j = 0; j <= 4; j++) {
+    const y = top + (priceBottom - top) * j / 4;
+    add("line", { x1:"0", x2:plotR, y1:y, y2:y, stroke:"#8ed8c6", "stroke-opacity":".085", "stroke-width":"1" });
+  }
+  for (let j = 0; j < 5; j++) {
+    const gx = 18 + j * 102;
+    add("line", { x1:gx, x2:gx, y1:top, y2:priceBottom, stroke:"#8ed8c6", "stroke-opacity":".045", "stroke-width":"1", "stroke-dasharray":"2 6" });
+  }
+  // Línea de área y media móvil dorada, como indicadores del panel.
+  const pathOf = values => values.map((v,i) => `${i ? "L" : "M"}${x(i).toFixed(2)} ${py(v).toFixed(2)}`).join(" ");
+  add("path", { d:`${pathOf(rows.map(r => r.close))} L${x(n-1)} ${priceBottom} L${x(0)} ${priceBottom} Z`, fill:"url(#areaGlow)" });
+  let ema = rows[0].close; const emas = rows.map((r,i) => { ema = i === 0 ? r.close : ema + (r.close - ema) * .23; return ema; });
+  add("path", { d:pathOf(emas), fill:"none", stroke:"#f7c85a", "stroke-opacity":".58", "stroke-width":"1.35", "stroke-linejoin":"round", "stroke-linecap":"round" });
+
+  // Volumen inferior.
+  const maxVol = Math.max(...rows.map(r => r.volume));
+  rows.forEach((r,i) => {
+    const up = r.close >= r.open, h = 5 + (r.volume / maxVol) * (volBottom - volTop - 5);
+    add("rect", { x:(x(i)-2.7).toFixed(2), y:(volBottom-h).toFixed(2), width:"5.4", height:h.toFixed(2), rx:"1", fill: up ? "#35d6a4" : "#ff7f8d", opacity: up ? ".43" : ".38" });
+  });
+  // Velas: mechas y cuerpos con un leve resplandor en las alcistas.
+  rows.forEach((r,i) => {
+    const up = r.close >= r.open, color = up ? "#35d6a4" : "#ff7f8d";
+    const bx = x(i), bw = 7.4;
+    add("line", { x1:bx, x2:bx, y1:py(r.high), y2:py(r.low), stroke:color, "stroke-width":"1.45", "stroke-linecap":"round", opacity:".94" });
+    const yTop = py(Math.max(r.open,r.close)), yBot = py(Math.min(r.open,r.close));
+    const bodyH = Math.max(2.2, yBot-yTop);
+    const body = add("rect", { x:(bx-bw/2).toFixed(2), y:yTop.toFixed(2), width:bw, height:bodyH.toFixed(2), rx:"1.05", fill:color });
+    if (up) { body.setAttribute("filter", "url(#softGlow)"); body.setAttribute("opacity", ".96"); }
+  });
+  // Precio actual + línea punteada, igual que la etiqueta integrada de DesDiBot.
+  const last = rows[n-1], yNow = py(last.close), shownPrice = last.close;
+  add("line", { x1:"0", x2:plotR, y1:yNow, y2:yNow, stroke:"#35d6a4", "stroke-width":"1.25", "stroke-dasharray":"1 4.2", "stroke-linecap":"round", opacity:".95" });
+  add("circle", { cx:x(n-1), cy:yNow, r:"2.8", fill:"#c9fff0", stroke:"#35d6a4", "stroke-width":"1.4" });
+
+  const fmt = v => v.toLocaleString("es-VE",{minimumFractionDigits:2,maximumFractionDigits:2});
+  const labelYs = [];
+  const pillTop = 89 + yNow - 16, pillBottom = pillTop + 34;
+  [maxP - pad*.22, (maxP+minP)/2 + 50, (maxP+minP)/2 - 75, minP + pad*.18, minP - pad*.36].forEach((p,i) => {
+    const y = py(p); if (y < 14 || y > priceBottom-2) return;
+    if (Math.abs(y - yNow) < 25 || (y > pillTop - 8 && y < pillBottom + 11)) return;
+    add("text", { x:"463", y:(y+3.3).toFixed(1), fill:"#7d9f93", "font-family":"Cascadia Code, Consolas, monospace", "font-size":"9.5", "letter-spacing":".01em" }).textContent = fmt(Math.round(p*100)/100);
+  });
+  // Etiquetas de tiempo discretas en la base del gráfico.
+  ;["14:00","18:00","22:00","02:00","06:00"].forEach((t,i) => {
+    if (i === 4) return;
+    add("text", { x:(14 + i*105).toFixed(1), y:"331", fill:"#65877c", "font-family":"Cascadia Code, Consolas, monospace", "font-size":"8.3" }).textContent = t;
+  });
+  // La píldora DOM se centra en la coordenada del precio; el gráfico empieza en y=89.
+  const pill = document.getElementById("price-pill");
+  pill.style.top = pillTop.toFixed(1) + "px";
+  document.getElementById("pill-price").textContent = fmt(shownPrice);
+})();
+</script>
+</body>
+</html>
