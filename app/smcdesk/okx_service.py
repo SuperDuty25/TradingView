@@ -100,7 +100,7 @@ class OkxTradingService:
     def _capture_account(self, client: Any) -> dict[str, Any]:
         raw = client.account_snapshot(); orders = client.open_orders(); fetched = now_ms(); wallet = float(raw.get("wallet_balance") or 0); unreal = float(raw.get("unrealized_pnl") or 0)
         account = {"fetched_at": fetched, "account_type": "OKX Demo Trading · SWAP USDT lineal", "summary": {"wallet_balance": wallet, "available_balance": float(raw.get("available_balance") or 0), "unrealized_pnl": unreal, "margin_balance": wallet + unreal}, "positions": raw.get("positions") or [], "open_orders_count": len(orders), "open_orders": orders[:10]}
-        account["position_mode"] = client.position_mode(); self.store.update_okx_account(fetched, account); return account
+        account["position_mode"] = client.position_mode(); self.store.update_okx_account(fetched, account); self._remember_daily_capital(wallet, fetched); return account
 
     def connect(self, api_key: Any, api_secret: Any, passphrase: Any) -> dict[str, Any]:
         with self._lock:
@@ -111,6 +111,7 @@ class OkxTradingService:
             account = {"fetched_at": now_ms(), "account_type": "OKX Demo Trading · SWAP USDT lineal", "summary": {"wallet_balance": wallet, "available_balance": float(snapshot.get("available_balance") or 0), "unrealized_pnl": unreal, "margin_balance": wallet + unreal}, "positions": snapshot.get("positions") or [], "open_orders_count": len(orders), "open_orders": orders[:10], "position_mode": mode}
             hint = "••••" + key[-4:]; fp = hashlib.sha256(key.encode()).hexdigest()[:16]
             self.store.save_okx_credentials(api_key_enc=protect(key), api_secret_enc=protect(secret), passphrase_enc=protect(phrase), api_key_hint=hint, fingerprint=fp, verified_at=now_ms(), account=account)
+            self._remember_daily_capital(wallet, now_ms(), reset=True)
             self.blocked_reason = ""; self.store.set_meta("okx_block_reason", "")
             self._log("info", "okx.connected", f"OKX Demo Trading conectado ({hint}). API Key, Secret y Passphrase cifradas DPAPI.")
             if mode != "NET": self._log("warning", "okx.position_mode", "OKX Demo está en modo largo/corto. El bot no abrirá órdenes hasta configurarlo en modo neto.")
@@ -124,7 +125,7 @@ class OkxTradingService:
     def disconnect(self) -> dict[str, Any]:
         with self._lock:
             if self.enabled or self.position: raise ServiceError("Detén las entradas y cierra la posición OKX Demo antes de desconectar.", 409, "okx_in_use")
-            removed = self.store.delete_okx_credentials(); self.enabled = False; self.blocked_reason = ""; self.store.set_meta("okx_enabled", "0"); self.store.set_meta("okx_block_reason", ""); self.store.clear_okx_journal()
+            removed = self.store.delete_okx_credentials(); self.enabled = False; self.blocked_reason = ""; self.store.set_meta("okx_enabled", "0"); self.store.set_meta("okx_block_reason", ""); self.store.set_meta("okx_risk_anchor_day", ""); self.store.set_meta("okx_risk_anchor_capital", "0"); self.store.clear_okx_journal()
             self.history = []; self.history_inst = None; self.history_tf = None
             for row in self.store.conn.execute("SELECT key FROM meta WHERE key LIKE 'okx_last_bar:%'").fetchall(): self.store.conn.execute("DELETE FROM meta WHERE key=?", (row["key"],))
             self.store.conn.commit()
@@ -133,21 +134,65 @@ class OkxTradingService:
 
     def _limits(self) -> dict[str, Any]:
         def f(k, d): return float(self.store.get_meta(k) or d)
-        return {"daily_loss_limit": f("okx_daily_loss_limit", 5.0), "max_trades_per_day": int(f("okx_max_trades_per_day", 3))}
+        return {"daily_loss_limit_pct": f("okx_daily_loss_limit_pct", 5.0), "max_losing_trades_per_day": int(f("okx_max_losing_trades_per_day", 5))}
 
-    def update_settings(self, *, daily_loss_limit: float, max_trades_per_day: int) -> dict[str, Any]:
-        if isinstance(daily_loss_limit, bool) or not isinstance(daily_loss_limit, (int, float)) or daily_loss_limit <= 0 or daily_loss_limit > 100000: raise ServiceError("Límite de pérdida diaria inválido.", 422, "invalid_okx_limit")
-        if isinstance(max_trades_per_day, bool) or not isinstance(max_trades_per_day, int) or max_trades_per_day < 1 or max_trades_per_day > 100: raise ServiceError("Máximo de operaciones diarias inválido.", 422, "invalid_okx_limit")
-        self.store.set_meta("okx_daily_loss_limit", str(float(daily_loss_limit))); self.store.set_meta("okx_max_trades_per_day", str(int(max_trades_per_day))); self._log("info", "okx.settings", f"Límites OKX Demo guardados: {float(daily_loss_limit):.2f} USDT/día, máximo {max_trades_per_day} operaciones/día (USDT ficticios)."); return self.status()
+    def update_settings(self, *, daily_loss_limit_pct: float, max_losing_trades_per_day: int) -> dict[str, Any]:
+        if isinstance(daily_loss_limit_pct, bool) or not isinstance(daily_loss_limit_pct, (int, float)) or not (0 < daily_loss_limit_pct <= 5): raise ServiceError("El límite de pérdida diaria debe ser mayor que 0 % y no superar el 5 % del capital de referencia.", 422, "invalid_okx_limit")
+        if isinstance(max_losing_trades_per_day, bool) or not isinstance(max_losing_trades_per_day, int) or not (1 <= max_losing_trades_per_day <= 5): raise ServiceError("El máximo de operaciones perdedoras diarias debe ser un entero entre 1 y 5.", 422, "invalid_okx_limit")
+        self.store.set_meta("okx_daily_loss_limit_pct", str(float(daily_loss_limit_pct))); self.store.set_meta("okx_max_losing_trades_per_day", str(int(max_losing_trades_per_day))); self._log("info", "okx.settings", f"Riesgo diario OKX guardado: pérdida máxima {float(daily_loss_limit_pct):.2f} % del capital de referencia y hasta {max_losing_trades_per_day} operaciones perdedoras/día UTC."); return self.status()
+
+    def _remember_daily_capital(self, wallet: float, when_ms: int | None = None, *, reset: bool = False) -> None:
+        """Ancla el capital de referencia al inicio del día UTC; nunca se mueve con cada pérdida."""
+        wallet = float(wallet or 0)
+        if wallet <= 0: return
+        day = int(int(when_ms or now_ms()) // 86_400_000 * 86_400_000)
+        if not reset and self.store.get_meta("okx_risk_anchor_day") == str(day):
+            try:
+                if float(self.store.get_meta("okx_risk_anchor_capital") or 0) > 0: return
+            except (TypeError, ValueError): pass
+        today = [t for t in self.store.okx_trades(200) if int(t["exit_ts"]) >= day]
+        local = sum(float(t["pnl"]) for t in today)
+        baseline = wallet - local
+        if baseline <= 0: baseline = wallet
+        self.store.set_meta("okx_risk_anchor_day", str(day)); self.store.set_meta("okx_risk_anchor_capital", f"{baseline:.8f}")
 
     def _risk(self) -> dict[str, Any]:
-        lim = self._limits(); day = int(time.time() // 86400 * 86400 * 1000); today = [t for t in self.store.okx_trades(200) if int(t["exit_ts"]) >= day]; realized = sum(float(t["pnl"]) for t in today)
-        return {**lim, "trades_today": len(today), "realized_pnl_today": realized, "loss_limit_reached": realized <= -lim["daily_loss_limit"], "trade_limit_reached": len(today) >= lim["max_trades_per_day"]}
+        lim = self._limits(); now = now_ms(); day = int(now // 86_400_000 * 86_400_000); today = [t for t in self.store.okx_trades(200) if int(t["exit_ts"]) >= day]
+        local_realized = sum(float(t["pnl"]) for t in today); losing_today = sum(1 for t in today if float(t["pnl"]) < 0)
+        meta = self.store.okx_credential_meta(); account = (meta or {}).get("account") or {}; wallet = float((account.get("summary") or {}).get("wallet_balance") or 0)
+        anchor_day = str(self.store.get_meta("okx_risk_anchor_day") or ""); anchor = float(self.store.get_meta("okx_risk_anchor_capital") or 0)
+        if anchor_day != str(day) or anchor <= 0:
+            # Lectura sin red entre días UTC: el último saldo conocido es la referencia hasta el próximo sondeo.
+            anchor = max(0.0, wallet - local_realized) if wallet > 0 else 0.0
+        account_delta = wallet - anchor if wallet > 0 and anchor > 0 else local_realized
+        # Para pérdidas se toma el peor entre el registro local y la caída real del saldo de la cuenta.
+        daily_pnl = min(local_realized, account_delta)
+        loss_used = max(0.0, -daily_pnl); cap = anchor * lim["daily_loss_limit_pct"] / 100.0 if anchor > 0 else 0.0
+        remaining = max(0.0, cap - loss_used); loss_reached = cap > 0 and loss_used >= cap - 1e-9
+        losing_count_reached = losing_today >= lim["max_losing_trades_per_day"]
+        return {**lim, "capital_reference": anchor, "capital_reference_day": anchor_day if anchor_day == str(day) else str(day), "wallet_balance": wallet,
+                "daily_loss_limit_usdt": cap, "loss_used": loss_used, "remaining_loss_budget": remaining, "loss_pct_used": loss_used / anchor * 100.0 if anchor > 0 else 0.0,
+                "realized_pnl_today": daily_pnl, "local_realized_pnl_today": local_realized, "trades_today": len(today), "losing_trades_today": losing_today,
+                "remaining_losing_trades": max(0, lim["max_losing_trades_per_day"] - losing_today), "loss_limit_reached": loss_reached, "losing_trades_limit_reached": losing_count_reached}
 
     def _risk_allows(self) -> tuple[bool, str]:
         r = self._risk()
-        if r["loss_limit_reached"]: return False, f"límite de pérdida diaria alcanzado ({r['realized_pnl_today']:+.2f} USDT estimados)"
-        if r["trade_limit_reached"]: return False, f"máximo de {r['max_trades_per_day']} operaciones diarias alcanzado"
+        if r["loss_limit_reached"]: return False, f"límite de pérdida diaria alcanzado ({r['loss_pct_used']:.2f} % del capital; {r['loss_used']:.2f} USDT estimados)"
+        if r["losing_trades_limit_reached"]: return False, f"máximo de {r['max_losing_trades_per_day']} operaciones perdedoras diarias alcanzado"
+        return True, ""
+
+    @staticmethod
+    def _entry_loss_reserve(plan: Any, cfg: dict[str, Any]) -> float:
+        """Peor pérdida prevista al stop, incluidas comisiones de ida y vuelta y redondeo de contratos."""
+        qty = abs(float(plan.base_qty)); ref = float(plan.entry_reference); stop = float(plan.stop_price); commission = float(cfg.get("comision", 0.05)) / 100.0
+        return max(float(plan.risk_budget), float(plan.expected_loss)) + (ref + stop) * qty * commission
+
+    def _entry_risk_allows(self, plan: Any, cfg: dict[str, Any]) -> tuple[bool, str]:
+        ok, why = self._risk_allows()
+        if not ok: return False, why
+        risk = self._risk(); reserve = self._entry_loss_reserve(plan, cfg)
+        if reserve > float(risk["remaining_loss_budget"]) + 1e-9:
+            return False, f"presupuesto diario insuficiente: la pérdida máxima prevista con comisiones ({reserve:.2f} USDT) supera el margen restante ({risk['remaining_loss_budget']:.2f} USDT)"
         return True, ""
 
     def _assert_safe(self, adapter: OkxExecutionAdapter) -> None:
@@ -227,6 +272,8 @@ class OkxTradingService:
         acct = self._capture_account(client); equity = float(acct["summary"]["wallet_balance"]); base = "ok" + hashlib.sha256(f"{inst}:{cfg['chartTf']}:{bar.t}:{info['version']}".encode()).hexdigest()[:16]
         try: plan = adapter.prepare_entry(symbol=cfg["symbol"], side=side, entry_ref=float(sig["entry_ref"]), stop_price=float(sig["sl"]), take_price=float(sig["tp"]), equity=equity, cfg=cfg, client_base=base, meta={"bar_time": bar.t, "config_version": info["version"], "config_hash": info["hash"]})
         except OkxError as exc: self._log("warning", "okx.signal_skipped", f"Señal OKX no ejecutada: {exc.message}", {"code": exc.code}); return
+        allowed, why = self._entry_risk_allows(plan, cfg)
+        if not allowed: self._log("warning", "okx.risk_block", "Señal OKX omitida: " + why + "."); return
         try: state = adapter.execute_entry(plan)
         except OkxError as exc:
             self._log("error", "okx.entry_failed", f"Entrada OKX Demo fallida: {exc.message}", {"code": exc.code, "uncertain": exc.uncertain, "details": exc.details})
@@ -300,6 +347,7 @@ class OkxTradingService:
             reason = "SL/TP OKX" if algo and str(algo.get("state", "")).lower() in ("effective", "filled", "partially_effective") else "Cierre externo"
             closing_order_id = str((algo or {}).get("ordId") or pos.get("algo_id") or "")
             self._record_close(pos, fallback, reason, closing_order_id, exit_ts=closed_at, trigger_kind=str((algo or {}).get("actualSide") or "").lower() or None, exit_verified=actual_exit)
+            with suppress(Exception): self._capture_account(client)
             if not actual_exit:
                 self._log("warning", "okx.close_price_estimated", "No se pudo leer el precio de cierre real de la posición OKX; se usó la última vela cerrada como estimación.")
             if reason == "Cierre externo": self._block("external_close_unknown", "La posición OKX Demo desapareció sin OCO efectivo identificable. Revisa el historial del exchange antes de rearmar.")

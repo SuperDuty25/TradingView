@@ -99,6 +99,12 @@ class TestnetSettingsBody(BaseModel):
     max_trades_per_day: int
 
 
+class OkxSettingsBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    daily_loss_limit_pct: float
+    max_losing_trades_per_day: int
+
+
 class TestnetCloseBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
     confirm: bool = False
@@ -661,8 +667,8 @@ def create_app(
         return await asyncio.to_thread(ws.okx_live.disconnect)
 
     @app.patch("/api/okx-live/settings")
-    async def patch_okx_live_settings(body: TestnetSettingsBody, ws: Workspace = Depends(require_workspace_csrf)) -> dict[str, Any]:
-        return await asyncio.to_thread(ws.okx_live.update_settings, daily_loss_limit=body.daily_loss_limit, max_trades_per_day=body.max_trades_per_day)
+    async def patch_okx_live_settings(body: OkxSettingsBody, ws: Workspace = Depends(require_workspace_csrf)) -> dict[str, Any]:
+        return await asyncio.to_thread(ws.okx_live.update_settings, daily_loss_limit_pct=body.daily_loss_limit_pct, max_losing_trades_per_day=body.max_losing_trades_per_day)
 
     @app.post("/api/okx-live/start")
     async def start_okx_live(body: OkxLiveStartBody, ws: Workspace = Depends(require_workspace_csrf)) -> dict[str, Any]:
@@ -711,8 +717,8 @@ def create_app(
         return await asyncio.to_thread(ws.okx.disconnect)
 
     @app.patch("/api/okx/settings")
-    async def patch_okx_settings(body: TestnetSettingsBody, ws: Workspace = Depends(require_workspace_csrf)) -> dict[str, Any]:
-        return await asyncio.to_thread(ws.okx.update_settings, daily_loss_limit=body.daily_loss_limit, max_trades_per_day=body.max_trades_per_day)
+    async def patch_okx_settings(body: OkxSettingsBody, ws: Workspace = Depends(require_workspace_csrf)) -> dict[str, Any]:
+        return await asyncio.to_thread(ws.okx.update_settings, daily_loss_limit_pct=body.daily_loss_limit_pct, max_losing_trades_per_day=body.max_losing_trades_per_day)
 
     @app.post("/api/okx/start")
     async def start_okx(ws: Workspace = Depends(require_workspace_csrf)) -> dict[str, Any]:

@@ -59,6 +59,14 @@ function fmtQty(value) {
 
 function fmtUsdt(value) { return nf2.format(Number(value) || 0); }
 
+function riskPolicySummary(risk = {}, kind = 'ficticios') {
+  const maxLosses = Number(risk.max_losing_trades_per_day ?? 5), losing = Number(risk.losing_trades_today || 0);
+  const capital = Number(risk.capital_reference || 0), limitPct = Number(risk.daily_loss_limit_pct ?? 5);
+  if (!(capital > 0)) return `Hoy (UTC): ${losing}/${maxLosses} operaciones perdedoras · capital de referencia pendiente de conexión · tope diario ${nf2.format(limitPct)} % del capital.`;
+  const flags = `${risk.loss_limit_reached ? ' · LÍMITE DE PÉRDIDA ALCANZADO' : ''}${risk.losing_trades_limit_reached ? ' · MÁXIMO DE OPERACIONES PERDEDORAS ALCANZADO' : ''}`;
+  return `Hoy (UTC): ${losing}/${maxLosses} operaciones perdedoras · pérdida diaria estimada ${fmtUsdt(risk.loss_used)} USDT ${kind} (${nf2.format(Number(risk.loss_pct_used || 0))} % del capital de referencia ${fmtUsdt(capital)} USDT) · tope ${nf2.format(limitPct)} % = ${fmtUsdt(risk.daily_loss_limit_usdt)} USDT · restante ${fmtUsdt(risk.remaining_loss_budget)} USDT${flags}.`;
+}
+
 function fmtTime(value) {
   if (value === null || value === undefined || value === '') return '—';
   const date = new Date(value);
@@ -1069,9 +1077,9 @@ function renderOkx() {
   const busy = state.okxBusy;
   $('btn-okx-start').disabled = busy || d.enabled || !!blocked || state.provider !== 'okx'; $('btn-okx-stop').disabled = busy || !d.enabled; $('btn-okx-close').disabled = busy || !p || state.provider !== 'okx';
   $('btn-okx-refresh').disabled = busy; $('btn-okx-reconcile').disabled = busy || state.provider !== 'okx'; $('btn-okx-disconnect').disabled = busy || active; $('btn-okx-use-binance').disabled = busy || active;
-  if (document.activeElement !== $('okx-daily-loss')) $('okx-daily-loss').value = String(risk.daily_loss_limit ?? 5);
-  if (document.activeElement !== $('okx-max-trades')) $('okx-max-trades').value = String(risk.max_trades_per_day ?? 3);
-  $('okx-risk-summary').textContent = `Hoy (UTC): ${risk.trades_today || 0} de ${risk.max_trades_per_day} operaciones · PnL neto local estimado ${signed(Number(risk.realized_pnl_today || 0))} USDT · límite de pérdida ${risk.daily_loss_limit} USDT ficticios${risk.loss_limit_reached ? ' · LÍMITE ALCANZADO' : risk.trade_limit_reached ? ' · MÁXIMO DE OPERACIONES ALCANZADO' : ''}.`;
+  if (document.activeElement !== $('okx-loss-pct')) $('okx-loss-pct').value = String(risk.daily_loss_limit_pct ?? 5);
+  if (document.activeElement !== $('okx-max-losses')) $('okx-max-losses').value = String(risk.max_losing_trades_per_day ?? 5);
+  $('okx-risk-summary').textContent = riskPolicySummary(risk, 'ficticios');
   $('okx-position-empty').hidden = !!p; $('okx-position-detail').hidden = !p; $('okx-pos-status').textContent = p ? 'POSICIÓN ABIERTA' : 'SIN POSICIÓN';
   if (p) {
     const sideEl = $('okx-pos-side'); sideEl.textContent = p.side_label; sideEl.className = `trade-side ${Number(p.side) > 0 ? 'long' : 'short'}`;
@@ -1126,9 +1134,9 @@ async function okxDisconnect() {
   await okxRun(() => okxAction('/api/okx', 'DELETE'), 'Credenciales OKX - Demo eliminadas.');
 }
 async function saveOkxRisk(event) {
-  event.preventDefault(); if (state.okxBusy) return; const daily = Number($('okx-daily-loss').value), maxTrades = Number($('okx-max-trades').value);
-  if (!Number.isFinite(daily) || daily <= 0 || !Number.isInteger(maxTrades) || maxTrades < 1) { toast('Introduce límites positivos válidos.', 'warning'); return; }
-  await okxRun(() => okxAction('/api/okx/settings', 'PATCH', { daily_loss_limit: daily, max_trades_per_day: maxTrades }), 'Límites OKX - Demo guardados.');
+  event.preventDefault(); if (state.okxBusy) return; const pct = Number($('okx-loss-pct').value), maxLosses = Number($('okx-max-losses').value);
+  if (!Number.isFinite(pct) || pct <= 0 || pct > 5 || !Number.isInteger(maxLosses) || maxLosses < 1 || maxLosses > 5) { toast('Máximo 5 operaciones perdedoras y pérdida diaria entre 0 y 5 % del capital.', 'warning'); return; }
+  await okxRun(() => okxAction('/api/okx/settings', 'PATCH', { daily_loss_limit_pct: pct, max_losing_trades_per_day: maxLosses }), 'Límites OKX - Demo guardados.');
 }
 async function switchProvider(provider) {
   if (state.okxBusy || state.testnetBusy) return; const label = provider === 'okx' ? 'OKX - Demo' : 'Binance - Testnet';
@@ -1340,8 +1348,8 @@ function renderOkxLive() {
   $('okxl-control-copy').textContent = blocked ? 'Las entradas reales están bloqueadas. Revisa la causa y pulsa Reconciliar; no fuerces una orden sin OCO.' : d.enabled ? (p ? 'Bot real armado con una posición abierta: solo gestiona su OCO.' : 'Bot real ARMADO: buscará señales en velas cerradas nuevas y podrá enviar órdenes a mercado con dinero real.') : p ? 'Entradas nuevas detenidas. La posición real abierta sigue gestionándose con su OCO.' : 'Bot real detenido. Puedes revisar tu saldo y límites antes de armarlo. Al reiniciar, las entradas nuevas se desarman.';
   const busy = state.okxLiveBusy || false;
   $('btn-okxl-start').disabled = busy || d.enabled || !!blocked || !!p; $('btn-okxl-stop').disabled = busy || !d.enabled; $('btn-okxl-close').disabled = busy || !p; $('btn-okxl-refresh').disabled = busy; $('btn-okxl-reconcile').disabled = busy; $('btn-okxl-disconnect').disabled = busy || d.enabled || !!p;
-  if (document.activeElement !== $('okxl-daily-loss')) $('okxl-daily-loss').value = String(risk.daily_loss_limit ?? 5); if (document.activeElement !== $('okxl-max-trades')) $('okxl-max-trades').value = String(risk.max_trades_per_day ?? 3);
-  $('okxl-risk-summary').textContent = `Hoy (UTC): ${risk.trades_today || 0} de ${risk.max_trades_per_day} operaciones reales · PnL neto local estimado ${signed(Number(risk.realized_pnl_today || 0))} USDT · límite de pérdida ${risk.daily_loss_limit} USDT reales${risk.loss_limit_reached ? ' · LÍMITE ALCANZADO' : risk.trade_limit_reached ? ' · MÁXIMO ALCANZADO' : ''}.`;
+  if (document.activeElement !== $('okxl-loss-pct')) $('okxl-loss-pct').value = String(risk.daily_loss_limit_pct ?? 5); if (document.activeElement !== $('okxl-max-losses')) $('okxl-max-losses').value = String(risk.max_losing_trades_per_day ?? 5);
+  $('okxl-risk-summary').textContent = riskPolicySummary(risk, 'reales');
   $('okxl-position-empty').hidden = !!p; $('okxl-position-detail').hidden = !p; $('okxl-pos-status').textContent = p ? 'POSICIÓN REAL ABIERTA' : 'SIN POSICIÓN';
   if (p) {
     const sideEl = $('okxl-pos-side'); sideEl.textContent = p.side_label; sideEl.className = `trade-side ${Number(p.side) > 0 ? 'long' : 'short'}`;
@@ -1399,8 +1407,9 @@ async function okxLiveDisconnect() {
 }
 async function saveOkxLiveRisk(event) {
   event.preventDefault(); if (state.okxLiveBusy) return;
-  const daily = Number($('okxl-daily-loss').value), max = Number($('okxl-max-trades').value);
-  await okxLiveRun(() => okxLiveAction('/api/okx-live/settings', 'PATCH', { daily_loss_limit: daily, max_trades_per_day: max }), 'Límites de dinero real guardados.');
+  const pct = Number($('okxl-loss-pct').value), maxLosses = Number($('okxl-max-losses').value);
+  if (!Number.isFinite(pct) || pct <= 0 || pct > 5 || !Number.isInteger(maxLosses) || maxLosses < 1 || maxLosses > 5) { toast('Máximo 5 operaciones perdedoras y pérdida diaria entre 0 y 5 % del capital.', 'warning'); return; }
+  await okxLiveRun(() => okxLiveAction('/api/okx-live/settings', 'PATCH', { daily_loss_limit_pct: pct, max_losing_trades_per_day: maxLosses }), 'Límites de dinero real guardados.');
 }
 function initOkxLiveUi() {
   $('okxl-connect-form').addEventListener('submit', submitOkxLiveConnection); $('btn-okxl-refresh').addEventListener('click', okxLiveRefresh); $('btn-okxl-start').addEventListener('click', okxLiveStart); $('btn-okxl-stop').addEventListener('click', okxLiveStop); $('btn-okxl-close').addEventListener('click', okxLiveClose); $('btn-okxl-reconcile').addEventListener('click', okxLiveReconcile); $('btn-okxl-disconnect').addEventListener('click', okxLiveDisconnect); $('okxl-risk-form').addEventListener('submit', saveOkxLiveRisk);
@@ -1475,7 +1484,7 @@ function renderOverview() {
   $('ov-strategy-sub').textContent = `${cfg.symbol || '—'} · ${cfg.chartTf || '—'} → ${cfg.htfTf || '—'} · v${ver}`; $('ov-strategy-risk').textContent = cfg.riesgoPct != null ? `${cfg.riesgoPct} %` : '—'; $('ov-strategy-lev').textContent = cfg.apal != null ? `${cfg.apal}x` : '—'; const rr = cfg.rr != null ? Number(cfg.rr) : null, minRR = cfg.minRR != null ? Number(cfg.minRR) : null; $('ov-strategy-tp').textContent = rr == null ? '—' : minRR != null && minRR !== rr ? `${minRR}R–${rr}R` : `${rr}R`; $('ov-strategy-hold').textContent = Number(cfg.maxHoras) === 0 ? 'Sin límite' : (cfg.maxHoras != null ? `${cfg.maxHoras} h` : '—'); $('ov-strategy-confirm').textContent = cfg.soloChoch ? 'Solo CHoCH' : 'CHoCH o BOS';
   const okxBal = Number(d.account?.summary?.wallet_balance), liveBal = Number(l.account?.summary?.wallet_balance), binanceLiveBal = Number(n.account?.summary?.wallet_balance), testBal = Number(t.account?.summary?.wallet_balance), realBal = Number(b.account?.summary?.wallet_balance);
   const cards = [
-    { goto:'okx', venue:'okx-demo', tone:'demo', logo:'okx', kicker:'OKX · DEMO', title:'OKX - Demo', status: d.connected ? (d.phase_label || 'Conectada') : 'Sin conectar', sub: d.connected ? `Saldo ficticio ${fmtUsdt(okxBal)} USDT · ${d.risk?.max_trades_per_day ?? '—'} ops/día` : 'Conecta tu cuenta OKX - Demo para operar con dinero ficticio.', action:'Abrir OKX - Demo →' },
+    { goto:'okx', venue:'okx-demo', tone:'demo', logo:'okx', kicker:'OKX · DEMO', title:'OKX - Demo', status: d.connected ? (d.phase_label || 'Conectada') : 'Sin conectar', sub: d.connected ? `Saldo ficticio ${fmtUsdt(okxBal)} USDT · ${d.risk?.losing_trades_today ?? 0}/${d.risk?.max_losing_trades_per_day ?? '—'} pérdidas/día · tope ${fmtUsdt(d.risk?.daily_loss_limit_pct ?? 5)} %` : 'Conecta tu cuenta OKX - Demo para operar con dinero ficticio.', action:'Abrir OKX - Demo →' },
     { goto:'okx', venue:'okx-real', tone:'real', logo:'okx', kicker:'OKX · CUENTA REAL', title:'OKX - Cuenta Real', status: l.connected ? (l.phase_label || 'Conectada') : 'No conectada', sub: l.connected ? `Saldo real ${fmtUsdt(liveBal)} USDT · riesgo real habilitado solo al armar` : 'Fondea tu cuenta y conecta una API real con trading cuando lo decidas.', action:'Abrir OKX - Cuenta Real →' },
     { goto:'testnet', venue:'binance-bt', tone:'bt', logo:'binance', kicker:'BINANCE · TESTNET', title:'Binance - Testnet', status: t.connected ? (t.phase_label || 'Conectada') : 'Sin conectar', sub: t.connected ? `Saldo Testnet ${fmtUsdt(testBal)} USDT · dinero ficticio` : 'Opera en Binance - Testnet con dinero ficticio y órdenes de prueba.', action:'Abrir Binance - Testnet →' },
     { goto:'testnet', venue:'binance-real', tone:'real', logo:'binance', kicker:'BINANCE · CUENTA REAL', title:'Binance - Cuenta Real', status: n.connected ? (n.phase_label || 'Conectada') : 'No conectada', sub: n.connected ? `Saldo real ${fmtUsdt(binanceLiveBal)} USDT · riesgo real habilitado solo al armar` : 'Fondea tu cuenta de Futuros y conecta una API real con trading cuando lo decidas.', action:'Abrir Binance - Cuenta Real →' },

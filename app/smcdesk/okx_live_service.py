@@ -235,6 +235,7 @@ class OkxLiveTradingService(OkxTradingService):
             if self.enabled or self.position: raise ServiceError("Detén las entradas reales y cierra la posición antes de desconectar las credenciales.", 409, "okx_live_in_use")
             removed = self.store.delete_okx_credentials(); self.enabled = False; self.blocked_reason = ""
             self.store.set_meta("okx_enabled", "0"); self.store.set_meta("okx_block_reason", "")
+            self.store.set_meta("okx_risk_anchor_day", ""); self.store.set_meta("okx_risk_anchor_capital", "0")
             self.history = []; self.history_inst = None; self.history_tf = None
             for row in self.base_store.conn.execute("SELECT key FROM meta WHERE key LIKE 'okx_live_okx_last_bar:%'").fetchall():
                 self.base_store.conn.execute("DELETE FROM meta WHERE key=?", (row[0],))
