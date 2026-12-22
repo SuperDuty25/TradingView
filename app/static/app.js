@@ -75,7 +75,7 @@ function fmtTime(value) {
   if (value === null || value === undefined || value === '') return '—';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '—';
-  return new Intl.DateTimeFormat('es-VE', { timeZone: APP_TIMEZONE, timeZoneName: 'short', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).format(date);
+  return new Intl.DateTimeFormat('es-VE', { timeZone: APP_TIMEZONE, timeZoneName: 'shortOffset', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).format(date);
 }
 
 function setTone(element, value) {

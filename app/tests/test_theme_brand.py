@@ -211,7 +211,7 @@ def test_okx_daily_risk_controls_use_losing_trades_and_capital_percentage(client
     assert 'id="okx-loss-pct" class="param-control" type="number" min="0.1" max="5" step="0.5"' in html
     for needle in ('function riskPolicySummary', "daily_loss_limit_pct: pct, max_losing_trades_per_day: maxLosses", "riskPolicySummary(risk, 'ficticios')", "riskPolicySummary(risk, 'reales')", 'capital de referencia', 'losing_trades_today'):
         assert needle in app_js, needle
-    assert "const APP_TIMEZONE = 'America/Caracas'" in app_js and "timeZone: APP_TIMEZONE, timeZoneName: 'short'" in app_js
+    assert "const APP_TIMEZONE = 'America/Caracas'" in app_js and "timeZone: APP_TIMEZONE, timeZoneName: 'shortOffset'" in app_js
     assert 'Hoy (UTC)' not in app_js and 'Hoy (${APP_TZ_LABEL})' in app_js
     assert 'fmtTime(Date.parse(t.entry_time))' in app_js and 'fmtTime(Date.parse(t.exit_time))' in app_js
     assert '#okx-risk-form, #okxl-risk-form { grid-template-columns: 1fr 1fr; }' in css and '#okx-risk-form .btn, #okxl-risk-form .btn { grid-column: 1 / -1; justify-self: end; }' in css
