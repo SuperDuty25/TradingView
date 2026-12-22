@@ -24,6 +24,7 @@ const state = {
   testnet: null, testnetBusy: false, testnetLoading: false, testnetTimer: null, backtestBusy: false, backtestDatasets: null,
   okx: null, okxBusy: false, okxLoading: false, okxLive: null, okxLiveBusy: false, okxLiveLoading: false, okxVenue: 'demo', binanceVenue: 'bt', binanceLive: null, binanceLiveBusy: false, binanceLiveLoading: false, provider: 'okx',
 };
+const snapshotViewer = { zoom: 1, fit: 1, naturalWidth: 1200, naturalHeight: 720, trigger: null };
 
 class ApiError extends Error {
   constructor(message, status = 0, code = 'network', field = null) {
@@ -534,6 +535,101 @@ function settleConfirm(confirmed) {
   if (dialog.open) dialog.close(); if (resolver) resolver(confirmed ? { confirmed: true } : null);
 }
 
+/* ------------------------------------------------ visor de capturas de OKX */
+function snapshotAttrs(title, subtitle, alt = '', eyebrow = 'CAPTURA DE ENTRADA') {
+  return `data-snapshot-title="${escapeHtml(title)}" data-snapshot-subtitle="${escapeHtml(subtitle)}" data-snapshot-alt="${escapeHtml(alt || title)}" data-snapshot-eyebrow="${escapeHtml(eyebrow)}"`;
+}
+function snapshotFit() {
+  const viewport = $('snapshot-viewport'); if (!viewport) return 1;
+  const w = Math.max(100, viewport.clientWidth - 20), h = Math.max(100, viewport.clientHeight - 20);
+  return Math.max(0.05, Math.min(w / snapshotViewer.naturalWidth, h / snapshotViewer.naturalHeight));
+}
+function syncSnapshotControls() {
+  const zoom = snapshotViewer.zoom;
+  $('snapshot-zoom-label').textContent = `${Math.round(zoom * 100)}%`;
+  $('snapshot-zoom-out').disabled = zoom <= 1.001;
+  $('snapshot-zoom-in').disabled = zoom >= 3.999;
+}
+function setSnapshotZoom(value, anchor = null) {
+  const dialog = $('snapshot-dialog'), viewport = $('snapshot-viewport'), img = $('snapshot-full');
+  if (!dialog.open) return;
+  const next = Math.min(4, Math.max(1, Math.round(value * 100) / 100));
+  snapshotViewer.fit = snapshotFit();
+  const ax = anchor && Number.isFinite(anchor.x) ? anchor.x : viewport.clientWidth / 2;
+  const ay = anchor && Number.isFinite(anchor.y) ? anchor.y : viewport.clientHeight / 2;
+  const oldW = img.getBoundingClientRect().width || 1, oldH = img.getBoundingClientRect().height || 1;
+  const rx = (viewport.scrollLeft + ax) / oldW, ry = (viewport.scrollTop + ay) / oldH;
+  snapshotViewer.zoom = next;
+  img.style.width = `${Math.max(1, Math.round(snapshotViewer.naturalWidth * snapshotViewer.fit * next))}px`;
+  img.style.height = 'auto';
+  syncSnapshotControls();
+  window.requestAnimationFrame(() => {
+    const newW = img.getBoundingClientRect().width || oldW, newH = img.getBoundingClientRect().height || oldH;
+    let left = rx * newW - ax, top = ry * newH - ay;
+    if (Math.abs(next - 1) < 0.001) { left = Math.max(0, (viewport.scrollWidth - viewport.clientWidth) / 2); top = Math.max(0, (viewport.scrollHeight - viewport.clientHeight) / 2); }
+    viewport.scrollLeft = Math.max(0, left); viewport.scrollTop = Math.max(0, top);
+  });
+}
+function resetSnapshotView(defaultZoom = 1) {
+  snapshotViewer.naturalWidth = $('snapshot-full').naturalWidth || 1200;
+  snapshotViewer.naturalHeight = $('snapshot-full').naturalHeight || 720;
+  snapshotViewer.zoom = 1; snapshotViewer.fit = snapshotFit();
+  setSnapshotZoom(defaultZoom);
+}
+function openSnapshotDialog(url, { title = 'Captura de la operación', subtitle = 'Niveles ejecutados y contexto de mercado', alt = '', eyebrow = 'CAPTURA DE ENTRADA', trigger = null } = {}) {
+  const dialog = $('snapshot-dialog'), img = $('snapshot-full');
+  snapshotViewer.trigger = trigger || (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+  $('snapshot-eyebrow').textContent = eyebrow; $('snapshot-title').textContent = title; $('snapshot-subtitle').textContent = subtitle;
+  img.alt = alt || title; img.style.width = ''; img.style.height = '';
+  img.onload = () => {
+    snapshotViewer.naturalWidth = img.naturalWidth || 1200; snapshotViewer.naturalHeight = img.naturalHeight || 720;
+    snapshotViewer.zoom = 1; snapshotViewer.fit = snapshotFit();
+    // En un teléfono vertical la captura horizontal se ve demasiado pequeña al 100 %.
+    resetSnapshotView(window.innerWidth <= 700 && snapshotViewer.naturalWidth > snapshotViewer.naturalHeight ? 1.75 : 1);
+  };
+  if (!dialog.open) { dialog.showModal(); document.documentElement.classList.add('snapshot-open'); }
+  img.src = url;
+  $('snapshot-close').focus({ preventScroll: true });
+}
+function closeSnapshotDialog() { const dialog = $('snapshot-dialog'); if (dialog && dialog.open) dialog.close(); }
+function bindSnapshotViewer() {
+  const dialog = $('snapshot-dialog'), viewport = $('snapshot-viewport');
+  $('snapshot-close').addEventListener('click', closeSnapshotDialog);
+  dialog.addEventListener('click', (event) => { if (event.target === dialog) closeSnapshotDialog(); });
+  dialog.addEventListener('close', () => {
+    document.documentElement.classList.remove('snapshot-open');
+    const trigger = snapshotViewer.trigger; snapshotViewer.trigger = null;
+    if (trigger && document.contains(trigger)) window.setTimeout(() => trigger.focus({ preventScroll: true }), 0);
+  });
+  $('snapshot-zoom-out').addEventListener('click', () => setSnapshotZoom(snapshotViewer.zoom - 0.25));
+  $('snapshot-zoom-in').addEventListener('click', () => setSnapshotZoom(snapshotViewer.zoom + 0.25));
+  $('snapshot-fit').addEventListener('click', () => setSnapshotZoom(1));
+  viewport.addEventListener('dblclick', () => setSnapshotZoom(snapshotViewer.zoom > 1.1 ? 1 : 2));
+  viewport.addEventListener('wheel', (event) => {
+    if (!event.ctrlKey && !event.metaKey) return;
+    event.preventDefault(); const rect = viewport.getBoundingClientRect();
+    setSnapshotZoom(snapshotViewer.zoom + (event.deltaY < 0 ? 0.25 : -0.25), { x: event.clientX - rect.left, y: event.clientY - rect.top });
+  }, { passive: false });
+  dialog.addEventListener('keydown', (event) => {
+    if (event.key === '+' || event.key === '=') { event.preventDefault(); setSnapshotZoom(snapshotViewer.zoom + 0.25); }
+    else if (event.key === '-') { event.preventDefault(); setSnapshotZoom(snapshotViewer.zoom - 0.25); }
+    else if (event.key === '0') { event.preventDefault(); setSnapshotZoom(1); }
+  });
+  window.addEventListener('resize', () => { if (dialog.open && snapshotViewer.naturalWidth) { snapshotViewer.fit = snapshotFit(); setSnapshotZoom(snapshotViewer.zoom); } });
+  document.addEventListener('click', (event) => {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const link = event.target.closest('a[href]'); if (!link) return;
+    const href = link.getAttribute('href') || '';
+    if (!/^\/api\/okx(?:-live)?\/snapshots\/[A-Za-z0-9_.-]+$/.test(href)) return;
+    event.preventDefault(); closePanelMenu();
+    openSnapshotDialog(href, {
+      title: link.dataset.snapshotTitle || 'Captura de la operación',
+      subtitle: link.dataset.snapshotSubtitle || 'Niveles ejecutados y contexto de mercado',
+      alt: link.dataset.snapshotAlt || link.querySelector('img')?.alt || '', eyebrow: link.dataset.snapshotEyebrow || 'CAPTURA DE ENTRADA', trigger: link,
+    });
+  });
+}
+
 /* ---------------------------------------------------------------- actividad */
 let activityTimer = null, activityLoading = false;
 function scheduleActivityReload() {
@@ -568,6 +664,19 @@ function syncTopMenuLabel() {
   label.textContent = sectionLabel.toUpperCase();
   button.title = description;
   button.setAttribute('aria-label', description);
+  syncPanelMenuSelection();
+}
+
+function syncPanelMenuSelection() {
+  const menu = $('panel-menu'); if (!menu) return;
+  const activeVenue = state.view === 'okx' ? `okx-${state.okxVenue === 'real' ? 'real' : 'demo'}`
+    : state.view === 'testnet' ? `binance-${state.binanceVenue === 'real' ? 'real' : 'bt'}` : '';
+  for (const item of menu.querySelectorAll('.pm-item[role="menuitem"]')) {
+    const active = (item.dataset.goto === 'dashboard' && state.view === 'dashboard') || (!!activeVenue && item.dataset.venue === activeVenue);
+    item.classList.toggle('active', active);
+    if (active) item.setAttribute('aria-current', 'true'); else item.removeAttribute('aria-current');
+    const arrow = item.querySelector('.pm-arrow'); if (arrow) arrow.textContent = active ? '✓' : '→';
+  }
 }
 
 function setView(view, updateHash = true) {
@@ -957,10 +1066,15 @@ function renderOkx() {
     $('okx-pos-entry').textContent = fmtPrice(p.entry_price); $('okx-pos-stop').textContent = fmtPrice(p.stop_price); $('okx-pos-take').textContent = fmtPrice(p.take_price); $('okx-pos-notional').textContent = fmtUsdt(p.notional);
     $('okx-pos-qty').textContent = `${fmtQty(p.quantity)} ${(p.inst_id || '').split('-')[0]}`; $('okx-pos-opened').textContent = fmtTime(p.opened_at); $('okx-pos-config').textContent = `v${p.config_version}`; $('okx-pos-algo').textContent = p.algo_id || '—';
     const sw = $('okx-snapshot-wrap'), surl = p.snapshot_url || ''; sw.hidden = !surl;
-    if (surl) { $('okx-snapshot-link').href = surl; $('okx-snapshot-open').href = surl; const simg = $('okx-snapshot-img'); if (!simg.getAttribute('src') || simg.dataset.snapshot !== p.snapshot_id) { simg.src = surl; simg.dataset.snapshot = p.snapshot_id || ''; simg.alt = `Captura de entrada ${p.side_label} en ${p.inst_id}: velas, entrada, SL y TP`; } }
+    if (surl) {
+      $('okx-snapshot-link').href = surl; $('okx-snapshot-open').href = surl;
+      const shot = { title: 'Captura de entrada · OKX - Demo', subtitle: `${p.side_label} · ${p.inst_id} · entrada ${fmtPrice(p.entry_price)} USDT`, eyebrow: 'CAPTURA DE ENTRADA', alt: `Captura de entrada ${p.side_label} en ${p.inst_id}: velas, entrada, SL y TP` };
+      for (const id of ['okx-snapshot-link', 'okx-snapshot-open']) Object.assign($(id).dataset, { snapshotTitle: shot.title, snapshotSubtitle: shot.subtitle, snapshotEyebrow: shot.eyebrow, snapshotAlt: shot.alt });
+      const simg = $('okx-snapshot-img'); if (!simg.getAttribute('src') || simg.dataset.snapshot !== p.snapshot_id) { simg.src = surl; simg.dataset.snapshot = p.snapshot_id || ''; simg.alt = shot.alt; }
+    }
   }
   const trades = d.trades || []; $('okx-trades-count').textContent = String(trades.length); $('okx-trades-empty').hidden = trades.length > 0;
-  $('okx-trades-body').innerHTML = trades.map((t) => `<tr><td><strong>${escapeHtml(t.symbol)}</strong></td><td><span class="trade-side ${Number(t.side) > 0 ? 'long' : 'short'}">${escapeHtml(t.side_label)}</span></td><td>${fmtQty(t.qty)}</td><td>${fmtPrice(t.entry_price)}</td><td>${fmtPrice(t.exit_price)}</td><td>${escapeHtml(t.reason)}</td><td class="${t.pnl > 0 ? 'pos' : t.pnl < 0 ? 'neg' : ''}">${signed(t.pnl)} USDT</td><td>${signed(t.r_multiple)}</td><td>${t.snapshot_url ? `<a class="okx-snapshot-open" href="${escapeHtml(t.snapshot_url)}" target="_blank" rel="noopener">Ver captura ↗</a>` : '—'}</td></tr>`).join('');
+  $('okx-trades-body').innerHTML = trades.map((t) => `<tr><td><strong>${escapeHtml(t.symbol)}</strong></td><td><span class="trade-side ${Number(t.side) > 0 ? 'long' : 'short'}">${escapeHtml(t.side_label)}</span></td><td>${fmtQty(t.qty)}</td><td>${fmtPrice(t.entry_price)}</td><td>${fmtPrice(t.exit_price)}</td><td>${escapeHtml(t.reason)}</td><td class="${t.pnl > 0 ? 'pos' : t.pnl < 0 ? 'neg' : ''}">${signed(t.pnl)} USDT</td><td>${signed(t.r_multiple)}</td><td>${t.snapshot_url ? `<a class="okx-snapshot-open" href="${escapeHtml(t.snapshot_url)}" ${snapshotAttrs('Operación cerrada · OKX - Demo', `${t.side_label} · ${t.symbol} · ${fmtTime(t.entry_ts)}`, 'Captura de la entrada de esta operación cerrada', 'CAPTURA DE ENTRADA · OPERACIÓN CERRADA')}>Ver captura</a>` : '—'}</td></tr>`).join('');
   renderLogs(d.logs || [], $('okx-logs'));
 }
 async function loadOkxStatus(showErrors = false) {
@@ -1121,6 +1235,7 @@ function bindEvents() {
   $('params-search').addEventListener('input', filterParams);
   $('confirm-ok').addEventListener('click', () => settleConfirm(true)); $('confirm-cancel').addEventListener('click', () => settleConfirm(false));
   $('confirm-dialog').addEventListener('cancel', (event) => { event.preventDefault(); settleConfirm(false); });
+  bindSnapshotViewer();
   $('btn-refresh-activity').addEventListener('click', loadActivity);
   $('real-connect-form').addEventListener('submit', submitRealConnection);
   $('okx-real-connect-form').addEventListener('submit', submitOkxRealConnection);
@@ -1220,10 +1335,16 @@ function renderOkxLive() {
     $('okxl-pos-inst').textContent = p.inst_id || p.symbol; $('okxl-pos-contracts').textContent = `${fmtQty(p.contracts)} contratos`; $('okxl-pos-lev').textContent = `${p.leverage}x · ${p.margin_mode === 'cross' ? 'CRUZADO' : p.margin_mode}`;
     $('okxl-pos-entry').textContent = fmtPrice(p.entry_price); $('okxl-pos-stop').textContent = fmtPrice(p.stop_price); $('okxl-pos-take').textContent = fmtPrice(p.take_price); $('okxl-pos-notional').textContent = fmtUsdt(p.notional);
     $('okxl-pos-qty').textContent = `${fmtQty(p.quantity)} ${(p.inst_id || '').split('-')[0]}`; $('okxl-pos-opened').textContent = fmtTime(p.opened_at); $('okxl-pos-config').textContent = `v${p.config_version}`; $('okxl-pos-algo').textContent = p.algo_id || '—'; $('okxl-pos-entry-order').textContent = p.entry_order_id || '—';
-    const sw = $('okxl-snapshot-wrap'), surl = p.snapshot_url || ''; sw.hidden = !surl; if (surl) { $('okxl-snapshot-link').href = surl; $('okxl-snapshot-open').href = surl; const simg = $('okxl-snapshot-img'); if (!simg.getAttribute('src') || simg.dataset.snapshot !== p.snapshot_id) { simg.src = surl; simg.dataset.snapshot = p.snapshot_id || ''; simg.alt = `Captura de entrada real ${p.side_label} en ${p.inst_id}`; } }
+    const sw = $('okxl-snapshot-wrap'), surl = p.snapshot_url || ''; sw.hidden = !surl;
+    if (surl) {
+      $('okxl-snapshot-link').href = surl; $('okxl-snapshot-open').href = surl;
+      const shot = { title: 'Captura de entrada · OKX - Cuenta Real', subtitle: `${p.side_label} · ${p.inst_id} · entrada ${fmtPrice(p.entry_price)} USDT`, eyebrow: 'CAPTURA DE ENTRADA REAL', alt: `Captura de entrada real ${p.side_label} en ${p.inst_id}` };
+      for (const id of ['okxl-snapshot-link', 'okxl-snapshot-open']) Object.assign($(id).dataset, { snapshotTitle: shot.title, snapshotSubtitle: shot.subtitle, snapshotEyebrow: shot.eyebrow, snapshotAlt: shot.alt });
+      const simg = $('okxl-snapshot-img'); if (!simg.getAttribute('src') || simg.dataset.snapshot !== p.snapshot_id) { simg.src = surl; simg.dataset.snapshot = p.snapshot_id || ''; simg.alt = shot.alt; }
+    }
   }
   const trades = d.trades || []; $('okxl-trades-count').textContent = String(trades.length); $('okxl-trades-empty').hidden = trades.length > 0;
-  $('okxl-trades-body').innerHTML = trades.map((t) => `<tr><td><strong>${escapeHtml(t.symbol)}</strong></td><td><span class="trade-side ${Number(t.side) > 0 ? 'long' : 'short'}">${escapeHtml(t.side_label)}</span></td><td>${fmtPrice(t.entry_price)}</td><td>${fmtPrice(t.exit_price)}</td><td>${escapeHtml(t.reason)}</td><td class="${t.pnl > 0 ? 'pos' : t.pnl < 0 ? 'neg' : ''}">${signed(t.pnl)} USDT</td><td>${signed(t.r_multiple)}</td><td>${t.snapshot_url ? `<a class="okx-snapshot-open" href="${escapeHtml(t.snapshot_url)}" target="_blank" rel="noopener">Ver captura ↗</a>` : '—'}</td></tr>`).join('');
+  $('okxl-trades-body').innerHTML = trades.map((t) => `<tr><td><strong>${escapeHtml(t.symbol)}</strong></td><td><span class="trade-side ${Number(t.side) > 0 ? 'long' : 'short'}">${escapeHtml(t.side_label)}</span></td><td>${fmtPrice(t.entry_price)}</td><td>${fmtPrice(t.exit_price)}</td><td>${escapeHtml(t.reason)}</td><td class="${t.pnl > 0 ? 'pos' : t.pnl < 0 ? 'neg' : ''}">${signed(t.pnl)} USDT</td><td>${signed(t.r_multiple)}</td><td>${t.snapshot_url ? `<a class="okx-snapshot-open" href="${escapeHtml(t.snapshot_url)}" ${snapshotAttrs('Operación cerrada · OKX - Cuenta Real', `${t.side_label} · ${t.symbol} · ${fmtTime(t.entry_ts)}`, 'Captura de la entrada de esta operación real cerrada', 'CAPTURA DE ENTRADA REAL · OPERACIÓN CERRADA')}>Ver captura</a>` : '—'}</td></tr>`).join('');
   renderLogs(d.logs || [], $('okxl-logs'));
 }
 async function loadOkxLiveStatus(showErrors = false) {
@@ -1282,6 +1403,7 @@ function switchOkxVenue(mode) {
   const demoSurf = $('okx-surface-demo'), realSurf = $('okx-surface-real'); if (!demoSurf || !realSurf) return;
   demoSurf.hidden = real; realSurf.hidden = !real;
   for (const b of document.querySelectorAll('[data-okx-venue]')) { const on = b.dataset.okxVenue === state.okxVenue; b.classList.toggle('active', on); b.setAttribute('aria-selected', String(on)); }
+  syncPanelMenuSelection();
   if (real) loadOkxLiveStatus(); else loadOkxStatus();
 }
 function switchBinanceVenue(mode) {
@@ -1290,6 +1412,7 @@ function switchBinanceVenue(mode) {
   const bt = $('binance-surface-bt'), realSurf = $('binance-surface-real'); if (!bt || !realSurf) return;
   bt.hidden = real; realSurf.hidden = !real;
   for (const b of document.querySelectorAll('[data-binance-venue]')) { const on = b.dataset.binanceVenue === state.binanceVenue; b.classList.toggle('active', on); b.setAttribute('aria-selected', String(on)); }
+  syncPanelMenuSelection();
   if (real) loadBinanceLiveStatus();
 }
 function positionPanelMenu() {
@@ -1314,7 +1437,7 @@ function initConsolidatedUi() {
     setView(el.dataset.goto);
     if (el.closest('#panel-menu')) closePanelMenu();
   });
-  $('btn-mode-top').addEventListener('click', (event) => { event.stopPropagation(); const menu = $('panel-menu'), open = menu.hidden; menu.hidden = !open; $('btn-mode-top').setAttribute('aria-expanded', String(open)); if (open) positionPanelMenu(); });
+  $('btn-mode-top').addEventListener('click', (event) => { event.stopPropagation(); const menu = $('panel-menu'), open = menu.hidden; if (open) syncPanelMenuSelection(); menu.hidden = !open; $('btn-mode-top').setAttribute('aria-expanded', String(open)); if (open) positionPanelMenu(); });
   window.addEventListener('resize', positionPanelMenu);
   document.addEventListener('click', (event) => { const menu = $('panel-menu'); if (menu && !menu.hidden && !event.target.closest('#panel-menu') && !event.target.closest('#btn-mode-top')) closePanelMenu(); });
   document.addEventListener('keydown', (event) => { if (event.key === 'Escape') closePanelMenu(); });

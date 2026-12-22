@@ -9,14 +9,19 @@
     const dec = Math.abs(n) >= 1000 ? 2 : Math.abs(n) >= 1 ? 4 : 6;
     return new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: dec }).format(n);
   };
+  const MINI_PANES = ['rsi', 'macd', 'stoch', 'atr'];
+  const INDICATOR_NAMES = ['volume', 'ema20', 'ema50', 'ema200', 'sma200', 'bollinger', 'keltner', 'vwap', 'rsi', 'macd', 'stoch', 'atr'];
+  const TOOL_POINTS = { cursor: 0, horizontal: 1, vertical: 1, trend: 2, ray: 2, rect: 2, fib: 2, measure: 2, channel: 3, position: 2 };
   const DB = {
-    initialized: false, chart: null, candle: null, volume: null, candles: [],
+    initialized: false, chart: null, candle: null, volume: null, candles: [], markerPlugin: null,
     symbol: 'BTCUSDT', timeframe: '15m', hasData: false, seq: 0,
-    tool: 'cursor', pending: null, pointer: null, drawings: [],
-    overlays: [], mini: { rsi: null, macd: null }, indicatorSeq: 0,
-    timer: null, resizeObserver: null, indicators: new Set(['volume', 'ema20', 'ema50']), positionSig: null, feedProvider: null, pendingPositionFocus: false,
+    tool: 'cursor', pending: [], pointer: null, drawings: [], redo: [],
+    overlays: [], mini: { rsi: null, macd: null, stoch: null, atr: null }, indicatorSeq: 0,
+    timer: null, resizeObserver: null, indicators: new Set(['volume', 'ema20', 'ema50']), showTrades: true,
+    positionSig: null, feedProvider: null, pendingPositionFocus: false, tradeSig: null, tradeInputSig: null, tradeFocusDone: false, historyTrades: [], historyUnmapped: 0,
   };
   const IND_KEY = 'desdibot_chart_indicators_v1';
+  const TRADES_KEY = 'desdibot_chart_trades_v1';
   const PREF_KEY = 'desdibot_chart_preferences_v1';
   const DRAW_PREFIX = 'desdibot_chart_drawings_v1';
   const FIB_LEVELS = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1];
@@ -24,8 +29,8 @@
     dark: {
       text: '#829f94', grid: 'rgba(28, 55, 46, .38)', crosshair: 'rgba(109, 173, 154, .5)', labelBg: '#1a3b32', border: '#193229',
       up: '#35d6a4', down: '#ff7f8d', volumeUp: 'rgba(53,214,164,.36)', volumeDown: 'rgba(255,127,141,.34)',
-      colors: { ema20: '#f7c85a', ema50: '#7ec8f4', sma200: '#bc9cf7', boll: '#69d8ce', bollMid: 'rgba(105,216,206,.45)', vwap: '#ffa363', rsi: '#c991ff', macd: '#6b9ff8', signal: '#ffb36b' },
-      draws: { trend: '#66efd1', horizontal: '#f5c45b', rect: '#66efd1', fib: '#79c9f2', measure: '#f0d083' },
+      colors: { ema20: '#f7c85a', ema50: '#7ec8f4', ema200: '#f38fd0', sma200: '#bc9cf7', boll: '#69d8ce', bollMid: 'rgba(105,216,206,.45)', keltner: '#4dc6d9', keltnerMid: 'rgba(77,198,217,.38)', vwap: '#ffa363', rsi: '#c991ff', macd: '#6b9ff8', signal: '#ffb36b', stochK: '#f7c85a', stochD: '#7ec8f4', atr: '#ffad70' },
+      draws: { trend: '#66efd1', horizontal: '#f5c45b', vertical: '#f59bd1', ray: '#8bd7c0', rect: '#66efd1', fib: '#79c9f2', measure: '#f0d083', channel: '#a9a6f5', position: '#f7c85a' },
       fib: ['#7f9d93', '#73c9d3', '#76b9e8', '#a5a6f5', '#c997df', '#e5a0b2', '#d9b878'], fibLink: 'rgba(121,201,242,.28)', rectFill: 'rgba(102,239,209,.10)',
       rsiHigh: 'rgba(255,127,141,.34)', rsiLow: 'rgba(53,214,164,.32)', macdPos: 'rgba(53,214,164,.55)', macdNeg: 'rgba(255,127,141,.5)',
       measureUp: '#35d6a4', measureDown: '#ff7f8d', shapeLabelBg: '#1b3328', measureBg: '#10231d',
@@ -33,8 +38,8 @@
     light: {
       text: '#557468', grid: 'rgba(31, 87, 70, .12)', crosshair: 'rgba(15, 105, 86, .46)', labelBg: '#125c4d', border: '#c7dcd2',
       up: '#079476', down: '#cf4258', volumeUp: 'rgba(7,148,118,.31)', volumeDown: 'rgba(207,66,88,.28)',
-      colors: { ema20: '#a56800', ema50: '#1d6fa7', sma200: '#6a49a8', boll: '#008d87', bollMid: 'rgba(0,141,135,.42)', vwap: '#b85a11', rsi: '#7844aa', macd: '#2362b8', signal: '#a2510a' },
-      draws: { trend: '#087f6c', horizontal: '#9b6003', rect: '#087f6c', fib: '#1e6f9f', measure: '#8a5b06' },
+      colors: { ema20: '#a56800', ema50: '#1d6fa7', ema200: '#a63c8a', sma200: '#6a49a8', boll: '#008d87', bollMid: 'rgba(0,141,135,.42)', keltner: '#007b92', keltnerMid: 'rgba(0,123,146,.38)', vwap: '#b85a11', rsi: '#7844aa', macd: '#2362b8', signal: '#a2510a', stochK: '#9b6003', stochD: '#1d6fa7', atr: '#a65313' },
+      draws: { trend: '#087f6c', horizontal: '#9b6003', vertical: '#a63c8a', ray: '#087f6c', rect: '#087f6c', fib: '#1e6f9f', measure: '#8a5b06', channel: '#6650b5', position: '#9b6003' },
       fib: ['#5f7c72', '#137d8d', '#1d6fa7', '#6650b5', '#8f4aab', '#b24f68', '#946710'], fibLink: 'rgba(30,111,159,.38)', rectFill: 'rgba(8,127,108,.085)',
       rsiHigh: 'rgba(190,56,77,.45)', rsiLow: 'rgba(8,127,108,.42)', macdPos: 'rgba(7,148,118,.55)', macdNeg: 'rgba(195,62,82,.46)',
       measureUp: '#087f6c', measureDown: '#c33e52', shapeLabelBg: '#f8fcfa', measureBg: '#f8fcfa',
@@ -82,10 +87,12 @@
 
   function indicatorsFromStorage() {
     const saved = storageGet(IND_KEY);
-    if (Array.isArray(saved)) DB.indicators = new Set(saved.filter((name) => ['volume', 'ema20', 'ema50', 'sma200', 'bollinger', 'vwap', 'rsi', 'macd'].includes(name)));
+    if (Array.isArray(saved)) DB.indicators = new Set(saved.filter((name) => INDICATOR_NAMES.includes(name)));
+    const trades = storageGet(TRADES_KEY);
+    if (typeof trades === 'boolean') DB.showTrades = trades;
   }
-  function syncIndicatorInputs() { for (const input of document.querySelectorAll('[data-indicator]')) input.checked = DB.indicators.has(input.dataset.indicator); }
-  function loadDrawings() { const saved = storageGet(drawingKey()); DB.drawings = Array.isArray(saved) ? saved.filter((item) => item && DRAW_COLORS[item.type] && Array.isArray(item.points)) : []; }
+  function syncIndicatorInputs() { for (const input of document.querySelectorAll('[data-indicator]')) input.checked = DB.indicators.has(input.dataset.indicator); const trades = $id('chart-trade-markers'); if (trades) trades.checked = DB.showTrades; }
+  function loadDrawings() { const saved = storageGet(drawingKey()); DB.drawings = Array.isArray(saved) ? saved.filter((item) => item && DRAW_COLORS[item.type] && Array.isArray(item.points)) : []; DB.redo = []; }
   function saveDrawings() { storageSet(drawingKey(), DB.drawings); }
 
   function setMessage(message, error = false) {
@@ -164,6 +171,7 @@
     });
     DB.volume = chart.addSeries(L.HistogramSeries, { priceScaleId: 'volume', priceFormat: { type: 'volume' }, priceLineVisible: false, lastValueVisible: false });
     chart.priceScale('volume').applyOptions({ scaleMargins: { top: 0.82, bottom: 0 }, visible: false });
+    DB.markerPlugin = L.createSeriesMarkers(DB.candle, []);
 
     chart.subscribeCrosshairMove((param) => {
       if (!param || !param.time || !param.point) { updateReadout(DB.candles[DB.candles.length - 1]); return; }
@@ -173,7 +181,7 @@
     chart.timeScale().subscribeVisibleLogicalRangeChange((range) => {
       scheduleDraw();
       if (!range) return;
-      for (const key of ['rsi', 'macd']) {
+      for (const key of MINI_PANES) {
         const mini = DB.mini[key];
         if (mini && mini.chart) { try { mini.chart.timeScale().setVisibleLogicalRange(range); } catch (_) { /* mini chart aún sin datos */ } }
       }
@@ -186,7 +194,7 @@
     if (!DB.chart) return;
     const host = $id('price-chart');
     if (host.clientWidth && host.clientHeight) DB.chart.applyOptions({ width: host.clientWidth, height: host.clientHeight });
-    for (const key of ['rsi', 'macd']) {
+    for (const key of MINI_PANES) {
       const mini = DB.mini[key]; if (!mini || !mini.chart) continue;
       const h = $id(`${key}-chart`); if (h && h.clientWidth) mini.chart.applyOptions({ width: h.clientWidth, height: h.clientHeight });
     }
@@ -307,6 +315,34 @@
     }
     return out;
   }
+  function atrValues(candles, period = 14) {
+    const out = new Array(candles.length).fill(null); if (candles.length < period) return out;
+    const tr = candles.map((c, i) => i === 0 ? c.high - c.low : Math.max(c.high - c.low, Math.abs(c.high - candles[i - 1].close), Math.abs(c.low - candles[i - 1].close)));
+    let value = tr.slice(0, period).reduce((a, b) => a + b, 0) / period; out[period - 1] = value;
+    for (let i = period; i < candles.length; i += 1) { value = (value * (period - 1) + tr[i]) / period; out[i] = value; }
+    return out;
+  }
+  function keltner(candles, period = 20, mult = 2) {
+    const mid = ema(candles.map((c) => c.close), period), atr = atrValues(candles, period);
+    const upper = new Array(candles.length).fill(null), lower = new Array(candles.length).fill(null);
+    for (let i = 0; i < candles.length; i += 1) if (mid[i] !== null && atr[i] !== null) { upper[i] = mid[i] + mult * atr[i]; lower[i] = mid[i] - mult * atr[i]; }
+    return { upper, mid, lower };
+  }
+  function stochastic(candles, kPeriod = 14, dPeriod = 3) {
+    const n = candles.length, rawK = []; if (n < kPeriod + dPeriod * 2) return { k: new Array(n).fill(null), d: new Array(n).fill(null) };
+    for (let i = kPeriod - 1; i < n; i += 1) {
+      let hh = -Infinity, ll = Infinity;
+      for (let j = i - kPeriod + 1; j <= i; j += 1) { hh = Math.max(hh, candles[j].high); ll = Math.min(ll, candles[j].low); }
+      rawK.push(hh === ll ? 50 : (candles[i].close - ll) / (hh - ll) * 100);
+    }
+    const smoothK = sma(rawK, dPeriod), dCompact = sma(smoothK.filter((v) => v !== null), dPeriod);
+    const k = new Array(n).fill(null), d = new Array(n).fill(null); let q = 0;
+    for (let j = 0; j < smoothK.length; j += 1) {
+      const idx = kPeriod - 1 + j; if (smoothK[j] === null) continue;
+      k[idx] = smoothK[j]; if (dCompact[q] !== undefined && dCompact[q] !== null) d[idx] = dCompact[q]; q += 1;
+    }
+    return { k, d };
+  }
   function lineData(values) { return DB.candles.map((c, i) => values[i] === null || values[i] === undefined || !Number.isFinite(values[i]) ? { time: c.time } : { time: c.time, value: values[i] }); }
 
   function addOverlay(color, values, options = {}) {
@@ -331,9 +367,15 @@
     if (key === 'rsi') {
       series = chart.addSeries(L.LineSeries, { color: COLORS.rsi, lineWidth: 1.8, priceLineVisible: false, lastValueVisible: true, crosshairMarkerVisible: false });
       for (const level of [70, 30]) series.createPriceLine({ price: level, color: level === 70 ? P.rsiHigh : P.rsiLow, lineWidth: 1, lineStyle: L.LineStyle.Dashed, axisLabelVisible: false, title: '' });
-    } else {
+    } else if (key === 'macd') {
       series = chart.addSeries(L.HistogramSeries, { priceLineVisible: false, lastValueVisible: false, base: 0 });
       extra = [chart.addSeries(L.LineSeries, { color: COLORS.macd, lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false }), chart.addSeries(L.LineSeries, { color: COLORS.signal, lineWidth: 1.4, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false })];
+    } else if (key === 'stoch') {
+      series = chart.addSeries(L.LineSeries, { color: COLORS.stochK, lineWidth: 1.8, priceLineVisible: false, lastValueVisible: true, crosshairMarkerVisible: false });
+      extra = [chart.addSeries(L.LineSeries, { color: COLORS.stochD, lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false })];
+      for (const level of [80, 20]) series.createPriceLine({ price: level, color: level === 80 ? P.rsiHigh : P.rsiLow, lineWidth: 1, lineStyle: L.LineStyle.Dashed, axisLabelVisible: false, title: '' });
+    } else {
+      series = chart.addSeries(L.LineSeries, { color: COLORS.atr, lineWidth: 1.7, priceLineVisible: false, lastValueVisible: true, crosshairMarkerVisible: false });
     }
     chart.timeScale().applyOptions({ rightOffset: 0 });
     const mainRange = DB.chart.timeScale().getVisibleLogicalRange();
@@ -352,11 +394,16 @@
     DB.volume.setData(volumeData);
     if (on.has('ema20')) addOverlay(COLORS.ema20, ema(closes, 20), { lineWidth: 1.8 });
     if (on.has('ema50')) addOverlay(COLORS.ema50, ema(closes, 50), { lineWidth: 1.8 });
+    if (on.has('ema200')) addOverlay(COLORS.ema200, ema(closes, 200), { lineWidth: 1.7 });
     if (on.has('sma200')) addOverlay(COLORS.sma200, sma(closes, 200), { lineWidth: 1.6 });
     if (on.has('vwap')) addOverlay(COLORS.vwap, vwap(DB.candles), { lineWidth: 1.6, dashed: true });
     if (on.has('bollinger')) {
       const b = bollinger(closes, 20, 2);
       addOverlay(COLORS.boll, b.upper, { lineWidth: 1.2 }); addOverlay(COLORS.bollMid, b.mid, { lineWidth: 1, dashed: true }); addOverlay(COLORS.boll, b.lower, { lineWidth: 1.2 });
+    }
+    if (on.has('keltner')) {
+      const k = keltner(DB.candles, 20, 2);
+      addOverlay(COLORS.keltner, k.upper, { lineWidth: 1.2 }); addOverlay(COLORS.keltnerMid, k.mid, { lineWidth: 1, dashed: true }); addOverlay(COLORS.keltner, k.lower, { lineWidth: 1.2 });
     }
     const countEl = $id('indicator-count'); if (countEl) countEl.textContent = String(on.size);
     if (on.has('rsi')) {
@@ -371,6 +418,83 @@
       const lastLine = values.line[values.line.length - 1], lastSignal = values.signal[values.signal.length - 1];
       $id('macd-last').textContent = lastLine === null || lastSignal === null ? '—' : `MACD ${nf2.format(lastLine)} · Señal ${nf2.format(lastSignal)}`;
     } else destroyMini('macd');
+    if (on.has('stoch')) {
+      const mini = ensureMini('stoch'), values = stochastic(DB.candles, 14, 3);
+      mini.series.setData(lineData(values.k)); mini.extra[0].setData(lineData(values.d));
+      const lastK = values.k[values.k.length - 1], lastD = values.d[values.d.length - 1];
+      $id('stoch-last').textContent = lastK === null || lastD === null ? '—' : `%K ${nf2.format(lastK)} · %D ${nf2.format(lastD)}`;
+    } else destroyMini('stoch');
+    if (on.has('atr')) {
+      const mini = ensureMini('atr'), values = atrValues(DB.candles, 14);
+      mini.series.setData(lineData(values)); const last = values[values.length - 1]; $id('atr-last').textContent = last === null ? '—' : nfPrice(last);
+    } else destroyMini('atr');
+    renderTradeMarkers();
+  }
+
+  /* ------------------------------------------------ historial de operaciones en las velas */
+  function closedChartTrades() {
+    if (typeof state === 'undefined' || !state || !DB.symbol) return [];
+    const defs = [
+      { source: 'okxLive', venue: 'OKX Real', short: 'OKX REAL' }, { source: 'binanceLive', venue: 'Binance Real', short: 'BINANCE REAL' },
+      { source: 'okx', venue: 'OKX Demo', short: 'OKX DEMO' }, { source: 'testnet', venue: 'Binance BT', short: 'BINANCE BT' },
+    ];
+    const out = [];
+    for (const def of defs) {
+      const bucket = state[def.source], rows = bucket && Array.isArray(bucket.trades) ? bucket.trades : [];
+      for (let i = 0; i < rows.length; i += 1) {
+        const t = rows[i] || {}, ts = Number(t.entry_ts || 0); if (!(ts > 0) || chartPositionSymbol(t) !== DB.symbol) continue;
+        out.push({ ...def, trade: t, ts, key: `${def.source}:${t.id ?? i}:${ts}` });
+      }
+    }
+    return out.sort((a, b) => a.ts - b.ts);
+  }
+  function chartTradeIndex(tsMs) {
+    const entry = tsMs > 1e11 ? tsMs / 1000 : tsMs; let lo = 0, hi = DB.candles.length - 1, found = -1;
+    while (lo <= hi) { const mid = (lo + hi) >> 1; if (DB.candles[mid].time <= entry) { found = mid; lo = mid + 1; } else hi = mid - 1; }
+    return found >= 0 ? found : -1;
+  }
+  function updateChartHistoryUi() {
+    const jump = $id('btn-chart-jump'), note = $id('chart-history-note');
+    const mapped = DB.showTrades ? DB.historyTrades.length : 0, english = document.documentElement.lang === 'en';
+    if (jump) {
+      jump.hidden = !mapped;
+      if (mapped) {
+        $id('chart-jump-count').textContent = String(mapped);
+        jump.setAttribute('aria-label', english ? (mapped === 1 ? 'Go to the closed trade on the chart' : `Go to the ${mapped} closed trades on the chart`) : (mapped === 1 ? 'Ir a la operación cerrada en el gráfico' : `Ir a las ${mapped} operaciones cerradas en el gráfico`));
+      }
+    }
+    if (note) {
+      const unmapped = DB.showTrades ? DB.historyUnmapped : 0;
+      note.hidden = !unmapped;
+      note.textContent = unmapped ? (english
+        ? `${unmapped} historical ${unmapped === 1 ? 'trade is' : 'trades are'} outside the candle range loaded for ${DB.timeframe}. Try a higher timeframe to ${unmapped === 1 ? 'see it' : 'see them'} on the chart.`
+        : `${unmapped} ${unmapped === 1 ? 'operación histórica queda' : 'operaciones históricas quedan'} fuera del rango de velas cargado para ${DB.timeframe}. Prueba una temporalidad mayor para verla${unmapped === 1 ? '' : 's'} en el gráfico.`) : '';
+    }
+  }
+  function focusLatestTrade(item) {
+    if (!DB.chart || !item || !DB.candles.length) return;
+    const last = DB.candles.length - 1, span = Math.min(last + 1, window.innerWidth < 700 ? 42 : 78);
+    let start = Math.max(0, Math.min(item.index - Math.floor(span * 0.3), last - span + 1));
+    DB.chart.timeScale().setVisibleLogicalRange({ from: start - 0.5, to: Math.min(last + 5, start + span) + 0.5 });
+  }
+  function renderTradeMarkers() {
+    if (!DB.markerPlugin || !DB.candles.length) return;
+    const all = closedChartTrades(), mapped = [], markers = [], english = document.documentElement.lang === 'en';
+    if (DB.showTrades) for (const item of all) {
+      const index = chartTradeIndex(item.ts); if (index < 0) continue;
+      const t = item.trade, side = Number(t.side) > 0 ? 1 : -1, r = Number(t.r_multiple);
+      mapped.push({ ...item, index, time: DB.candles[index].time });
+      markers.push({
+        time: DB.candles[index].time, position: side > 0 ? 'belowBar' : 'aboveBar', shape: side > 0 ? 'arrowUp' : 'arrowDown',
+        color: side > 0 ? palette().up : palette().down, size: 2,
+        text: `${item.short} · ${side > 0 ? (english ? 'LONG' : 'LARGO') : (english ? 'SHORT' : 'CORTO')}${Number.isFinite(r) ? ` · ${r > 0 ? '+' : ''}${nf2.format(r)}R` : ''}`,
+      });
+    }
+    DB.historyTrades = mapped; DB.historyUnmapped = all.length - mapped.length; DB.markerPlugin.setMarkers(markers); updateChartHistoryUi();
+    if (DB.showTrades && mapped.length && !DB.tradeFocusDone) {
+      DB.tradeFocusDone = true;
+      if (!activeChartPositions().length) focusLatestTrade(mapped[mapped.length - 1]);
+    }
   }
 
   /* ------------------------------------------------ dibujos en el gráfico */
@@ -394,18 +518,38 @@
     return { logical: Number(logical), price: Number(price) };
   }
   function svgLine(x1, y1, x2, y2, color, extra = '') { return `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${color}" stroke-width="1.5" ${extra}/>`; }
-  function drawShape(type, points, preview = false) {
+  function drawShape(type, points, preview = false, meta = {}) {
     const pts = points.map(toXY); if (pts.some((p) => !p)) return '';
     const P = palette();
-    const svg = $id('drawing-layer'), width = svg.clientWidth || 700, dash = preview ? 'stroke-dasharray="5 4"' : '';
-    const color = DRAW_COLORS[type];
+    const svg = $id('drawing-layer'), width = svg.clientWidth || 700, height = svg.clientHeight || 450, dash = preview ? 'stroke-dasharray="5 4"' : '';
+    const color = DRAW_COLORS[type] || DRAW_COLORS.trend;
     if (type === 'horizontal') {
       const y = pts[0].y;
       return `${svgLine(0, y, width, y, color, dash)}<rect x="${width - 82}" y="${y - 19}" width="74" height="17" rx="4" fill="${P.shapeLabelBg}" opacity=".94"/><text x="${width - 14}" y="${y - 7}" text-anchor="end" fill="${color}">${nfPrice(points[0].price)}</text>`;
     }
+    if (type === 'vertical') {
+      const x = pts[0].x, idx = Math.max(0, Math.min(DB.candles.length - 1, Math.round(points[0].logical))), c = DB.candles[idx];
+      const stamp = c ? new Date(c.time * 1000).toLocaleString('es-VE', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false }) : '';
+      const lx = Math.max(4, Math.min(width - 116, x + 4));
+      return `${svgLine(x, 0, x, height, color, dash)}<rect x="${lx.toFixed(1)}" y="5" width="112" height="18" rx="4" fill="${P.shapeLabelBg}" opacity=".94"/><text x="${(lx + 6).toFixed(1)}" y="18" fill="${color}">${stamp}</text>`;
+    }
     if (type === 'trend') {
       const [a, b] = pts;
       return `${svgLine(a.x, a.y, b.x, b.y, color, `stroke-width="1.8" ${dash}`)}<circle cx="${a.x.toFixed(1)}" cy="${a.y.toFixed(1)}" r="2.8" fill="${color}"/><circle cx="${b.x.toFixed(1)}" cy="${b.y.toFixed(1)}" r="2.8" fill="${color}"/>`;
+    }
+    if (type === 'ray') {
+      const [a, b] = pts, dx = b.x - a.x, dy = b.y - a.y; if (Math.abs(dx) < 0.01 && Math.abs(dy) < 0.01) return '';
+      let t = Number.POSITIVE_INFINITY;
+      if (dx > 0) t = Math.min(t, (width - a.x) / dx); else if (dx < 0) t = Math.min(t, (0 - a.x) / dx);
+      if (dy > 0) t = Math.min(t, (height - a.y) / dy); else if (dy < 0) t = Math.min(t, (0 - a.y) / dy);
+      if (!Number.isFinite(t) || t <= 0) return '';
+      const ex = a.x + dx * t, ey = a.y + dy * t;
+      return `${svgLine(a.x, a.y, ex, ey, color, `stroke-width="1.7" ${dash}`)}<circle cx="${a.x.toFixed(1)}" cy="${a.y.toFixed(1)}" r="2.8" fill="${color}"/><circle cx="${ex.toFixed(1)}" cy="${ey.toFixed(1)}" r="2.2" fill="${color}"/>`;
+    }
+    if (type === 'channel') {
+      const [a, b, c] = pts; if (!c) return '';
+      const dx = b.x - a.x, dy = b.y - a.y, d = { x: c.x + dx, y: c.y + dy };
+      return `<polygon points="${a.x.toFixed(1)},${a.y.toFixed(1)} ${b.x.toFixed(1)},${b.y.toFixed(1)} ${d.x.toFixed(1)},${d.y.toFixed(1)} ${c.x.toFixed(1)},${c.y.toFixed(1)}" fill="${P.rectFill}" stroke="none"/><path d="M ${a.x.toFixed(1)} ${a.y.toFixed(1)} L ${b.x.toFixed(1)} ${b.y.toFixed(1)} M ${c.x.toFixed(1)} ${c.y.toFixed(1)} L ${d.x.toFixed(1)} ${d.y.toFixed(1)}" fill="none" stroke="${color}" stroke-width="1.45" ${dash}/><path d="M ${a.x.toFixed(1)} ${a.y.toFixed(1)} L ${c.x.toFixed(1)} ${c.y.toFixed(1)}" fill="none" stroke="${color}" stroke-width="1" stroke-dasharray="2 4" opacity=".5"/>` + [a, b, c, d].map((p) => `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="2.5" fill="${color}"/>`).join('');
     }
     if (type === 'rect') {
       const [a, b] = pts, x = Math.min(a.x, b.x), y = Math.min(a.y, b.y), w = Math.abs(b.x - a.x), h = Math.abs(b.y - a.y);
@@ -425,6 +569,28 @@
       const tone = delta >= 0 ? P.measureUp : P.measureDown, label = `${delta >= 0 ? '+' : ''}${nf2.format(delta)} % · ${Math.abs(bars)} velas`;
       const cx = Math.max(86, Math.min(width - 86, (a.x + b.x) / 2));
       return `${svgLine(a.x, a.y, b.x, b.y, color, `stroke-width="1.6" ${dash}`)}<circle cx="${a.x.toFixed(1)}" cy="${a.y.toFixed(1)}" r="2.8" fill="${color}"/><circle cx="${b.x.toFixed(1)}" cy="${b.y.toFixed(1)}" r="2.8" fill="${color}"/><rect x="${(cx - 76).toFixed(1)}" y="${((a.y + b.y) / 2 - 22).toFixed(1)}" width="152" height="19" rx="5" fill="${P.measureBg}" stroke="${tone}" stroke-opacity=".45"/><text x="${cx.toFixed(1)}" y="${((a.y + b.y) / 2 - 8).toFixed(1)}" text-anchor="middle" fill="${tone}">${label}</text>`;
+    }
+    if (type === 'position') {
+      const [a, b] = pts, entry = Number(points[0].price), stop = Number(points[1].price), rr = Math.max(0.1, Number(meta.rr) || 2);
+      if (!(entry > 0) || !(stop > 0) || Math.abs(entry - stop) < 1e-12) return '';
+      const side = stop < entry ? 1 : -1, risk = Math.abs(entry - stop), target = entry + side * risk * rr;
+      const ty = DB.candle.priceToCoordinate(target); if (ty === null || !Number.isFinite(ty)) return '';
+      const ey = a.y, sy = b.y, left = Math.max(2, Math.min(a.x, width - 132)), right = Math.max(left + 80, width - 4);
+      const riskTop = Math.min(ey, sy), riskH = Math.max(1, Math.abs(ey - sy)), rewardTop = Math.min(ey, ty), rewardH = Math.max(1, Math.abs(ey - ty));
+      let out = `<rect x="${left.toFixed(1)}" y="${riskTop.toFixed(1)}" width="${(right - left).toFixed(1)}" height="${riskH.toFixed(1)}" rx="2" fill="${P.measureDown}" opacity=".085"/><rect x="${left.toFixed(1)}" y="${rewardTop.toFixed(1)}" width="${(right - left).toFixed(1)}" height="${rewardH.toFixed(1)}" rx="2" fill="${P.measureUp}" opacity=".07"/>`;
+      out += svgLine(left, ey, right, ey, color, `stroke-width="1.45" ${dash}`) + svgLine(left, sy, right, sy, P.measureDown, `stroke-width="1.2" stroke-dasharray="5 4" ${dash}`) + svgLine(left, ty, right, ty, P.measureUp, `stroke-width="1.2" stroke-dasharray="5 4" ${dash}`);
+      out += `<circle cx="${left.toFixed(1)}" cy="${ey.toFixed(1)}" r="3.4" fill="${color}" stroke="${P.measureBg}" stroke-width="1.3"/>`;
+      const labelW = Math.min(202, Math.max(164, width * 0.34)), labelX = Math.max(4, width - labelW - 4);
+      const labels = [
+        { y: ey, color, text: `${side > 0 ? 'LARGO' : 'CORTO'} · ENT ${nfPrice(entry)}` },
+        { y: sy, color: P.measureDown, text: `SL ${nfPrice(stop)}` },
+        { y: ty, color: P.measureUp, text: `TP ${nfPrice(target)} · R:B 1:${rr}` },
+      ].sort((a1, b1) => a1.y - b1.y);
+      const tops = labels.map((l) => Math.max(2, Math.min(height - 20, l.y - 22)));
+      for (let i = 1; i < tops.length; i += 1) if (tops[i] < tops[i - 1] + 20) tops[i] = tops[i - 1] + 20;
+      const maxTop = Math.max(2, height - 20); if (tops[tops.length - 1] > maxTop) { tops[tops.length - 1] = maxTop; for (let i = tops.length - 2; i >= 0; i -= 1) if (tops[i] > tops[i + 1] - 20) tops[i] = tops[i + 1] - 20; }
+      labels.forEach((l, i) => { const top = Math.max(1, tops[i]); out += `<rect x="${labelX.toFixed(1)}" y="${top.toFixed(1)}" width="${labelW.toFixed(1)}" height="18" rx="4" fill="${P.measureBg}" opacity=".94" stroke="${l.color}" stroke-opacity=".42"/><text x="${(width - 11).toFixed(1)}" y="${(top + 12.1).toFixed(1)}" text-anchor="end" fill="${l.color}">${l.text}</text>`; });
+      return out;
     }
     return '';
   }
@@ -508,27 +674,36 @@
     if (!DB.initialized) return;
     const positions = activeChartPositions();
     const signature = JSON.stringify(positions.map((x) => [x.source, x.pos.entry_price, x.pos.stop_price, x.pos.take_price, x.pos.signal_time || x.pos.opened_at]));
-    if (signature === DB.positionSig) return;
-    const hadPosition = !!DB.positionSig && DB.positionSig !== '[]';
-    DB.positionSig = signature; DB.pendingPositionFocus = positions.length > 0; updatePositionBanner(positions); scheduleDraw();
-    if (hadPosition || positions.length) refresh(true);
+    if (signature !== DB.positionSig) {
+      const hadPosition = !!DB.positionSig && DB.positionSig !== '[]';
+      DB.positionSig = signature; DB.pendingPositionFocus = positions.length > 0; updatePositionBanner(positions); scheduleDraw();
+      if (hadPosition || positions.length) refresh(true);
+    }
+    const trades = closedChartTrades(), tradeSig = JSON.stringify(trades.map((x) => [x.key, x.trade.r_multiple, x.trade.side]));
+    if (tradeSig !== DB.tradeInputSig) { DB.tradeInputSig = tradeSig; renderTradeMarkers(); }
   }
   function redrawDrawings() {
     const svg = $id('drawing-layer'); if (!svg || !DB.chart || !DB.candle) return;
     let html = '';
-    for (const drawing of DB.drawings) html += drawShape(drawing.type, drawing.points, false);
-    if (DB.tool === 'horizontal' && DB.pointer) html += drawShape('horizontal', [DB.pointer], true);
-    if (DB.pending && DB.pointer && ['trend', 'rect', 'fib', 'measure'].includes(DB.tool)) html += drawShape(DB.tool, [DB.pending, DB.pointer], true);
+    for (const drawing of DB.drawings) html += drawShape(drawing.type, drawing.points, false, drawing);
+    if (DB.pointer && ['horizontal', 'vertical'].includes(DB.tool)) html += drawShape(DB.tool, [DB.pointer], true);
+    if (DB.pending.length && DB.pointer) {
+      if (DB.tool === 'channel') {
+        if (DB.pending.length === 1) html += drawShape('trend', [DB.pending[0], DB.pointer], true);
+        else html += drawShape('channel', [DB.pending[0], DB.pending[1], DB.pointer], true);
+      } else if (TOOL_POINTS[DB.tool] === 2) html += drawShape(DB.tool, [DB.pending[0], DB.pointer], true, { rr: Number($id('chart-rr-select')?.value || 2) });
+    }
     let positionHtml = '';
     for (const item of activeChartPositions()) positionHtml += drawPositionOverlay(item);
     svg.innerHTML = positionHtml + html;
   }
 
   function setTool(tool) {
-    if (!['cursor', 'trend', 'horizontal', 'rect', 'fib', 'measure'].includes(tool)) tool = 'cursor';
-    DB.tool = tool; DB.pending = null; DB.pointer = null;
+    if (!Object.prototype.hasOwnProperty.call(TOOL_POINTS, tool)) tool = 'cursor';
+    DB.tool = tool; DB.pending = []; DB.pointer = null;
     for (const button of document.querySelectorAll('[data-chart-tool]')) button.classList.toggle('active', button.dataset.chartTool === tool);
     $id('drawing-layer').classList.toggle('active', tool !== 'cursor');
+    $id('chart-rr-control').classList.toggle('active', tool === 'position');
     if (DB.chart) {
       const free = tool === 'cursor';
       DB.chart.applyOptions({
@@ -539,11 +714,50 @@
     redrawDrawings();
   }
 
+  function addDrawing(type, points, meta = {}) {
+    DB.drawings.push({ id: `${Date.now()}-${Math.random()}`, type, points: points.map((p) => ({ ...p })), ...meta });
+    DB.redo = []; saveDrawings(); redrawDrawings();
+  }
+  function undoDrawing() {
+    if (!DB.drawings.length) { toast('No hay dibujos que deshacer.', 'info'); return; }
+    DB.redo.push(DB.drawings.pop()); saveDrawings(); redrawDrawings();
+  }
+  function redoDrawing() {
+    if (!DB.redo.length) { toast('No hay dibujos que rehacer.', 'info'); return; }
+    DB.drawings.push(DB.redo.pop()); saveDrawings(); redrawDrawings();
+  }
+  function recenterChart() {
+    if (!DB.chart) return; DB.chart.timeScale().fitContent(); DB.chart.timeScale().scrollToRealTime(); DB.tradeFocusDone = true; scheduleDraw();
+  }
+  function toggleChartFullscreen() {
+    const panel = document.querySelector('.chart-panel'); if (!panel) return;
+    const open = !panel.classList.contains('is-expanded');
+    // Sacar el panel de la vista animada mientras está en pantalla completa evita que
+    // el transform de la animación de entrada altere su posición fija (y lo recorta).
+    if (open) {
+      const marker = document.createComment('chart-panel-original-position');
+      panel.parentNode.insertBefore(marker, panel); document.body.appendChild(panel);
+      DB.chartHome = { parent: marker.parentNode, marker };
+    } else if (DB.chartHome) {
+      DB.chartHome.parent.insertBefore(panel, DB.chartHome.marker); DB.chartHome.marker.remove(); DB.chartHome = null;
+    }
+    panel.classList.toggle('is-expanded', open); document.body.classList.toggle('chart-expanded', open);
+    const button = $id('btn-chart-fullscreen'); button.setAttribute('aria-pressed', String(open));
+    button.textContent = open ? '⤢ Salir de pantalla completa' : '⛶ Pantalla completa';
+    window.setTimeout(resizeCharts, 60); window.setTimeout(resizeCharts, 240);
+  }
+
   function bindChartEvents() {
     const svg = $id('drawing-layer');
     $id('chart-symbol').addEventListener('change', (event) => switchMarket(event.target.value, DB.timeframe));
     for (const button of document.querySelectorAll('[data-chart-tf]')) button.addEventListener('click', () => switchMarket(DB.symbol, button.dataset.chartTf));
     for (const button of document.querySelectorAll('[data-chart-tool]')) button.addEventListener('click', () => setTool(button.dataset.chartTool));
+    $id('btn-chart-fit').addEventListener('click', recenterChart);
+    $id('btn-chart-fullscreen').addEventListener('click', toggleChartFullscreen);
+    $id('btn-chart-jump').addEventListener('click', () => {
+      if (DB.historyTrades.length) focusLatestTrade(DB.historyTrades[DB.historyTrades.length - 1]);
+      else toast('No hay una operación cerrada dentro del rango cargado.', 'info');
+    });
     $id('btn-indicators').addEventListener('click', (event) => {
       event.stopPropagation(); const menu = $id('indicator-menu'); const show = menu.hidden; menu.hidden = !show; $id('btn-indicators').setAttribute('aria-expanded', String(show));
     });
@@ -555,45 +769,63 @@
       if (input.checked) DB.indicators.add(input.dataset.indicator); else DB.indicators.delete(input.dataset.indicator);
       storageSet(IND_KEY, [...DB.indicators]); renderIndicators(); scheduleDraw();
     });
+    $id('chart-trade-markers').addEventListener('change', (event) => {
+      DB.showTrades = event.target.checked; storageSet(TRADES_KEY, DB.showTrades);
+      if (DB.showTrades) DB.tradeFocusDone = false;
+      renderTradeMarkers(); scheduleDraw();
+    });
+    $id('chart-rr-select').addEventListener('change', () => { if (DB.tool === 'position') scheduleDraw(); });
     svg.addEventListener('pointerdown', (event) => {
-      if (DB.tool === 'cursor' || event.button !== 0) return;
+      const required = TOOL_POINTS[DB.tool] || 0; if (!required || event.button !== 0) return;
       const point = pointFromEvent(event); if (!point) return;
-      event.preventDefault(); DB.pointer = point;
-      if (DB.tool === 'horizontal') { DB.drawings.push({ id: `${Date.now()}-${Math.random()}`, type: 'horizontal', points: [point] }); saveDrawings(); redrawDrawings(); return; }
-      if (!DB.pending) { DB.pending = point; redrawDrawings(); return; }
-      DB.drawings.push({ id: `${Date.now()}-${Math.random()}`, type: DB.tool, points: [DB.pending, point] }); DB.pending = null; saveDrawings(); redrawDrawings();
+      event.preventDefault(); DB.pointer = point; DB.pending.push(point);
+      if (DB.pending.length < required) { redrawDrawings(); return; }
+      if (DB.tool === 'position' && Math.abs(DB.pending[0].price - DB.pending[1].price) < 1e-12) { DB.pending = []; redrawDrawings(); toast('La entrada y el Stop Loss deben estar en precios distintos.', 'warning'); return; }
+      addDrawing(DB.tool, DB.pending.slice(), DB.tool === 'position' ? { rr: Number($id('chart-rr-select').value || 2) } : {});
+      DB.pending = []; DB.pointer = null; redrawDrawings();
     });
     svg.addEventListener('pointermove', (event) => {
       if (DB.tool === 'cursor') return;
       const point = pointFromEvent(event); if (!point) return;
-      DB.pointer = point; if (DB.pending || DB.tool === 'horizontal') redrawDrawings();
+      DB.pointer = point; if (DB.pending.length || ['horizontal', 'vertical'].includes(DB.tool)) redrawDrawings();
     });
-    svg.addEventListener('pointerleave', () => { DB.pointer = null; if (DB.pending || DB.tool === 'horizontal') redrawDrawings(); });
-    document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && DB.tool !== 'cursor') { setTool('cursor'); toast('Herramienta cancelada. Modo cursor.', 'info'); } });
-    $id('btn-draw-undo').addEventListener('click', () => {
-      if (!DB.drawings.length) { toast('No hay dibujos que deshacer.', 'info'); return; }
-      DB.drawings.pop(); saveDrawings(); redrawDrawings();
+    svg.addEventListener('pointerleave', () => { DB.pointer = null; if (DB.pending.length || ['horizontal', 'vertical'].includes(DB.tool)) redrawDrawings(); });
+    svg.addEventListener('pointercancel', () => { DB.pointer = null; redrawDrawings(); });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') {
+        if ($id('indicator-menu') && !$id('indicator-menu').hidden) { $id('indicator-menu').hidden = true; $id('btn-indicators').setAttribute('aria-expanded', 'false'); }
+        const panel = document.querySelector('.chart-panel');
+        if (panel && panel.classList.contains('is-expanded')) { toggleChartFullscreen(); return; }
+        if (DB.tool !== 'cursor') { setTool('cursor'); toast('Herramienta cancelada. Modo cursor.', 'info'); }
+        return;
+      }
+      const typing = event.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(event.target.tagName);
+      if (typing || !(event.ctrlKey || event.metaKey) || event.altKey) return;
+      if (event.key.toLowerCase() === 'z') { event.preventDefault(); if (event.shiftKey) redoDrawing(); else undoDrawing(); }
+      else if (event.key.toLowerCase() === 'y') { event.preventDefault(); redoDrawing(); }
     });
+    $id('btn-draw-undo').addEventListener('click', undoDrawing);
+    $id('btn-draw-redo').addEventListener('click', redoDrawing);
     $id('btn-draw-clear').addEventListener('click', async () => {
       if (!DB.drawings.length) { toast('No hay dibujos en este gráfico.', 'info'); return; }
       let ok = true;
       if (typeof askConfirm === 'function') { const result = await askConfirm({ title: '¿Borrar todos los dibujos?', message: `Se eliminarán los ${DB.drawings.length} dibujos guardados para ${DB.symbol} en ${DB.timeframe}. No afecta a tus operaciones ni parámetros.`, confirmLabel: 'Borrar dibujos', eyebrow: 'DIBUJOS DEL GRÁFICO' }); ok = !!result; }
       if (!ok) return;
-      DB.drawings = []; DB.pending = null; saveDrawings(); redrawDrawings(); toast('Dibujos eliminados.', 'info');
+      DB.drawings = []; DB.redo = []; DB.pending = []; saveDrawings(); redrawDrawings(); toast('Dibujos eliminados.', 'info');
     });
   }
 
   async function switchMarket(symbol, timeframe) {
     if (symbol === DB.symbol && timeframe === DB.timeframe) return;
-    DB.symbol = symbol; DB.timeframe = timeframe; DB.seq += 1; DB.pending = null; DB.pointer = null; DB.hasData = false;
+    DB.symbol = symbol; DB.timeframe = timeframe; DB.seq += 1; DB.pending = []; DB.pointer = null; DB.hasData = false; DB.tradeFocusDone = false; DB.tradeSig = null;
     storageSet(PREF_KEY, { symbol, timeframe });
     const select = $id('chart-symbol'); if (select.value !== symbol) select.value = symbol;
     for (const button of document.querySelectorAll('[data-chart-tf]')) button.classList.toggle('active', button.dataset.chartTf === timeframe);
     $id('chart-title-symbol').textContent = symbol; $id('chart-legend-symbol').textContent = `${symbol} · ${timeframe}`;
     $id('chart-live-price').textContent = '—'; setTool('cursor'); loadDrawings();
     DB.overlays.forEach((series) => { try { DB.chart.removeSeries(series); } catch (_) { /* nada */ } }); DB.overlays = [];
-    DB.candles = []; DB.candle.setData([]); DB.volume.setData([]);
-    destroyMini('rsi'); destroyMini('macd');
+    DB.candles = []; DB.candle.setData([]); DB.volume.setData([]); DB.markerPlugin.setMarkers([]); DB.historyTrades = []; DB.historyUnmapped = 0; updateChartHistoryUi();
+    for (const key of MINI_PANES) destroyMini(key);
     for (const key of ['chart-o', 'chart-h', 'chart-l', 'chart-c', 'chart-change', 'chart-v']) $id(key).textContent = '—';
     setMessage(`Cargando ${symbol} · ${timeframe}…`); redrawDrawings();
     await refresh(true);
@@ -616,7 +848,7 @@
     });
     DB.candle.applyOptions({ upColor: P.up, downColor: P.down, wickUpColor: P.up, wickDownColor: P.down });
     // Los mini paneles se recrean para aplicar su texto, ejes y líneas de color.
-    destroyMini('rsi'); destroyMini('macd');
+    for (const key of MINI_PANES) destroyMini(key);
     renderIndicators();
     scheduleDraw();
   }

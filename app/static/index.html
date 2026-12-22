@@ -9,17 +9,18 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" id="favicon" type="image/png" href="/brand/favicon-light.png">
   <link rel="apple-touch-icon" href="/icons/icon-180.png">
-  <script src="/theme-init.js?v=0.15.2"></script>
-  <script src="/locale-init.js?v=0.15.2"></script>
-  <link rel="stylesheet" href="/styles.css?v=0.15.2">
-  <link rel="stylesheet" href="/theme.css?v=0.15.2">
-  <link rel="stylesheet" href="/testnet.css?v=0.15.2">
-  <link rel="stylesheet" href="/account.css?v=0.15.2">
+  <script src="/theme-init.js?v=0.16.0"></script>
+  <script src="/locale-init.js?v=0.16.0"></script>
+  <link rel="stylesheet" href="/styles.css?v=0.16.0">
+  <link rel="stylesheet" href="/theme.css?v=0.16.0">
+  <link rel="stylesheet" href="/testnet.css?v=0.16.0">
+  <link rel="stylesheet" href="/account.css?v=0.16.0">
+  <link rel="stylesheet" href="/chart-studio.css?v=0.16.0">
   <script src="/vendor/lightweight-charts.js" defer></script>
-  <script src="/chart.js?v=0.15.2" defer></script>
-  <script src="/i18n-en.js?v=0.15.2" defer></script>
-  <script src="/i18n.js?v=0.15.2" defer></script>
-  <script src="/app.js?v=0.15.2" defer></script>
+  <script src="/chart.js?v=0.16.0" defer></script>
+  <script src="/i18n-en.js?v=0.16.0" defer></script>
+  <script src="/i18n.js?v=0.16.0" defer></script>
+  <script src="/app.js?v=0.16.0" defer></script>
 </head>
 <body>
   <div id="boot-screen" class="boot-screen" role="status" aria-live="polite">
@@ -155,7 +156,7 @@
         <button id="btn-install" class="text-btn accent" type="button" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M8 11l4 4 4-4M5 19h14"/></svg> Instalar como app</button>
         <button id="btn-account" class="account-link" type="button" aria-haspopup="dialog" aria-controls="access-dialog" title="Abrir mi cuenta y la administración de usuarios"><span class="account-avatar" id="sidebar-avatar" aria-hidden="true">A</span><span class="account-details"><strong id="sidebar-username">—</strong><small id="btn-account-label">Cuenta y seguridad</small></span><svg class="account-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
         <button id="btn-logout" class="text-btn" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"/></svg> Cerrar sesión</button>
-        <span class="version-line" id="sidebar-version">DesDiBot · v0.15.2</span>
+        <span class="version-line" id="sidebar-version">DesDiBot · v0.16.0</span>
       </div>
     </aside>
 
@@ -315,33 +316,51 @@
                 <div class="chart-tf-group" role="group" aria-label="Temporalidad del gráfico">
                   <button type="button" data-chart-tf="1m">1m</button><button type="button" data-chart-tf="5m">5m</button><button type="button" data-chart-tf="15m" class="active">15m</button><button type="button" data-chart-tf="1h">1h</button><button type="button" data-chart-tf="4h">4h</button><button type="button" data-chart-tf="1d">1d</button>
                 </div>
+                <button type="button" id="btn-chart-fit" class="chart-mini-action" title="Recentrar el gráfico en las últimas velas">⌖ Recentrar</button>
+                <button type="button" id="btn-chart-jump" class="chart-mini-action chart-jump-btn" title="Centrar en la última operación cerrada" hidden>◎ Historial <b id="chart-jump-count">0</b></button>
+                <button type="button" id="btn-chart-fullscreen" class="chart-mini-action" aria-pressed="false" title="Ampliar el gráfico a pantalla completa">⛶ Pantalla completa</button>
               </div>
             </header>
             <div class="chart-toolbar">
               <div class="chart-tools" role="toolbar" aria-label="Herramientas de dibujo">
-                <button type="button" data-chart-tool="cursor" class="active" title="Cursor: mover y hacer zoom"><span class="tool-glyph" aria-hidden="true">↖</span>Cursor</button>
+                <button type="button" data-chart-tool="cursor" class="active" title="Cursor: mover, desplazar y ampliar el gráfico"><span class="tool-glyph" aria-hidden="true">↖</span>Cursor</button>
                 <button type="button" data-chart-tool="trend" title="Línea de tendencia: haz clic en dos puntos"><span class="tool-glyph" aria-hidden="true">╱</span>Tendencia</button>
+                <button type="button" data-chart-tool="channel" title="Canal paralelo: marca la base con dos puntos y la paralela con el tercero"><span class="tool-glyph" aria-hidden="true">▱</span>Canal</button>
+                <button type="button" data-chart-tool="ray" title="Rayo: marca el origen y la dirección; se prolonga hasta el borde"><span class="tool-glyph" aria-hidden="true">↗</span>Rayo</button>
                 <button type="button" data-chart-tool="horizontal" title="Línea horizontal de precio: haz clic en el nivel"><span class="tool-glyph" aria-hidden="true">━</span>Horizontal</button>
+                <button type="button" data-chart-tool="vertical" title="Línea vertical de tiempo: marca una sesión o evento"><span class="tool-glyph" aria-hidden="true">│</span>Vertical</button>
                 <button type="button" data-chart-tool="rect" title="Zona rectangular: haz clic en dos esquinas"><span class="tool-glyph" aria-hidden="true">▭</span>Zona</button>
                 <button type="button" data-chart-tool="fib" title="Retroceso de Fibonacci: haz clic en dos puntos"><span class="tool-glyph" aria-hidden="true">φ</span>Fibonacci</button>
                 <button type="button" data-chart-tool="measure" title="Medir movimiento entre dos puntos"><span class="tool-glyph" aria-hidden="true">↔</span>Medir</button>
+                <button type="button" data-chart-tool="position" title="Riesgo/Beneficio: clic en la entrada y después en el Stop Loss; el Take Profit se proyecta con la relación R:B elegida"><span class="tool-glyph" aria-hidden="true">⚖</span>Riesgo/Beneficio</button>
               </div>
               <div class="chart-tool-right">
+                <label class="chart-rr-control" id="chart-rr-control" title="Relación riesgo:beneficio para la herramienta Riesgo/Beneficio"><span>R:B</span><select id="chart-rr-select" aria-label="Relación riesgo beneficio"><option value="1">1:1</option><option value="1.5">1:1,5</option><option value="2" selected>1:2</option><option value="3">1:3</option><option value="4">1:4</option></select></label>
                 <div class="indicator-wrap">
                   <button type="button" id="btn-indicators" class="chart-action-btn" aria-haspopup="true" aria-expanded="false"><span class="function-mark">ƒ</span> Indicadores <span class="indicator-count" id="indicator-count">3</span></button>
                   <div id="indicator-menu" class="indicator-menu" hidden aria-label="Indicadores del gráfico">
-                    <strong>Indicadores técnicos</strong>
-                    <label><input type="checkbox" data-indicator="volume" checked><i class="ind-swatch sw-volume"></i>Volumen</label>
+                    <strong>Estudio técnico</strong>
+                    <span class="indicator-group">Tendencia y medias</span>
                     <label><input type="checkbox" data-indicator="ema20" checked><i class="ind-swatch sw-ema20"></i>EMA 20</label>
                     <label><input type="checkbox" data-indicator="ema50" checked><i class="ind-swatch sw-ema50"></i>EMA 50</label>
+                    <label><input type="checkbox" data-indicator="ema200"><i class="ind-swatch sw-ema200"></i>EMA 200</label>
                     <label><input type="checkbox" data-indicator="sma200"><i class="ind-swatch sw-sma200"></i>SMA 200</label>
+                    <span class="indicator-group">Volatilidad y canales</span>
                     <label><input type="checkbox" data-indicator="bollinger"><i class="ind-swatch sw-boll"></i>Bandas de Bollinger (20, 2)</label>
+                    <label><input type="checkbox" data-indicator="keltner"><i class="ind-swatch sw-keltner"></i>Keltner (20, 2 · ATR)</label>
+                    <label><input type="checkbox" data-indicator="atr"><i class="ind-swatch sw-atr"></i>ATR (14) · panel inferior</label>
+                    <span class="indicator-group">Precio, volumen e impulso</span>
+                    <label><input type="checkbox" data-indicator="volume" checked><i class="ind-swatch sw-volume"></i>Volumen</label>
                     <label><input type="checkbox" data-indicator="vwap"><i class="ind-swatch sw-vwap"></i>VWAP diario</label>
                     <label><input type="checkbox" data-indicator="rsi"><i class="ind-swatch sw-rsi"></i>RSI (14) · panel inferior</label>
                     <label><input type="checkbox" data-indicator="macd"><i class="ind-swatch sw-macd"></i>MACD (12, 26, 9) · panel inferior</label>
+                    <label><input type="checkbox" data-indicator="stoch"><i class="ind-swatch sw-stoch"></i>Estocástico (14, 3, 3) · panel inferior</label>
+                    <span class="indicator-group">Operaciones en el gráfico</span>
+                    <label class="indicator-trades"><input type="checkbox" id="chart-trade-markers" checked><i class="ind-swatch sw-trades"></i><span>Entradas históricas <small>Marca cada vela de entrada con su resultado R.</small></span></label>
                   </div>
                 </div>
                 <button type="button" id="btn-draw-undo" class="chart-action-btn" title="Deshacer el último dibujo">↶ Deshacer</button>
+                <button type="button" id="btn-draw-redo" class="chart-action-btn" title="Rehacer el último dibujo deshecho">↷ Rehacer</button>
                 <button type="button" id="btn-draw-clear" class="chart-action-btn" title="Borrar todos los dibujos de este símbolo y temporalidad">Limpiar</button>
               </div>
             </div>
@@ -355,9 +374,12 @@
               <svg id="drawing-layer" class="drawing-layer" aria-hidden="true"></svg>
               <div id="chart-overlay" class="chart-overlay"><span class="chart-spinner" aria-hidden="true"></span><span id="chart-message">Cargando velas de futuros…</span></div>
             </div>
+            <div id="chart-history-note" class="chart-history-note" hidden role="status"></div>
             <div id="rsi-pane" class="indicator-chart-pane" hidden><div class="pane-head"><span><i class="pane-dot dot-rsi"></i>RSI 14</span><span id="rsi-last">—</span></div><div id="rsi-chart" class="mini-chart"></div></div>
             <div id="macd-pane" class="indicator-chart-pane" hidden><div class="pane-head"><span><i class="pane-dot dot-macd"></i>MACD 12 · 26 · 9</span><span id="macd-last">—</span></div><div id="macd-chart" class="mini-chart"></div></div>
-            <footer class="chart-foot"><span id="chart-source">Datos públicos de Binance USDⓈ-M · futuros perpetuos</span><span class="chart-help">Elige una herramienta y haz clic en el gráfico. Vuelve a <b>Cursor</b> para desplazarte o hacer zoom.</span></footer>
+            <div id="stoch-pane" class="indicator-chart-pane" hidden><div class="pane-head"><span><i class="pane-dot dot-stoch"></i>Estocástico 14 · 3 · 3</span><span id="stoch-last">—</span></div><div id="stoch-chart" class="mini-chart"></div></div>
+            <div id="atr-pane" class="indicator-chart-pane" hidden><div class="pane-head"><span><i class="pane-dot dot-atr"></i>ATR 14 · volatilidad</span><span id="atr-last">—</span></div><div id="atr-chart" class="mini-chart"></div></div>
+            <footer class="chart-foot"><span id="chart-source">Datos públicos de Binance USDⓈ-M · futuros perpetuos</span><span class="chart-help">Elige una herramienta y pulsa en el gráfico. <b>Cursor</b> desplaza y amplía; <b>Ctrl+Z</b> deshace y <b>Ctrl+Y</b> rehace. Las entradas cerradas se marcan sobre su vela.</span></footer>
           </article>
 
 
@@ -473,7 +495,7 @@
               <article class="panel tn-account-card"><header class="panel-head"><div><span class="eyebrow">SALDO FICTICIO · DATOS DE OKX</span><h3>Cuenta · OKX - Demo</h3></div><span class="tn-fetched" id="okx-fetched-at">—</span></header><div class="real-summary-grid tn-summary-grid"><div><span>Saldo ficticio</span><strong id="okx-wallet">—</strong><small>USDT</small></div><div><span>Disponible</span><strong id="okx-available">—</strong><small>USDT</small></div><div><span>PnL no realizado</span><strong id="okx-unrealized">—</strong><small>USDT</small></div><div><span>Saldo de margen</span><strong id="okx-margin">—</strong><small>USDT</small></div></div><div class="tn-meta-row"><span>Órdenes abiertas <b id="okx-open-orders">0</b></span><span>Mercado OKX <b id="okx-feed-state">—</b></span><b id="okx-market-price" class="tn-market-price">—</b></div><div class="tn-subhead"><h4>Posiciones en OKX - Demo</h4><span>Se leen directamente de OKX; importe normalizado a moneda base.</span></div><div id="okx-exchange-positions" class="tn-exchange-positions"></div></article>
               <article class="panel tn-control-card"><header class="panel-head"><div><span class="eyebrow">CONTROL DE EJECUCIÓN OKX</span><h3>Bot · OKX - Demo</h3></div><span class="tn-mode-tag" id="okx-bot-state">DETENIDO</span></header><p class="tn-control-copy" id="okx-control-copy"></p><div class="tn-controls"><button id="btn-okx-start" class="btn btn-primary" type="button">▶ Iniciar OKX - Demo</button><button id="btn-okx-stop" class="btn btn-subtle" type="button">■ Detener entradas</button><button id="btn-okx-close" class="btn btn-danger-outline" type="button">Cerrar todo OKX</button></div><form id="okx-risk-form" class="tn-risk-form" novalidate><div><label for="okx-daily-loss">Límite de pérdida diaria (USDT ficticios)</label><input id="okx-daily-loss" class="param-control" type="number" min="0.1" max="100000" step="0.5" required></div><div><label for="okx-max-trades">Máximo de operaciones por día</label><input id="okx-max-trades" class="param-control" type="number" min="1" max="100" step="1" required></div><button id="btn-okx-save-risk" class="btn btn-subtle" type="submit">Guardar límites</button></form><p class="tn-risk-summary" id="okx-risk-summary">—</p></article>
             </div>
-            <article class="panel tn-position-card"><header class="panel-head"><div><span class="eyebrow">POSICIÓN GESTIONADA POR DESDIBOT · CONTRATOS OKX</span><h3>Operación actual · OKX - Demo</h3></div><span class="tn-pos-status" id="okx-pos-status">SIN POSICIÓN</span></header><div id="okx-position-empty" class="empty-state tn-position-empty"><strong>Sin posición OKX - Demo abierta</strong><p>Al armar, DesDiBot esperará una señal en una vela cerrada nueva de OKX. La entrada se envía en contratos y se protege con una orden OCO de Take Profit y Stop Loss.</p></div><div id="okx-position-detail" hidden><div class="tn-position-main"><span class="trade-side long" id="okx-pos-side">LARGO</span><strong id="okx-pos-inst">—</strong><span id="okx-pos-contracts">—</span><span class="tn-pos-leverage" id="okx-pos-lev">—</span></div><div class="real-summary-grid tn-summary-grid"><div><span>Entrada ejecutada</span><strong id="okx-pos-entry">—</strong><small>USDT</small></div><div><span>Stop Loss OCO</span><strong id="okx-pos-stop">—</strong><small>USDT</small></div><div><span>Take Profit OCO</span><strong id="okx-pos-take">—</strong><small>USDT</small></div><div><span>Notional estimado</span><strong id="okx-pos-notional">—</strong><small>USDT</small></div></div><div class="tn-pos-foot"><span>Equivalente en moneda base <b id="okx-pos-qty">—</b></span><span>Abierta <b id="okx-pos-opened">—</b></span><span>Configuración <b id="okx-pos-config">—</b></span><span>OCO algoId <b id="okx-pos-algo">—</b></span></div><div id="okx-snapshot-wrap" class="okx-snapshot" hidden><div class="okx-snapshot-head"><div><span class="eyebrow">CAPTURA AUTOMÁTICA · AL CONFIRMAR LA ENTRADA</span><p>Últimas velas cerradas, zona de riesgo, beneficios y niveles ejecutados.</p></div><a id="okx-snapshot-open" class="okx-snapshot-open" target="_blank" rel="noopener">Abrir completa ↗</a></div><a id="okx-snapshot-link" target="_blank" rel="noopener"><img id="okx-snapshot-img" alt="Captura de velas de la entrada OKX" loading="lazy"></a></div></div></article>
+            <article class="panel tn-position-card"><header class="panel-head"><div><span class="eyebrow">POSICIÓN GESTIONADA POR DESDIBOT · CONTRATOS OKX</span><h3>Operación actual · OKX - Demo</h3></div><span class="tn-pos-status" id="okx-pos-status">SIN POSICIÓN</span></header><div id="okx-position-empty" class="empty-state tn-position-empty"><strong>Sin posición OKX - Demo abierta</strong><p>Al armar, DesDiBot esperará una señal en una vela cerrada nueva de OKX. La entrada se envía en contratos y se protege con una orden OCO de Take Profit y Stop Loss.</p></div><div id="okx-position-detail" hidden><div class="tn-position-main"><span class="trade-side long" id="okx-pos-side">LARGO</span><strong id="okx-pos-inst">—</strong><span id="okx-pos-contracts">—</span><span class="tn-pos-leverage" id="okx-pos-lev">—</span></div><div class="real-summary-grid tn-summary-grid"><div><span>Entrada ejecutada</span><strong id="okx-pos-entry">—</strong><small>USDT</small></div><div><span>Stop Loss OCO</span><strong id="okx-pos-stop">—</strong><small>USDT</small></div><div><span>Take Profit OCO</span><strong id="okx-pos-take">—</strong><small>USDT</small></div><div><span>Notional estimado</span><strong id="okx-pos-notional">—</strong><small>USDT</small></div></div><div class="tn-pos-foot"><span>Equivalente en moneda base <b id="okx-pos-qty">—</b></span><span>Abierta <b id="okx-pos-opened">—</b></span><span>Configuración <b id="okx-pos-config">—</b></span><span>OCO algoId <b id="okx-pos-algo">—</b></span></div><div id="okx-snapshot-wrap" class="okx-snapshot" hidden><div class="okx-snapshot-head"><div><span class="eyebrow">CAPTURA AUTOMÁTICA · AL CONFIRMAR LA ENTRADA</span><p>Últimas velas cerradas, zona de riesgo, beneficios y niveles ejecutados.</p></div><a id="okx-snapshot-open" class="okx-snapshot-open">Ampliar captura</a></div><a id="okx-snapshot-link" class="okx-snapshot-link"><img id="okx-snapshot-img" alt="Captura de velas de la entrada OKX" loading="lazy"></a></div></div></article>
             <div class="tn-grid tn-lower-grid"><article class="panel tn-log-card"><header class="panel-head"><div><span class="eyebrow">REGISTRO OKX DEMO</span><h3>Eventos OKX</h3></div></header><div id="okx-logs" class="log-list"></div></article><article class="panel tn-trades-card"><header class="panel-head"><div><span class="eyebrow">HISTORIAL LOCAL · ESTIMADO</span><h3>Operaciones cerradas <span class="count-badge" id="okx-trades-count">0</span></h3></div></header><div class="table-wrap wide-scroll"><table><thead><tr><th>Instrumento</th><th>Lado</th><th>Cantidad base</th><th>Entrada</th><th>Salida</th><th>Motivo</th><th>PnL estimado</th><th>R</th><th>Captura</th></tr></thead><tbody id="okx-trades-body"></tbody></table></div><p id="okx-trades-empty" class="table-empty">Aún no hay operaciones cerradas en OKX - Demo.</p><p class="table-caption">PnL/R local = bruto menos comisión configurada estimada; no incluye funding ni comisiones reales del exchange. El saldo y las posiciones autoritativas son los de OKX - Demo. Para cierres por SL/TP la salida local puede ser aproximada con el último precio de vela.</p></article></div>
             <div class="tn-danger-row"><span>OKX - Demo usa credenciales propias y aisladas. Puedes borrarlas cuando el bot esté detenido y sin posición. Binance y la cuenta real no se modifican.</span><button id="btn-okx-disconnect" class="btn btn-danger-outline" type="button">Desconectar OKX - Demo y borrar credenciales</button></div>
           </div>
@@ -505,7 +527,7 @@
               <article class="panel tn-account-card"><header class="panel-head"><div><span class="eyebrow">SALDO REAL · DATOS DE OKX</span><h3>Cuenta · OKX - Cuenta Real</h3></div></header><div class="real-summary-grid tn-summary-grid"><div><span>Capital total</span><strong id="okxl-wallet">—</strong><small>USDT</small></div><div><span>Disponible</span><strong id="okxl-available">—</strong><small>USDT</small></div><div><span>PnL no realizado</span><strong id="okxl-unrealized">—</strong><small>USDT</small></div><div><span>Margen de cuenta</span><strong id="okxl-margin">—</strong><small>USDT</small></div></div><p class="table-caption">Cuenta real: <b id="okxl-acct-type">—</b> · modo <b id="okxl-pos-mode">—</b>.</p></article>
               <article class="panel tn-control-card"><header class="panel-head"><div><span class="eyebrow">CONTROL DE EJECUCIÓN · DINERO REAL</span><h3>Bot · OKX - Cuenta Real</h3></div><span class="tn-mode-tag" id="okxl-bot-state">DETENIDO</span></header><p id="okxl-control-copy" class="tn-help"></p><div class="tn-controls"><button id="btn-okxl-start" class="btn btn-live-danger" type="button">Armar con dinero real</button><button id="btn-okxl-stop" class="btn btn-quiet" type="button">Detener entradas</button><button id="btn-okxl-close" class="btn btn-danger-outline" type="button">Cerrar todo real</button></div><form id="okxl-risk-form" class="tn-risk-form"><label>Límite pérdida diaria <span>USDT reales</span><input id="okxl-daily-loss" type="number" min="0.01" step="0.01" required></label><label>Máx. operaciones/día <input id="okxl-max-trades" type="number" min="1" max="100" step="1" required></label><button class="btn btn-quiet" type="submit">Guardar límites</button></form><p id="okxl-risk-summary" class="tn-risk-summary">—</p><p id="okxl-feature-warn" class="tn-help">La estrategia actual y sus parámetros son tu decisión. Riesgo por operación: revisa Parámetros. El bot no hace retiros.</p></article>
             </div>
-            <article class="panel tn-position-card"><header class="panel-head"><div><span class="eyebrow">POSICIÓN REAL GESTIONADA POR DESDIBOT · CONTRATOS OKX</span><h3>Operación actual · OKX - Cuenta Real</h3></div><span class="tn-pos-status" id="okxl-pos-status">SIN POSICIÓN</span></header><div id="okxl-position-empty" class="empty-state tn-position-empty"><strong>Sin posición real abierta</strong><p>Cuando armes el bot, esperará una señal en una vela cerrada de OKX y enviará una orden real a mercado. Solo abrirá si puede confirmar un OCO de Stop Loss y Take Profit en OKX.</p></div><div id="okxl-position-detail" hidden><div class="tn-position-main"><span class="trade-side long" id="okxl-pos-side">LARGO</span><strong id="okxl-pos-inst">—</strong><span id="okxl-pos-contracts">—</span><span class="tn-pos-leverage" id="okxl-pos-lev">—</span></div><div class="real-summary-grid tn-summary-grid"><div><span>Entrada ejecutada</span><strong id="okxl-pos-entry">—</strong><small>USDT</small></div><div><span>Stop Loss OCO</span><strong id="okxl-pos-stop">—</strong><small>USDT</small></div><div><span>Take Profit OCO</span><strong id="okxl-pos-take">—</strong><small>USDT</small></div><div><span>Notional estimado</span><strong id="okxl-pos-notional">—</strong><small>USDT</small></div></div><div class="tn-pos-foot"><span>Equivalente base <b id="okxl-pos-qty">—</b></span><span>Abierta <b id="okxl-pos-opened">—</b></span><span>Configuración <b id="okxl-pos-config">—</b></span><span>OCO algoId <b id="okxl-pos-algo">—</b></span><span>Orden entrada <b id="okxl-pos-entry-order">—</b></span></div><div id="okxl-snapshot-wrap" class="okx-snapshot" hidden><div class="okx-snapshot-head"><div><span class="eyebrow">CAPTURA AUTOMÁTICA · AL CONFIRMAR LA ENTRADA REAL</span><p>Últimas velas cerradas, riesgo, beneficio y niveles ejecutados.</p></div><a id="okxl-snapshot-open" class="okx-snapshot-open" target="_blank" rel="noopener">Abrir completa ↗</a></div><a id="okxl-snapshot-link" target="_blank" rel="noopener"><img id="okxl-snapshot-img" alt="Captura de velas de la entrada real OKX" loading="lazy"></a></div></div></article>
+            <article class="panel tn-position-card"><header class="panel-head"><div><span class="eyebrow">POSICIÓN REAL GESTIONADA POR DESDIBOT · CONTRATOS OKX</span><h3>Operación actual · OKX - Cuenta Real</h3></div><span class="tn-pos-status" id="okxl-pos-status">SIN POSICIÓN</span></header><div id="okxl-position-empty" class="empty-state tn-position-empty"><strong>Sin posición real abierta</strong><p>Cuando armes el bot, esperará una señal en una vela cerrada de OKX y enviará una orden real a mercado. Solo abrirá si puede confirmar un OCO de Stop Loss y Take Profit en OKX.</p></div><div id="okxl-position-detail" hidden><div class="tn-position-main"><span class="trade-side long" id="okxl-pos-side">LARGO</span><strong id="okxl-pos-inst">—</strong><span id="okxl-pos-contracts">—</span><span class="tn-pos-leverage" id="okxl-pos-lev">—</span></div><div class="real-summary-grid tn-summary-grid"><div><span>Entrada ejecutada</span><strong id="okxl-pos-entry">—</strong><small>USDT</small></div><div><span>Stop Loss OCO</span><strong id="okxl-pos-stop">—</strong><small>USDT</small></div><div><span>Take Profit OCO</span><strong id="okxl-pos-take">—</strong><small>USDT</small></div><div><span>Notional estimado</span><strong id="okxl-pos-notional">—</strong><small>USDT</small></div></div><div class="tn-pos-foot"><span>Equivalente base <b id="okxl-pos-qty">—</b></span><span>Abierta <b id="okxl-pos-opened">—</b></span><span>Configuración <b id="okxl-pos-config">—</b></span><span>OCO algoId <b id="okxl-pos-algo">—</b></span><span>Orden entrada <b id="okxl-pos-entry-order">—</b></span></div><div id="okxl-snapshot-wrap" class="okx-snapshot" hidden><div class="okx-snapshot-head"><div><span class="eyebrow">CAPTURA AUTOMÁTICA · AL CONFIRMAR LA ENTRADA REAL</span><p>Últimas velas cerradas, riesgo, beneficio y niveles ejecutados.</p></div><a id="okxl-snapshot-open" class="okx-snapshot-open">Ampliar captura</a></div><a id="okxl-snapshot-link" class="okx-snapshot-link"><img id="okxl-snapshot-img" alt="Captura de velas de la entrada real OKX" loading="lazy"></a></div></div></article>
             <div class="tn-grid tn-lower-grid"><article class="panel tn-log-card"><header class="panel-head"><div><span class="eyebrow">REGISTRO OKX CUENTA REAL</span><h3>Eventos reales</h3></div></header><div id="okxl-logs" class="log-list"></div></article><article class="panel tn-trades-card"><header class="panel-head"><div><span class="eyebrow">HISTORIAL LOCAL · PnL ESTIMADO</span><h3>Operaciones reales cerradas <span class="count-badge" id="okxl-trades-count">0</span></h3></div></header><div class="table-wrap wide-scroll"><table><thead><tr><th>Instrumento</th><th>Lado</th><th>Entrada</th><th>Salida</th><th>Motivo</th><th>PnL estimado</th><th>R</th><th>Captura</th></tr></thead><tbody id="okxl-trades-body"></tbody></table></div><p id="okxl-trades-empty" class="table-empty">Aún no hay operaciones reales cerradas.</p><p class="table-caption">El saldo y las posiciones reales autoritativos son los de OKX. El PnL local es una estimación con la comisión configurada; no incluye funding, impuestos ni comisiones reales si tu nivel cambia. El historial local puede perderse si se pierde el volumen.</p></article></div>
             <div class="tn-danger-row"><span>La cuenta real se borra solo de DesDiBot. Detén las entradas y cierra cualquier posición real antes de desconectar. Las órdenes ya enviadas a OKX no se cancelan al borrar credenciales.</span><button id="btn-okxl-disconnect" class="btn btn-danger-outline" type="button">Desconectar cuenta real de DesDiBot</button></div>
           </div>
@@ -675,6 +697,32 @@
       <h3 id="confirm-title">¿Cerrar la posición?</h3>
       <p id="confirm-message"></p>
       <div class="modal-actions"><button id="confirm-cancel" class="btn btn-subtle" type="button">Cancelar</button><button id="confirm-ok" class="btn btn-danger" type="button">Confirmar</button></div>
+    </div>
+  </dialog>
+
+  <!-- Visor de capturas: dentro de la app, con cierre táctil y zoom para móvil. -->
+  <dialog id="snapshot-dialog" class="snapshot-dialog" aria-labelledby="snapshot-title" aria-describedby="snapshot-hint">
+    <div class="snapshot-shell">
+      <header class="snapshot-top">
+        <div class="snapshot-heading">
+          <span class="eyebrow" id="snapshot-eyebrow">CAPTURA DE ENTRADA</span>
+          <h3 id="snapshot-title">Captura de la operación</h3>
+          <p id="snapshot-subtitle">Niveles ejecutados y contexto de mercado</p>
+        </div>
+        <button id="snapshot-close" class="snapshot-close" type="button" aria-label="Cerrar captura" title="Cerrar captura">×</button>
+      </header>
+      <div id="snapshot-viewport" class="snapshot-viewport" tabindex="0" role="region" aria-label="Captura ampliada. Desliza para recorrerla.">
+        <img id="snapshot-full" class="snapshot-full" alt="Captura de la operación" draggable="false">
+      </div>
+      <footer class="snapshot-bottom">
+        <p id="snapshot-hint">Usa − y ＋ para leer los detalles. Desliza la captura para recorrerla.</p>
+        <div class="snapshot-controls" role="group" aria-label="Zoom de la captura">
+          <button id="snapshot-zoom-out" type="button" aria-label="Alejar captura" title="Alejar">−</button>
+          <output id="snapshot-zoom-label" aria-live="polite">100%</output>
+          <button id="snapshot-zoom-in" type="button" aria-label="Acercar captura" title="Acercar">＋</button>
+          <button id="snapshot-fit" class="snapshot-fit" type="button" title="Ajustar toda la captura a la pantalla">Ajustar</button>
+        </div>
+      </footer>
     </div>
   </dialog>
 

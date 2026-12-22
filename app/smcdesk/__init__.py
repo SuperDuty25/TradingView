@@ -1,4 +1,4 @@
 """DesDiBot — panel local de paper trading (sin órdenes reales)."""
 
-__version__ = "0.15.2"
+__version__ = "0.16.0"
 APP_NAME = "DesDiBot"
