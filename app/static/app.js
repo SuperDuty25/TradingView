@@ -541,7 +541,7 @@ function snapshotAttrs(title, subtitle, alt = '', eyebrow = 'CAPTURA DE ENTRADA'
 }
 function tradeCaptureLinks(t, venue, live = false) {
   const links = [];
-  if (t.review_url) links.push(`<a class="okx-snapshot-open okx-review-open" href="${escapeHtml(t.review_url)}" ${snapshotAttrs(`Revisión al cierre · ${venue}`, `${t.side_label} · ${t.symbol} · ${fmtTime(t.entry_ts)} → ${fmtTime(t.exit_ts)}`, 'Revisión gráfica posterior al cierre de la operación', live ? 'CAPTURA POSTERIOR AL CIERRE REAL' : 'CAPTURA POSTERIOR AL CIERRE')}>Revisión al cierre</a>`);
+  if (t.review_url) links.push(`<a class="okx-snapshot-open okx-review-open" href="${escapeHtml(t.review_url)}" ${snapshotAttrs(`Revisión al cierre · ${venue}`, `${t.side_label} · ${t.symbol} · ${fmtTime(t.entry_ts)}`, 'Revisión gráfica posterior al cierre de la operación', live ? 'CAPTURA POSTERIOR AL CIERRE REAL' : 'CAPTURA POSTERIOR AL CIERRE')}>Revisión al cierre</a>`);
   if (t.snapshot_url) links.push(`<a class="okx-snapshot-open okx-entry-open" href="${escapeHtml(t.snapshot_url)}" ${snapshotAttrs(`Captura de entrada · ${venue}`, `${t.side_label} · ${t.symbol} · ${fmtTime(t.entry_ts)}`, 'Captura inmutable del momento de la entrada', live ? 'CAPTURA DE ENTRADA REAL · OPERACIÓN CERRADA' : 'CAPTURA DE ENTRADA · OPERACIÓN CERRADA')}>Entrada</a>`);
   return links.length ? `<div class="trade-captures">${links.join('')}</div>` : '—';
 }
