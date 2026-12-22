@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
 import sqlite3
 import threading
@@ -187,6 +188,16 @@ class Storage:
                     config_version INTEGER NOT NULL
                 );
                 CREATE INDEX IF NOT EXISTS idx_okx_trades_exit ON okx_trades(exit_ts DESC);
+                CREATE TABLE IF NOT EXISTS okx_trade_corrections (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    trade_id INTEGER NOT NULL,
+                    corrected_at INTEGER NOT NULL,
+                    source TEXT NOT NULL,
+                    note TEXT NOT NULL,
+                    before_json TEXT NOT NULL,
+                    after_json TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_okx_corrections_trade ON okx_trade_corrections(trade_id);
                 CREATE TABLE IF NOT EXISTS okx_entry_snapshots (
                     snapshot_id TEXT PRIMARY KEY,
                     entry_order_id TEXT,
@@ -709,6 +720,35 @@ class Storage:
         with self.lock:
             return [dict(r) for r in self.conn.execute("SELECT * FROM okx_trades ORDER BY exit_ts DESC,id DESC LIMIT ?", (int(limit),)).fetchall()]
 
+    def correct_okx_trade_execution(self, trade_id: int, *, expected: dict[str, Any], corrected: dict[str, Any], source: str, note: str) -> dict[str, Any]:
+        """Corrige una fila histórica con datos verificados del exchange y conserva el antes/después."""
+        allowed = {"exit_price", "exit_ts", "gross_pnl", "fees", "pnl", "r_multiple", "exit_order_id"}
+        if not corrected or not set(corrected) <= allowed or not str(source).strip() or not str(note).strip(): raise ValueError("Corrección histórica incompleta o con campos no permitidos.")
+        with self.lock:
+            row = self.conn.execute("SELECT * FROM okx_trades WHERE id=?", (int(trade_id),)).fetchone()
+            if not row: raise KeyError(f"No existe el trade histórico {trade_id}.")
+            before = dict(row)
+            for key, value in expected.items():
+                if key not in before: raise ValueError(f"Campo esperado desconocido: {key}")
+                old, wanted = before[key], value
+                same = (isinstance(old, (int, float)) and isinstance(wanted, (int, float)) and not isinstance(old, bool) and math.isclose(float(old), float(wanted), rel_tol=1e-12, abs_tol=1e-12)) or old == wanted
+                if not same: raise ValueError(f"El trade {trade_id} no coincide con el estado esperado en {key}; no se sobrescribió.")
+            after = {**before, **corrected}
+            if not (float(after["exit_price"]) > 0 and int(after["exit_ts"]) > 0): raise ValueError("Salida corregida inválida.")
+            if abs((float(after["gross_pnl"]) - float(after["fees"])) - float(after["pnl"])) > 1e-8: raise ValueError("PnL corregido no concilia con bruto menos comisiones.")
+            risk = abs(float(before["entry_price"]) - float(before["stop_price"])) * float(before["qty"])
+            if risk <= 0 or abs(float(after["r_multiple"]) - float(after["pnl"]) / risk) > 1e-8: raise ValueError("R corregido no concilia con el riesgo inicial.")
+            assignments = ",".join(f"{key}=?" for key in corrected)
+            with self.conn:
+                self.conn.execute(f"UPDATE okx_trades SET {assignments} WHERE id=?", tuple(corrected[k] for k in corrected) + (int(trade_id),))
+                self.conn.execute("INSERT INTO okx_trade_corrections(trade_id,corrected_at,source,note,before_json,after_json) VALUES(?,?,?,?,?,?)", (int(trade_id), now_ms(), str(source), str(note), json.dumps(before, ensure_ascii=False), json.dumps(after, ensure_ascii=False)))
+            return dict(self.conn.execute("SELECT * FROM okx_trades WHERE id=?", (int(trade_id),)).fetchone())
+
+    def okx_trade_corrections(self, trade_id: int | None = None) -> list[dict[str, Any]]:
+        with self.lock:
+            rows = self.conn.execute("SELECT * FROM okx_trade_corrections WHERE trade_id=? ORDER BY id", (int(trade_id),)).fetchall() if trade_id is not None else self.conn.execute("SELECT * FROM okx_trade_corrections ORDER BY id").fetchall()
+            return [dict(row) for row in rows]
+
     def save_okx_entry_snapshot(self, *, snapshot_id: str, entry_order_id: str | None, symbol: str, side: int, signal_ts: int, opened_at: int, timeframe: str, image_svg: bytes) -> None:
         with self.lock, self.conn:
             self.conn.execute("""INSERT INTO okx_entry_snapshots(snapshot_id,entry_order_id,symbol,side,signal_ts,opened_at,timeframe,created_at,image_svg)
@@ -744,6 +784,7 @@ class Storage:
     def clear_okx_journal(self) -> None:
         with self.lock, self.conn:
             self.conn.execute("DELETE FROM okx_trades")
+            self.conn.execute("DELETE FROM okx_trade_corrections")
             self.conn.execute("DELETE FROM okx_entry_snapshots")
             self.conn.execute("DELETE FROM okx_trade_reviews")
 
