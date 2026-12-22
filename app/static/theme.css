@@ -260,9 +260,8 @@ html[data-theme="light"] .chart-panel { background: linear-gradient(155deg, #fff
 html[data-theme="light"] .chart-head { border-color: var(--line-soft); }
 html[data-theme="light"] .chart-head h3 { color: #123a2e; }
 html[data-theme="light"] .chart-live-price { color: #123a2e; }
-html[data-theme="light"] .candle-countdown { color: #315f53; background: rgba(244, 252, 248, .97); border-color: #83b9aa; box-shadow: 0 3px 9px rgba(12, 55, 44, .14); }
-html[data-theme="light"] .candle-countdown b { color: #064f43; }
-html[data-theme="light"] .countdown-dot { background: #087f6c; box-shadow: 0 0 0 2px rgba(8, 127, 108, .12); }
+html[data-theme="light"] .chart-price-countdown { color: #fff; background: #087f6c; border-color: rgba(4, 67, 52, .3); box-shadow: 0 3px 9px rgba(12, 55, 44, .16); }
+html[data-theme="light"] .chart-price-countdown[data-direction="down"] { background: #cf4258; border-color: rgba(121, 24, 42, .35); }
 html[data-theme="light"] .chart-select { background: #ffffff; color: #244c3f; border-color: #bfd6cb; }
 html[data-theme="light"] .chart-tf-group { background: #edf5f1; border-color: #d2e3da; }
 html[data-theme="light"] .chart-tf-group button { color: #55766a; }

@@ -188,7 +188,8 @@
     DB.chart = chart;
     DB.candle = chart.addSeries(L.CandlestickSeries, {
       upColor: P.up, downColor: P.down, borderVisible: false, wickUpColor: P.up, wickDownColor: P.down,
-      priceLineVisible: false, lastValueVisible: true, priceFormat: { type: 'price', precision: 2, minMove: 0.01 },
+      priceLineVisible: true, priceLineColor: P.up, priceLineWidth: 1, priceLineStyle: L.LineStyle.Dotted,
+      lastValueVisible: false, priceFormat: { type: 'price', precision: 2, minMove: 0.01 },
     });
     DB.volume = chart.addSeries(L.HistogramSeries, { priceScaleId: 'volume', priceFormat: { type: 'volume' }, priceLineVisible: false, lastValueVisible: false });
     chart.priceScale('volume').applyOptions({ scaleMargins: { top: 0.82, bottom: 0 }, visible: false });
@@ -248,20 +249,24 @@
     let y = null; try { y = DB.candle.priceToCoordinate(last.close); } catch (_) { y = null; }
     if (y === null || !Number.isFinite(y) || y < 0 || y > host.clientHeight) { box.hidden = true; return; }
     box.hidden = false;
-    const height = box.offsetHeight || 30, labelHalf = 9, gap = 4;
-    let top = y + labelHalf + gap;
-    // Si el precio queda cerca del borde inferior, la ficha se coloca encima de la etiqueta.
-    if (top + height > host.clientHeight - 3) top = y - labelHalf - gap - height;
+    const height = box.offsetHeight || 30;
+    const top = Math.max(2, Math.min(y - height / 2, host.clientHeight - height - 2));
     box.style.top = `${Math.round(top)}px`;
   }
   function tickCandleCountdown() {
     const output = $id('candle-countdown-time'); if (!output) return;
     const last = DB.candles[DB.candles.length - 1], duration = TF_MS[DB.timeframe];
-    if (!DB.hasData || !last || !duration) { if (output.textContent !== '--:--:--') output.textContent = '--:--:--'; const box = $id('candle-countdown'); if (box) box.hidden = true; return; }
+    if (!DB.hasData || !last || !duration) { if (output.textContent !== '--:--:--') output.textContent = '--:--:--'; const box = $id('candle-countdown'); if (box) box.hidden = true; const price = $id('chart-countdown-price'); if (price) price.textContent = '—'; return; }
     const remaining = Math.min(duration, last.time * 1000 + duration - (Date.now() + (DB.clockOffset || 0)));
     const text = formatCountdown(remaining);
     if (output.textContent !== text) output.textContent = text;
     const box = $id('candle-countdown'); if (box) box.dataset.urgent = String(remaining <= 60_000);
+    if (box) {
+      const direction = last.close >= last.open ? 'up' : 'down';
+      if (box.dataset.direction !== direction) { box.dataset.direction = direction; const P = palette(); DB.candle.applyOptions({ priceLineColor: direction === 'up' ? P.up : P.down }); }
+    }
+    const price = $id('chart-countdown-price'), priceText = nfPrice(last.close);
+    if (price && price.textContent !== priceText) price.textContent = priceText;
     positionPriceCountdown();
   }
 
@@ -980,6 +985,7 @@
     for (const button of document.querySelectorAll('[data-chart-tf]')) button.classList.toggle('active', button.dataset.chartTf === timeframe);
     $id('chart-title-symbol').textContent = symbol; $id('chart-legend-symbol').textContent = `${symbol} · ${timeframe}`;
     $id('chart-live-price').textContent = '—'; setTool('cursor'); loadDrawings();
+    $id('chart-countdown-price').textContent = '—';
     $id('candle-countdown-time').textContent = '--:--:--';
     $id('candle-countdown').hidden = true;
     DB.overlays.forEach((series) => { try { DB.chart.removeSeries(series); } catch (_) { /* nada */ } }); DB.overlays = [];
@@ -1005,7 +1011,8 @@
       rightPriceScale: { borderColor: P.border },
       timeScale: { borderColor: P.border },
     });
-    DB.candle.applyOptions({ upColor: P.up, downColor: P.down, wickUpColor: P.up, wickDownColor: P.down });
+    const last = DB.candles[DB.candles.length - 1];
+    DB.candle.applyOptions({ upColor: P.up, downColor: P.down, wickUpColor: P.up, wickDownColor: P.down, priceLineColor: last && last.close < last.open ? P.down : P.up });
     // Los mini paneles se recrean para aplicar su texto, ejes y líneas de color.
     for (const key of MINI_PANES) destroyMini(key);
     renderIndicators();
