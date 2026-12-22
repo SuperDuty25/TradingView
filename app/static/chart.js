@@ -221,6 +221,7 @@
     }
     scheduleDraw();
     scheduleTradeRailPosition();
+    positionPriceCountdown();
   }
 
   function updateReadout(bar) {
@@ -239,14 +240,29 @@
     const total = Math.max(0, Math.ceil(Number(remainingMs || 0) / 1000)), hours = Math.floor(total / 3600), minutes = Math.floor((total % 3600) / 60), seconds = total % 60;
     return [hours, minutes, seconds].map((part) => String(part).padStart(2, '0')).join(':');
   }
+  function positionPriceCountdown() {
+    const box = $id('candle-countdown'), host = $id('price-chart');
+    if (!box || !host || !DB.chart || !DB.candle) return;
+    const last = DB.candles[DB.candles.length - 1];
+    if (!DB.hasData || !last) { box.hidden = true; return; }
+    let y = null; try { y = DB.candle.priceToCoordinate(last.close); } catch (_) { y = null; }
+    if (y === null || !Number.isFinite(y) || y < 0 || y > host.clientHeight) { box.hidden = true; return; }
+    box.hidden = false;
+    const height = box.offsetHeight || 30, labelHalf = 9, gap = 4;
+    let top = y + labelHalf + gap;
+    // Si el precio queda cerca del borde inferior, la ficha se coloca encima de la etiqueta.
+    if (top + height > host.clientHeight - 3) top = y - labelHalf - gap - height;
+    box.style.top = `${Math.round(top)}px`;
+  }
   function tickCandleCountdown() {
     const output = $id('candle-countdown-time'); if (!output) return;
     const last = DB.candles[DB.candles.length - 1], duration = TF_MS[DB.timeframe];
-    if (!DB.hasData || !last || !duration) { if (output.textContent !== '--:--:--') output.textContent = '--:--:--'; return; }
+    if (!DB.hasData || !last || !duration) { if (output.textContent !== '--:--:--') output.textContent = '--:--:--'; const box = $id('candle-countdown'); if (box) box.hidden = true; return; }
     const remaining = Math.min(duration, last.time * 1000 + duration - (Date.now() + (DB.clockOffset || 0)));
     const text = formatCountdown(remaining);
     if (output.textContent !== text) output.textContent = text;
     const box = $id('candle-countdown'); if (box) box.dataset.urgent = String(remaining <= 60_000);
+    positionPriceCountdown();
   }
 
   async function refresh(force = false) {
@@ -825,6 +841,7 @@
     let positionHtml = '';
     for (const item of activeChartPositions()) positionHtml += drawPositionOverlay(item);
     svg.innerHTML = positionHtml + html;
+    positionPriceCountdown();
   }
 
   function setTool(tool) {
@@ -964,6 +981,7 @@
     $id('chart-title-symbol').textContent = symbol; $id('chart-legend-symbol').textContent = `${symbol} · ${timeframe}`;
     $id('chart-live-price').textContent = '—'; setTool('cursor'); loadDrawings();
     $id('candle-countdown-time').textContent = '--:--:--';
+    $id('candle-countdown').hidden = true;
     DB.overlays.forEach((series) => { try { DB.chart.removeSeries(series); } catch (_) { /* nada */ } }); DB.overlays = [];
     DB.candles = []; DB.candle.setData([]); DB.volume.setData([]); DB.historyTrades = []; DB.historyUnmapped = 0; DB.activeTradeKey = null; DB.railSig = null; DB.detailSig = null; renderTradeMarkers(); updateChartHistoryUi();
     for (const key of MINI_PANES) destroyMini(key);
