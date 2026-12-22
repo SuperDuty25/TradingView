@@ -396,7 +396,7 @@ td:nth-child(2), td:nth-child(3), td:nth-child(4) { text-align: right; }
 .aside-card .btn { margin-top: 1px; }
 
 /* ------------------------------------------------ actividad */
-.activity-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(270px, .7fr); gap: 16px; align-items: start; }
+.activity-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
 .activity-logs { max-height: 680px; overflow: hidden; }
 .activity-logs .log-list { max-height: 590px; }
 

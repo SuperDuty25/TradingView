@@ -670,12 +670,8 @@ async function loadActivity() {
   activityLoading = true; const seq = ++state.activitySeq;
   $('btn-refresh-activity').disabled = true;
   try {
-    const [tradesData, logsData] = await Promise.all([api('/api/trades?limit=200'), api('/api/logs?limit=200')]);
+    const logsData = await api('/api/logs?limit=200');
     if (seq !== state.activitySeq || state.view !== 'activity') return;
-    const trades = tradesData.trades || [];
-    $('trades-count').textContent = String(tradesData.stats?.closed ?? trades.length);
-    $('all-trades-body').innerHTML = trades.map((t) => `<tr><td>${t.id}</td><td>${escapeHtml(t.symbol)}</td><td><span class="trade-side ${t.side === 1 ? 'long' : 'short'}">${escapeHtml(t.side_label)}</span></td><td>${fmtQty(t.qty)}</td><td>${fmtPrice(t.entry_price)}</td><td>${fmtPrice(t.exit_price)}</td><td>${fmtPrice(t.stop_price)}</td><td>${fmtPrice(t.take_price)}</td><td>${escapeHtml(t.reason)}</td><td class="${t.pnl > 0 ? 'pos' : t.pnl < 0 ? 'neg' : ''}">${signed(t.pnl)}</td><td class="${t.r_multiple > 0 ? 'pos' : t.r_multiple < 0 ? 'neg' : ''}">${signed(t.r_multiple)}</td><td>v${t.config_version}</td></tr>`).join('');
-    $('all-trades-empty').hidden = trades.length > 0; $('all-trades-body').parentElement.parentElement.hidden = trades.length === 0;
     renderLogs(logsData.logs || [], $('all-logs'));
   } catch (error) { if (error.status !== 401) toast(error.message, 'error'); }
   finally { activityLoading = false; $('btn-refresh-activity').disabled = false; }
