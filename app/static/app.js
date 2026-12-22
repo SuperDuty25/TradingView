@@ -579,6 +579,7 @@ function resetSnapshotView(defaultZoom = 1) {
 function openSnapshotDialog(url, { title = 'Captura de la operación', subtitle = 'Niveles ejecutados y contexto de mercado', alt = '', eyebrow = 'CAPTURA DE ENTRADA', trigger = null } = {}) {
   const dialog = $('snapshot-dialog'), img = $('snapshot-full');
   snapshotViewer.trigger = trigger || (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+  snapshotViewer.url = url;
   $('snapshot-eyebrow').textContent = eyebrow; $('snapshot-title').textContent = title; $('snapshot-subtitle').textContent = subtitle;
   img.alt = alt || title; img.style.width = ''; img.style.height = '';
   img.onload = () => {
@@ -598,10 +599,12 @@ function bindSnapshotViewer() {
   dialog.addEventListener('click', (event) => { if (event.target === dialog) closeSnapshotDialog(); });
   dialog.addEventListener('close', () => {
     document.documentElement.classList.remove('snapshot-open');
-    const trigger = snapshotViewer.trigger; snapshotViewer.trigger = null;
-    // Algunos navegadores restauran el foco nativo al <dialog> un instante después de 'close'.
-    // Diferirlo garantiza que el foco vuelva al enlace que abrió la captura, sin mover el scroll.
-    if (trigger && document.contains(trigger)) window.setTimeout(() => trigger.focus({ preventScroll: true }), 60);
+    const trigger = snapshotViewer.trigger, href = snapshotViewer.url; snapshotViewer.trigger = null; snapshotViewer.url = null;
+    // El sondeo de OKX puede reconstruir las filas mientras el visor está abierto. Si el
+    // enlace original fue reemplazado, se busca el nuevo enlace equivalente de la captura.
+    const focusTarget = trigger && document.contains(trigger) ? trigger : [...document.querySelectorAll('.okx-snapshot-open')].find((link) => link.getAttribute('href') === href);
+    // Diferir el foco evita que la restauración nativa del <dialog> lo devuelva al fondo.
+    if (focusTarget) window.setTimeout(() => focusTarget.focus({ preventScroll: true }), 60);
   });
   $('snapshot-zoom-out').addEventListener('click', () => setSnapshotZoom(snapshotViewer.zoom - 0.25));
   $('snapshot-zoom-in').addEventListener('click', () => setSnapshotZoom(snapshotViewer.zoom + 0.25));
