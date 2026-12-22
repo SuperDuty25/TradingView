@@ -28,6 +28,7 @@ const state = {
   okx: null, okxBusy: false, okxLoading: false, okxLive: null, okxLiveBusy: false, okxLiveLoading: false, okxVenue: 'demo', binanceVenue: 'bt', binanceLive: null, binanceLiveBusy: false, binanceLiveLoading: false, provider: 'okx',
 };
 const snapshotViewer = { zoom: 1, fit: 1, naturalWidth: 1200, naturalHeight: 720, trigger: null };
+const pushUi = { status: null, local: null, hash: null, checked: false, busy: false, error: '' };
 
 class ApiError extends Error {
   constructor(message, status = 0, code = 'network', field = null) {
@@ -248,11 +249,13 @@ async function enterApp() {
   loadOkxLiveStatus();
   loadBinanceLiveStatus();
   loadProviders();
+  refreshPushStatus();
   startLive();
   state.testnetTimer = window.setInterval(() => { if (state.schema && !document.hidden) { loadTestnetStatus(); loadOkxStatus(); if (state.view === 'okx' || (state.okxLive && (state.okxLive.enabled || state.okxLive.position))) loadOkxLiveStatus(); if ((state.view === 'testnet' && state.binanceVenue === 'real') || (state.binanceLive && (state.binanceLive.enabled || state.binanceLive.connected))) loadBinanceLiveStatus(); } }, 3000);
 }
 
 async function logout() {
+  await detachPushFromServer();
   closeAccessDialog(true);
   try { await api('/api/auth/logout', { method: 'POST' }); } catch (_) { /* la sesión local pudo expirar */ }
   try { sessionStorage.setItem('desdibot_flash', 'Sesión cerrada en este dispositivo.'); } catch (_) { /* almacenamiento no disponible */ }
@@ -1225,6 +1228,181 @@ function toggleTheme() { applyTheme(activeTheme() === 'dark' ? 'light' : 'dark')
 
 function initTheme() { updateThemeControls(activeTheme()); }
 
+/* ---------------------------------------------------------- avisos Web Push */
+function pushSupported() { return ('serviceWorker' in navigator) && ('PushManager' in window) && ('Notification' in window); }
+function pushLanguage() { return document.documentElement.lang === 'en' ? 'en' : 'es'; }
+function pushKeyBytes(value) {
+  const padded = String(value).replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - String(value).length % 4) % 4);
+  const raw = atob(padded);
+  return Uint8Array.from(raw, (char) => char.charCodeAt(0));
+}
+function pushBufferBase64(buffer) {
+  if (!buffer) return '';
+  const bytes = new Uint8Array(buffer); let binary = '';
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+}
+async function pushDigest(endpoint) {
+  if (!window.crypto || !crypto.subtle || !endpoint) return '';
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(endpoint));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+async function pushRegistration() {
+  let timer = 0;
+  try {
+    return await Promise.race([
+      navigator.serviceWorker.ready,
+      new Promise((_, reject) => { timer = window.setTimeout(() => reject(new Error('El servicio de notificaciones aún no está listo. Recarga la página e inténtalo de nuevo.')), 10000); }),
+    ]);
+  } finally { window.clearTimeout(timer); }
+}
+function pushSubscriptionPayload(subscription) {
+  let data = {};
+  try { data = subscription.toJSON ? subscription.toJSON() : {}; } catch (_) { data = {}; }
+  const keys = data.keys || {};
+  return {
+    endpoint: subscription.endpoint || data.endpoint,
+    p256dh: keys.p256dh || pushBufferBase64(subscription.getKey && subscription.getKey('p256dh')),
+    auth: keys.auth || pushBufferBase64(subscription.getKey && subscription.getKey('auth')),
+    lang: pushLanguage(), user_agent: String(navigator.userAgent || '').slice(0, 240),
+  };
+}
+function setPushError(message = '') {
+  pushUi.error = message;
+  const node = $('push-error'); if (!node) return;
+  node.hidden = !message; node.textContent = message;
+}
+function renderPushUi() {
+  const section = $('push-section'); if (!section) return;
+  const supported = pushSupported(), status = pushUi.status;
+  const permission = supported ? Notification.permission : 'unsupported';
+  const active = !!(supported && status && status.configured && permission === 'granted' && pushUi.local
+    && pushUi.hash && Array.isArray(status.subscription_hashes) && status.subscription_hashes.includes(pushUi.hash));
+  let state = 'checking', label = 'Comprobando avisos…', help = 'Verificando este dispositivo y el servidor.';
+  if (!supported) {
+    state = 'unsupported'; label = 'Este navegador no puede recibir avisos aquí.';
+    help = /iPhone|iPad|iPod/i.test(navigator.userAgent)
+      ? 'En iPhone, añade DesDiBot a la pantalla de inicio desde Safari y ábrela desde ahí. Requiere iOS 16.4 o superior.'
+      : 'Abre DesDiBot desde Chrome en Android o desde un navegador compatible con Web Push.';
+  } else if (!pushUi.checked || !status) {
+    if (pushUi.checked && pushUi.error) { state = 'error'; label = 'No se pudo consultar el estado de los avisos.'; help = 'Revisa la conexión e inténtalo de nuevo.'; }
+  } else if (!status.configured) {
+    state = 'unconfigured'; label = 'Las notificaciones aún no están configuradas en el servidor.';
+    help = 'Inténtalo de nuevo cuando el administrador termine de configurar Web Push.';
+  } else if (permission === 'denied') {
+    state = 'denied'; label = 'Notificaciones bloqueadas en este dispositivo.';
+    help = 'Actívalas en los ajustes del navegador o de la aplicación y vuelve a abrir DesDiBot.';
+  } else if (active) {
+    state = 'active'; label = 'Avisos activos en este dispositivo.';
+    help = 'Recibirás aquí las entradas, los cierres y las alertas importantes, aunque el teléfono esté bloqueado.';
+  } else if (permission === 'granted' || permission === 'default') {
+    state = 'off'; label = 'Avisos desactivados en este dispositivo.';
+    help = 'Actívalos para recibir las órdenes ejecutadas, los cierres y las alertas aunque no tengas DesDiBot abierto.';
+  }
+  if (pushUi.busy && state !== 'unsupported') { label = state === 'active' ? 'Enviando aviso de prueba…' : 'Configurando avisos…'; }
+  section.dataset.pushState = state;
+  $('push-status-label').textContent = label; $('push-help').textContent = help;
+  const enable = $('btn-push-enable'), test = $('btn-push-test'), disable = $('btn-push-disable');
+  enable.hidden = !(supported && status && status.configured && ['default', 'granted'].includes(permission) && !active);
+  enable.disabled = pushUi.busy;
+  test.hidden = !active; test.disabled = pushUi.busy;
+  disable.hidden = !(pushUi.local || active); disable.disabled = pushUi.busy;
+}
+async function refreshPushStatus() {
+  const section = $('push-section'); if (!section) return;
+  if (!state.user || state.accessForced) { section.hidden = true; return; }
+  section.hidden = false; pushUi.checked = false; pushUi.local = null; pushUi.hash = null; setPushError('');
+  renderPushUi();
+  try {
+    const status = await api('/api/push/status');
+    pushUi.status = status;
+    if (pushSupported() && status.configured) {
+      try {
+        const registration = await pushRegistration();
+        const subscription = await registration.pushManager.getSubscription();
+        pushUi.local = subscription || null;
+        pushUi.hash = subscription ? await pushDigest(subscription.endpoint) : null;
+      } catch (_) { pushUi.local = null; pushUi.hash = null; }
+    }
+    pushUi.checked = true; renderPushUi();
+  } catch (error) {
+    pushUi.checked = true; pushUi.status = null; pushUi.error = error.message || 'Error de conexión.';
+    renderPushUi(); setPushError(pushUi.error);
+  }
+}
+async function enablePush() {
+  if (pushUi.busy) return;
+  if (!pushSupported()) { setPushError('Este navegador no admite notificaciones Web Push en este contexto.'); renderPushUi(); return; }
+  if (!pushUi.status || !pushUi.status.configured) { setPushError('El servidor aún no tiene configuradas las notificaciones.'); renderPushUi(); return; }
+  pushUi.busy = true; setPushError(''); renderPushUi();
+  try {
+    let permission = Notification.permission;
+    if (permission === 'default') permission = await Notification.requestPermission();
+    if (permission !== 'granted') {
+      pushUi.busy = false; renderPushUi();
+      setPushError(permission === 'denied' ? 'No se concedió permiso. Activa las notificaciones en los ajustes del navegador o de la aplicación.' : 'El permiso de notificaciones sigue pendiente. Púlsalo de nuevo para permitirlo.');
+      return;
+    }
+    const registration = await pushRegistration();
+    let subscription = await registration.pushManager.getSubscription();
+    if (subscription && pushUi.status.public_key) {
+      const currentKey = pushBufferBase64(subscription.options && subscription.options.applicationServerKey);
+      if (currentKey && currentKey !== pushUi.status.public_key) { try { await subscription.unsubscribe(); } catch (_) { /* reintento abajo */ } subscription = null; }
+    }
+    if (!subscription) {
+      subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: pushKeyBytes(pushUi.status.public_key) });
+    }
+    const response = await api('/api/push/subscribe', { method: 'POST', body: pushSubscriptionPayload(subscription) });
+    pushUi.status = response; pushUi.local = subscription; pushUi.hash = await pushDigest(subscription.endpoint); pushUi.checked = true;
+    pushUi.busy = false; renderPushUi();
+    toast('Avisos activados en este dispositivo.', 'success');
+  } catch (error) {
+    pushUi.busy = false; renderPushUi();
+    setPushError(error && error.message ? error.message : 'No se pudieron activar los avisos. Revisa el permiso de notificaciones e inténtalo de nuevo.');
+  }
+}
+async function disablePush() {
+  if (pushUi.busy) return;
+  pushUi.busy = true; setPushError(''); renderPushUi();
+  try {
+    const registration = await pushRegistration();
+    const subscription = pushUi.local || await registration.pushManager.getSubscription();
+    let serverError = '';
+    if (subscription) {
+      try { pushUi.status = await api('/api/push/unsubscribe', { method: 'POST', body: { endpoint: subscription.endpoint } }); }
+      catch (error) { serverError = error && error.message ? error.message : 'No se pudo contactar con el servidor.'; }
+      await subscription.unsubscribe();
+    }
+    pushUi.local = null; pushUi.hash = null; pushUi.busy = false;
+    if (!serverError) { pushUi.status = await api('/api/push/status'); toast('Avisos desactivados en este dispositivo.', 'info'); }
+    else setPushError('Avisos desactivados en este teléfono. El servidor los retirará cuando se recupere la conexión.');
+    renderPushUi();
+  } catch (error) {
+    pushUi.busy = false; renderPushUi(); setPushError(error && error.message ? error.message : 'No se pudieron desactivar los avisos.');
+  }
+}
+async function sendPushTest() {
+  if (pushUi.busy) return;
+  pushUi.busy = true; setPushError(''); renderPushUi();
+  let failed = '';
+  try {
+    const result = await api('/api/push/test', { method: 'POST', body: { lang: pushLanguage() } });
+    if (result.ok && result.sent > 0) toast('Aviso de prueba enviado. Debe aparecer en este teléfono.', 'success');
+    else failed = 'No se pudo entregar el aviso. Vuelve a activar los avisos o revisa los permisos de notificaciones del sistema.';
+  } catch (error) { failed = error && error.message ? error.message : 'No se pudo enviar el aviso de prueba.'; }
+  pushUi.busy = false;
+  if (failed) { await refreshPushStatus(); setPushError(failed); }
+  renderPushUi();
+}
+async function detachPushFromServer() {
+  if (!pushSupported()) return;
+  try {
+    const registration = await pushRegistration();
+    const subscription = await registration.pushManager.getSubscription();
+    if (subscription) await api('/api/push/unsubscribe', { method: 'POST', body: { endpoint: subscription.endpoint } });
+  } catch (_) { /* el cierre de sesión no depende de la red push */ }
+}
+
 /* ---------------------------------------------------------------- arranque */
 function bindEvents() {
   for (const link of document.querySelectorAll('[data-home-link]')) {
@@ -1245,6 +1423,13 @@ function bindEvents() {
   $('btn-logout').addEventListener('click', logout); $('btn-logout-mobile').addEventListener('click', logout);
   $('btn-account').addEventListener('click', () => openAccessDialog());
   $('pm-account').addEventListener('click', () => { closePanelMenu(); openAccessDialog(); });
+  $('btn-push-enable').addEventListener('click', enablePush);
+  $('btn-push-test').addEventListener('click', sendPushTest);
+  $('btn-push-disable').addEventListener('click', disablePush);
+  if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', (event) => {
+    const message = event.data || {};
+    if (message.type === 'desdibot:navigate' && state.schema && ['dashboard', 'okx', 'testnet'].includes(message.view)) setView(message.view);
+  });
   $('access-close').addEventListener('click', () => closeAccessDialog());
   $('access-logout').addEventListener('click', logout);
   $('access-dialog').addEventListener('cancel', (event) => { if (state.accessForced) event.preventDefault(); });
@@ -1687,14 +1872,17 @@ function openAccessDialog({ forced = false } = {}) {
   renderSessionUser();
   const canManage = state.user.role === 'admin' && !forced;
   $('users-section').hidden = !canManage;
+  $('push-section').hidden = !!forced;
   const dialog = $('access-dialog');
   if (!dialog.open) dialog.showModal();
+  if (!forced) refreshPushStatus();
   if (canManage) {
     loadUsers();
     // En móvil el administrador entra normalmente a gestionar cuentas: se
-    // lleva la vista a esa sección; puede subir para cambiar su contraseña.
+    // lleva la vista a esa sección, salvo que aún toque permitir los avisos.
     if (window.innerWidth <= 560) {
-      window.setTimeout(() => { if (dialog.open) $('users-section').scrollIntoView({ block: 'start' }); }, 180);
+      const pushPending = pushSupported() && Notification.permission === 'default';
+      window.setTimeout(() => { if (dialog.open) $(pushPending ? 'push-section' : 'users-section').scrollIntoView({ block: 'start' }); }, 180);
     }
   }
   if (forced) window.setTimeout(() => { if (dialog.open) $('pw-current').focus(); }, 70);

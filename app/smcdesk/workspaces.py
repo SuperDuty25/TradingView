@@ -16,6 +16,7 @@ from .binance_live_service import BinanceLiveTradingService
 from .market import fetch_klines, fetch_paper_klines, fetch_paper_recent
 from .okx_live_service import OkxLiveTradingService
 from .okx_real import OkxRealAccountService
+from .push import PushNotifier
 from .okx_service import OkxTradingService
 from .real_account import RealAccountService
 from .service import TradingService
@@ -36,6 +37,7 @@ class Workspace:
         paper_feed: bool = True,
     ) -> None:
         self.store = Storage(db_path)
+        self.push = PushNotifier(self.store)
         if paper_feed and fetch is fetch_klines:
             self.service = TradingService(
                 self.store, auto_market=auto_market, fetch=fetch_paper_klines,
@@ -73,6 +75,7 @@ class Workspace:
 
     async def shutdown(self) -> None:
         if not self._started:
+            self.push.close()
             self.store.close()
             return
         self._started = False
@@ -83,6 +86,7 @@ class Workspace:
             await self.binance_live.shutdown()
             await self.service.shutdown()
         finally:
+            self.push.close()
             self.store.close()
 
 

@@ -15,7 +15,7 @@ def png_size(path: Path) -> tuple[int, int]:
 
 def test_theme_shell_assets_and_toggle_controls(client):
     html = client.get("/").text
-    for expected in ['data-theme="dark"', 'id="btn-theme"', 'id="btn-theme-auth"', 'id="theme-color-meta"', 'href="/theme.css?v=0.20.0"', 'src="/theme-init.js?v=0.20.0"', 'id="favicon"']:
+    for expected in ['data-theme="dark"', 'id="btn-theme"', 'id="btn-theme-auth"', 'id="theme-color-meta"', 'href="/theme.css?v=0.21.0"', 'src="/theme-init.js?v=0.21.0"', 'id="favicon"']:
         assert expected in html
     assert html.count('class="logo-for-light"') == 4 and html.count('class="logo-for-dark"') == 4
     for path in ["/styles.css", "/theme.css", "/theme-init.js", "/brand/favicon-light.png", "/brand/favicon-dark.png", "/brand/desdibot-wordmark-light.png", "/brand/desdibot-wordmark-dark.png", "/favicon.ico"]:
@@ -26,10 +26,10 @@ def test_theme_shell_assets_and_toggle_controls(client):
     css = client.get("/theme.css").text
     assert 'html[data-theme="light"] .theme-toggle .sun' in css and 'html[data-theme="dark"] .theme-toggle .moon' in css
     assert 'html[data-theme="light"] .chart-panel' in css and 'html[data-theme="light"] .real-panel' in css
-    assert "const CACHE = 'desdibot-shell-v52'" in client.get("/sw.js").text and '/chart-studio.css' in client.get("/sw.js").text
+    assert "const CACHE = 'desdibot-shell-v53'" in client.get("/sw.js").text and '/chart-studio.css' in client.get("/sw.js").text
     # cache-busting de app.js y testnet.css explícitamente
-    assert 'src="/app.js?v=0.20.0"' in html and 'href="/testnet.css?v=0.20.0"' in html
-    assert 'href="/account.css?v=0.20.0"' in html and 'href="/chart-studio.css?v=0.20.0"' in html and '/account.css' in client.get("/sw.js").text
+    assert 'src="/app.js?v=0.21.0"' in html and 'href="/testnet.css?v=0.21.0"' in html
+    assert 'href="/account.css?v=0.21.0"' in html and 'href="/chart-studio.css?v=0.21.0"' in html and '/account.css' in client.get("/sw.js").text
     assert "ignoreSearch: true" in client.get("/sw.js").text
     # Regresión v0.4.1: una respuesta 401 tardía no reinicia el acceso ni borra lo escrito.
     app_js = client.get("/app.js").text
@@ -188,7 +188,7 @@ def test_chart_studio_mobile_viewer_active_menu_and_trade_history(client):
         assert selector in css, selector
     for entry in ('"Elige un marcador para ver el detalle":"Choose a marker to see details"', '"Detalle de la operación cerrada":"Closed trade details"', '"Las operaciones cerradas se numeran en la franja bajo las velas.":"Closed trades are numbered in the strip below the candles."'):
         assert entry in dictionary, entry
-    assert 'const CACHE = \'desdibot-shell-v52\'' in client.get("/sw.js").text and "'/chart-studio.css'" in client.get("/sw.js").text
+    assert 'const CACHE = \'desdibot-shell-v53\'' in client.get("/sw.js").text and "'/chart-studio.css'" in client.get("/sw.js").text
     for entry in ('"Canal":"Channel"', '"Rayo":"Ray"', '"Riesgo/Beneficio":"Risk/Reward"', '"Estudio técnico":"Technical studio"', '"Cerrar captura":"Close capture"'):
         assert entry in dictionary, entry
     # Tras el cierre se ofrecen dos evidencias separadas: la entrada inmutable y la revisión con el desarrollo.
@@ -257,7 +257,7 @@ def test_english_locale_routes_assets_and_device_default(client):
         assert 'id="btn-lang-auth"' in response.text and 'id="btn-lang"' in response.text
     assert html.count('id="btn-lang-auth"') == 1 and html.count('id="btn-lang"') == 1
     assert html.count('class="lang-toggle') == 2
-    for expected in ['src="/locale-init.js?v=0.20.0"', 'src="/i18n-en.js?v=0.20.0"', 'src="/i18n.js?v=0.20.0"']:
+    for expected in ['src="/locale-init.js?v=0.21.0"', 'src="/i18n-en.js?v=0.21.0"', 'src="/i18n.js?v=0.21.0"']:
         assert expected in html, expected
     locale = client.get("/locale-init.js").text
     assert "navigator.language" in locale and "location.replace('/en'" in locale
@@ -271,6 +271,20 @@ def test_english_locale_routes_assets_and_device_default(client):
     sw = client.get("/sw.js").text
     for asset in ("/en", "/locale-init.js", "/i18n.js", "/i18n-en.js"):
         assert f"'{asset}'" in sw, asset
-    assert "const CACHE = 'desdibot-shell-v52'" in sw
+    assert "const CACHE = 'desdibot-shell-v53'" in sw
     assert 'id="btn-lang"' in html and 'id="btn-lang-auth"' in html
     assert 'lang-toggle' in client.get("/theme.css").text
+
+
+def test_web_push_pwa_controls_and_service_worker(client):
+    html = client.get("/").text; app_js = client.get("/app.js").text; sw = client.get("/sw.js").text; css = client.get("/account.css").text; dictionary = client.get("/i18n-en.js").text
+    for control in ('push-section', 'push-title', 'btn-push-enable', 'btn-push-test', 'btn-push-disable', 'push-status-label', 'push-help', 'push-device-note'):
+        assert f'id="{control}"' in html, control
+    for needle in ['function enablePush', 'function disablePush', 'function sendPushTest', 'function refreshPushStatus', '/api/push/subscribe', '/api/push/unsubscribe', '/api/push/test', 'PushManager', 'Notification.requestPermission()', 'applicationServerKey: pushKeyBytes', 'pushSubscriptionPayload', 'detachPushFromServer', "addEventListener('message'", 'desdibot:navigate']:
+        assert needle in app_js, needle
+    for needle in ["addEventListener('push'", 'showNotification(title, options)', "addEventListener('notificationclick'", 'clients.matchAll', 'client.postMessage', 'clients.openWindow']:
+        assert needle in sw, needle
+    for selector in ('.push-shell', '.push-dot', '.push-actions', '.push-device-note'):
+        assert selector in css, selector
+    for entry in ('"Enviar aviso de prueba":"Send test notification"', '"Avisos activos en este dispositivo.":"Notifications are active on this device."', '"No se pudo entregar el aviso. Vuelve a activar los avisos o revisa los permisos de notificaciones del sistema.":"Could not deliver the notification. Re-enable notifications or check system notification permissions."'):
+        assert entry in dictionary, entry

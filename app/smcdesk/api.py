@@ -20,6 +20,7 @@ from . import auth
 from .config import ConfigError, public_schema
 from .market import MarketError, chart_source_label, fetch_chart, fetch_klines
 from .backtest_service import datasets as backtest_datasets, run_backtest
+from .push import push_config_from_env, validate_subscription
 from .real_account import ExchangeError
 from .service import ServiceError, iso_utc
 from .storage import now_ms
@@ -125,6 +126,25 @@ class OkxLiveStartBody(BaseModel):
 class ProviderBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
     provider: str
+
+
+class PushSubscriptionBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    endpoint: str = Field(max_length=2048)
+    p256dh: str = Field(max_length=512)
+    auth: str = Field(max_length=256)
+    lang: str = Field(default="es", max_length=8)
+    user_agent: str = Field(default="", max_length=240)
+
+
+class PushUnsubscribeBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    endpoint: str = Field(max_length=2048)
+
+
+class PushTestBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    lang: str = Field(default="es", max_length=8)
 
 
 def _error(status: int, code: str, message: str, field: str | None = None) -> JSONResponse:
@@ -417,6 +437,67 @@ def create_app(
         response.delete_cookie(auth.SESSION_COOKIE, path="/")
         return response
 
+    # ---------------------------------------------------------- web push
+    def _push_status_payload(workspace: Workspace) -> dict[str, Any]:
+        config = None
+        error_code = None
+        try:
+            config = push_config_from_env()
+        except Exception:
+            error_code = "invalid_configuration"
+        status = workspace.store.push_status()
+        return {
+            "ok": True, "configured": config is not None, "configuration_error": error_code,
+            "public_key": config.public_key if config is not None else None,
+            "subscriptions": status["n"], "max_subscriptions": 12,
+            "subscription_hashes": [item["endpoint_hash"] for item in workspace.store.push_subscriptions()],
+            "last_success_at": status["last_success_at"], "last_failure_at": status["last_failure_at"],
+        }
+
+    @app.get("/api/push/status")
+    async def push_status(workspace: Workspace = Depends(require_workspace)) -> dict[str, Any]:
+        return _push_status_payload(workspace)
+
+    @app.post("/api/push/subscribe")
+    async def push_subscribe(body: PushSubscriptionBody, workspace: Workspace = Depends(require_workspace_csrf)) -> dict[str, Any]:
+        try:
+            endpoint, p256dh, auth_key = validate_subscription(body.endpoint, body.p256dh, body.auth)
+        except ValueError as exc:
+            raise ServiceError(str(exc), 422, "invalid_push_subscription") from exc
+        config = None
+        try:
+            config = push_config_from_env()
+        except Exception as exc:
+            raise ServiceError("La configuración VAPID del servidor no es válida.", 503, "push_not_configured") from exc
+        if config is None:
+            raise ServiceError("El servidor aún no tiene configuradas las notificaciones push.", 503, "push_not_configured")
+        workspace.store.save_push_subscription(
+            endpoint=endpoint, p256dh=p256dh, auth=auth_key, lang=body.lang, user_agent=body.user_agent,
+        )
+        result = _push_status_payload(workspace)
+        result.update({"subscribed": True, "language": "en" if body.lang.lower().startswith("en") else "es"})
+        return result
+
+    @app.post("/api/push/unsubscribe")
+    async def push_unsubscribe(body: PushUnsubscribeBody, workspace: Workspace = Depends(require_workspace_csrf)) -> dict[str, Any]:
+        removed = workspace.store.delete_push_subscription(body.endpoint.strip())
+        result = _push_status_payload(workspace)
+        result.update({"removed": removed})
+        return result
+
+    @app.post("/api/push/test")
+    async def push_test(body: PushTestBody, workspace: Workspace = Depends(require_workspace_csrf)) -> dict[str, Any]:
+        try:
+            configured = push_config_from_env() is not None
+        except Exception:
+            configured = False
+        if not configured:
+            raise ServiceError("Las notificaciones push aún no están configuradas en el servidor.", 503, "push_not_configured")
+        if not workspace.store.push_subscriptions():
+            raise ServiceError("Activa primero los avisos en este dispositivo.", 409, "push_not_subscribed")
+        report = await asyncio.to_thread(workspace.push.deliver_test, "en" if body.lang.lower().startswith("en") else "es")
+        return {"ok": report["sent"] > 0, **report}
+
     # ------------------------------------------------- users (solo administradores)
     @app.get("/api/users")
     async def list_users(_: dict[str, Any] = Depends(require_admin)) -> dict[str, Any]:
@@ -463,6 +544,8 @@ def create_app(
         if loses_admin and len(active_admins) <= 1:
             raise ServiceError("Debe quedar al menos un administrador activo.", 409, "last_admin")
         store.update_user_access(user_id, role=body.role, active=body.active)
+        if body.active is False and workspaces.get_loaded(user_id) is not None:
+            workspaces.get_loaded(user_id).store.clear_push_subscriptions()
         changes = []
         if body.role is not None and body.role != target["role"]:
             changes.append(f"rol={body.role}")
@@ -483,6 +566,8 @@ def create_app(
         auth.validate_password(body.password, body.confirmation)
         store.update_user_password(user_id, auth.hash_password(body.password), must_change_password=True)
         store.add_log("info", "users.password_reset", f"{session['username']} restableció la contraseña de {target['username']}; sus sesiones fueron revocadas y deberá cambiarla al entrar.")
+        if workspaces.get_loaded(user_id) is not None:
+            workspaces.get_loaded(user_id).store.clear_push_subscriptions()
         return {"ok": True}
 
     # ---------------------------------------------------------------- read API

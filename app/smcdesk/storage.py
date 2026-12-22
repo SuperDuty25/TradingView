@@ -2,12 +2,13 @@
 from __future__ import annotations
 
 import json
+import hashlib
 import math
 from pathlib import Path
 import sqlite3
 import threading
 import time
-from typing import Any
+from typing import Any, Callable
 
 from .config import DEFAULTS, config_hash, validate_config
 
@@ -21,6 +22,7 @@ class Storage:
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.lock = threading.RLock()
+        self._log_hooks: list[Callable[[dict[str, Any]], None]] = []
         self.conn = sqlite3.connect(str(self.path), check_same_thread=False, timeout=15)
         self.conn.row_factory = sqlite3.Row
         with self.lock:
@@ -225,6 +227,21 @@ class Storage:
                     api_key_hint TEXT NOT NULL, fingerprint TEXT NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL,
                     verified_at INTEGER, account_json TEXT
                 );
+                CREATE TABLE IF NOT EXISTS push_subscriptions (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    endpoint TEXT NOT NULL UNIQUE,
+                    endpoint_hash TEXT NOT NULL UNIQUE,
+                    p256dh TEXT NOT NULL,
+                    auth TEXT NOT NULL,
+                    lang TEXT NOT NULL DEFAULT 'es',
+                    user_agent TEXT NOT NULL DEFAULT '',
+                    created_at INTEGER NOT NULL,
+                    updated_at INTEGER NOT NULL,
+                    last_success_at INTEGER,
+                    last_failure_at INTEGER,
+                    last_error TEXT
+                );
+                CREATE INDEX IF NOT EXISTS idx_push_subscriptions_updated ON push_subscriptions(updated_at);
                 """
             )
             # Migración aditiva desde el acceso de un solo usuario (v0.13.x).
@@ -398,13 +415,82 @@ class Storage:
             self._set_meta("last_processed_bar", "")
 
     # ------------------------------------------------------------------ logs
+    def register_log_hook(self, callback: Callable[[dict[str, Any]], None]) -> None:
+        """Suscriptor interno de logs (p. ej. Web Push); nunca debe romper el trading."""
+        if callback not in self._log_hooks:
+            self._log_hooks.append(callback)
+
     def add_log(self, level: str, event: str, message: str, data: dict[str, Any] | None = None) -> int:
-        with self.lock, self.conn:
+        ts = now_ms()
+        with self.lock:
             cur = self.conn.execute(
                 "INSERT INTO logs(ts,level,event,message,data_json) VALUES (?,?,?,?,?)",
-                (now_ms(), level, event, message, json.dumps(data, ensure_ascii=False) if data is not None else None),
+                (ts, level, event, message, json.dumps(data, ensure_ascii=False) if data is not None else None),
             )
-            return int(cur.lastrowid)
+            self.conn.commit()
+            log_id = int(cur.lastrowid)
+        record = {"id": log_id, "ts": ts, "level": level, "event": event, "message": message, "data": data}
+        for callback in list(self._log_hooks):
+            try:
+                callback(record)
+            except Exception:
+                pass
+        return log_id
+
+    # ------------------------------------------------------------- web push
+    def save_push_subscription(self, *, endpoint: str, p256dh: str, auth: str, lang: str = "es", user_agent: str = "") -> int:
+        now = now_ms()
+        digest = hashlib.sha256(endpoint.encode("utf-8")).hexdigest()
+        language = "en" if str(lang).lower().startswith("en") else "es"
+        with self.lock, self.conn:
+            self.conn.execute(
+                """INSERT INTO push_subscriptions(endpoint,endpoint_hash,p256dh,auth,lang,user_agent,created_at,updated_at)
+                   VALUES (?,?,?,?,?,?,?,?)
+                   ON CONFLICT(endpoint_hash) DO UPDATE SET endpoint=excluded.endpoint,p256dh=excluded.p256dh,
+                     auth=excluded.auth,lang=excluded.lang,user_agent=excluded.user_agent,updated_at=excluded.updated_at,
+                     last_error=NULL""",
+                (endpoint, digest, p256dh, auth, language, str(user_agent or "")[:240], now, now),
+            )
+            row = self.conn.execute("SELECT id FROM push_subscriptions WHERE endpoint_hash=?", (digest,)).fetchone()
+            subscription_id = int(row["id"])
+            # Cupo por espacio de trabajo; los dispositivos más antiguos se retiran.
+            extras = self.conn.execute(
+                "SELECT id FROM push_subscriptions ORDER BY updated_at DESC, id DESC LIMIT -1 OFFSET ?", (12,)
+            ).fetchall()
+            for extra in extras:
+                self.conn.execute("DELETE FROM push_subscriptions WHERE id=?", (int(extra["id"]),))
+            return subscription_id
+
+    def push_subscriptions(self) -> list[dict[str, Any]]:
+        with self.lock:
+            return [dict(row) for row in self.conn.execute("SELECT * FROM push_subscriptions ORDER BY updated_at DESC, id DESC")]
+
+    def delete_push_subscription_by_id(self, subscription_id: int) -> bool:
+        with self.lock, self.conn:
+            return self.conn.execute("DELETE FROM push_subscriptions WHERE id=?", (int(subscription_id),)).rowcount > 0
+
+    def delete_push_subscription(self, endpoint: str) -> bool:
+        digest = hashlib.sha256(endpoint.encode("utf-8")).hexdigest()
+        with self.lock, self.conn:
+            return self.conn.execute("DELETE FROM push_subscriptions WHERE endpoint_hash=?", (digest,)).rowcount > 0
+
+    def clear_push_subscriptions(self) -> int:
+        with self.lock, self.conn:
+            return self.conn.execute("DELETE FROM push_subscriptions").rowcount
+
+    def mark_push_delivery(self, subscription_id: int, success: bool, error: str = "") -> None:
+        with self.lock, self.conn:
+            if success:
+                self.conn.execute("UPDATE push_subscriptions SET last_success_at=?, last_error=NULL WHERE id=?", (now_ms(), int(subscription_id)))
+            else:
+                self.conn.execute("UPDATE push_subscriptions SET last_failure_at=?, last_error=? WHERE id=?", (now_ms(), str(error)[:240], int(subscription_id)))
+
+    def push_status(self) -> dict[str, Any]:
+        with self.lock:
+            row = self.conn.execute(
+                "SELECT COUNT(*) AS n, MAX(updated_at) AS updated_at, MAX(last_success_at) AS last_success_at, MAX(last_failure_at) AS last_failure_at FROM push_subscriptions"
+            ).fetchone()
+            return {key: (int(row[key]) if row[key] is not None else (0 if key == "n" else None)) for key in ("n", "updated_at", "last_success_at", "last_failure_at")}
 
     def logs(self, limit: int = 50) -> list[dict[str, Any]]:
         limit = max(1, min(int(limit), 1000))

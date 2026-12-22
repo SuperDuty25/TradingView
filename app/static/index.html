@@ -9,18 +9,18 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" id="favicon" type="image/png" href="/brand/favicon-light.png">
   <link rel="apple-touch-icon" href="/icons/icon-180.png">
-  <script src="/theme-init.js?v=0.20.0"></script>
-  <script src="/locale-init.js?v=0.20.0"></script>
-  <link rel="stylesheet" href="/styles.css?v=0.20.0">
-  <link rel="stylesheet" href="/theme.css?v=0.20.0">
-  <link rel="stylesheet" href="/testnet.css?v=0.20.0">
-  <link rel="stylesheet" href="/account.css?v=0.20.0">
-  <link rel="stylesheet" href="/chart-studio.css?v=0.20.0">
+  <script src="/theme-init.js?v=0.21.0"></script>
+  <script src="/locale-init.js?v=0.21.0"></script>
+  <link rel="stylesheet" href="/styles.css?v=0.21.0">
+  <link rel="stylesheet" href="/theme.css?v=0.21.0">
+  <link rel="stylesheet" href="/testnet.css?v=0.21.0">
+  <link rel="stylesheet" href="/account.css?v=0.21.0">
+  <link rel="stylesheet" href="/chart-studio.css?v=0.21.0">
   <script src="/vendor/lightweight-charts.js" defer></script>
-  <script src="/chart.js?v=0.20.0" defer></script>
-  <script src="/i18n-en.js?v=0.20.0" defer></script>
-  <script src="/i18n.js?v=0.20.0" defer></script>
-  <script src="/app.js?v=0.20.0" defer></script>
+  <script src="/chart.js?v=0.21.0" defer></script>
+  <script src="/i18n-en.js?v=0.21.0" defer></script>
+  <script src="/i18n.js?v=0.21.0" defer></script>
+  <script src="/app.js?v=0.21.0" defer></script>
 </head>
 <body>
   <div id="boot-screen" class="boot-screen" role="status" aria-live="polite">
@@ -156,7 +156,7 @@
         <button id="btn-install" class="text-btn accent" type="button" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M8 11l4 4 4-4M5 19h14"/></svg> Instalar como app</button>
         <button id="btn-account" class="account-link" type="button" aria-haspopup="dialog" aria-controls="access-dialog" title="Abrir mi cuenta y la administración de usuarios"><span class="account-avatar" id="sidebar-avatar" aria-hidden="true">A</span><span class="account-details"><strong id="sidebar-username">—</strong><small id="btn-account-label">Cuenta y seguridad</small></span><svg class="account-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
         <button id="btn-logout" class="text-btn" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"/></svg> Cerrar sesión</button>
-        <span class="version-line" id="sidebar-version">DesDiBot · v0.20.0</span>
+        <span class="version-line" id="sidebar-version">DesDiBot · v0.21.0</span>
       </div>
     </aside>
 
@@ -748,6 +748,24 @@
         <span class="role-pill" id="access-role-pill">ADMIN</span>
       </div>
       <p class="access-env-note" id="access-env-note" hidden></p>
+
+      <section class="access-section push-section" id="push-section" aria-labelledby="push-title" hidden>
+        <div class="access-section-head">
+          <span class="eyebrow">AVISOS EN TU TELÉFONO</span>
+          <h4 id="push-title">Notificaciones Web Push</h4>
+          <p>Recibe un aviso cuando el bot ejecute una orden, cierre una posición o detecte un bloqueo o una pérdida de protección. La ejecución sigue viviendo solo en Railway.</p>
+        </div>
+        <div class="push-shell">
+          <div class="push-state"><span class="push-dot" id="push-dot" aria-hidden="true"></span><div><strong id="push-status-label">Comprobando avisos…</strong><small id="push-help">Verificando este dispositivo y el servidor.</small></div></div>
+          <div class="push-actions">
+            <button id="btn-push-enable" class="btn btn-primary" type="button" hidden>Activar avisos en este dispositivo</button>
+            <button id="btn-push-test" class="btn btn-subtle" type="button" hidden>Enviar aviso de prueba</button>
+            <button id="btn-push-disable" class="btn btn-danger-ghost" type="button" hidden>Desactivar en este dispositivo</button>
+          </div>
+          <p class="push-device-note" id="push-device-note">En iPhone, instala DesDiBot en la pantalla de inicio y ábrela desde ahí para permitir los avisos (iOS 16.4 o superior). En Android funciona desde Chrome con permiso de notificaciones.</p>
+          <p class="form-error" id="push-error" role="alert" hidden></p>
+        </div>
+      </section>
 
       <section class="access-section" aria-labelledby="password-section-title">
         <div class="access-section-head">
