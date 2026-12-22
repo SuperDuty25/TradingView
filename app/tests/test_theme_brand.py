@@ -193,7 +193,7 @@ def test_chart_studio_mobile_viewer_active_menu_and_trade_history(client):
 
 
 def test_okx_daily_risk_controls_use_losing_trades_and_capital_percentage(client):
-    html = client.get("/").text; app_js = client.get("/app.js").text; dictionary = client.get("/i18n-en.js").text
+    html = client.get("/").text; app_js = client.get("/app.js").text; css = client.get("/chart-studio.css").text; dictionary = client.get("/i18n-en.js").text
     for control in ('okx-max-losses', 'okx-loss-pct', 'okxl-max-losses', 'okxl-loss-pct'):
         assert f'id="{control}"' in html, control
     for old in ('okx-daily-loss', 'okx-max-trades', 'okxl-daily-loss', 'okxl-max-trades'):
@@ -201,8 +201,9 @@ def test_okx_daily_risk_controls_use_losing_trades_and_capital_percentage(client
     assert html.count('Máximo de operaciones perdedoras por día') >= 2 and html.count('% del capital') >= 2
     assert html.count('id="okx-max-losses"') == 1 and 'id="okx-max-losses" class="param-control" type="number" min="1" max="5" step="1"' in html
     assert 'id="okx-loss-pct" class="param-control" type="number" min="0.1" max="5" step="0.5"' in html
-    for needle in ('function riskPolicySummary', "daily_loss_limit_pct: pct, max_losing_trades_per_day: maxLosses", "daily_loss_limit_pct: pct, max_losing_trades_per_day: maxLosses", "riskPolicySummary(risk, 'ficticios')", "riskPolicySummary(risk, 'reales')", 'capital de referencia', 'losing_trades_today'):
+    for needle in ('function riskPolicySummary', "daily_loss_limit_pct: pct, max_losing_trades_per_day: maxLosses", "riskPolicySummary(risk, 'ficticios')", "riskPolicySummary(risk, 'reales')", 'capital de referencia', 'losing_trades_today'):
         assert needle in app_js, needle
+    assert '#okx-risk-form, #okxl-risk-form { grid-template-columns: 1fr 1fr; }' in css and '#okx-risk-form .btn, #okxl-risk-form .btn { grid-column: 1 / -1; justify-self: end; }' in css
     for entry in ('"Máximo de operaciones perdedoras por día":"Maximum losing trades per day"', '"Límite de pérdida diaria (% del capital)":"Daily loss limit (% of capital)"', '"pérdidas/día":"losses/day"'):
         assert entry in dictionary, entry
 
