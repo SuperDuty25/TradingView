@@ -5,6 +5,7 @@
 const $ = (id) => document.getElementById(id);
 const clone = (value) => JSON.parse(JSON.stringify(value));
 const nf2 = new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const nfRisk = new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: 'always' });
 const USERNAME_RE = /^[a-z0-9](?:[a-z0-9._-]{1,30}[a-z0-9])$/;
 // Única fuente de los títulos de cabecera para las seis vistas. Tanto setView
 // como renderChrome (que corre con cada evento SSE) deben conocerlas todas.
@@ -62,9 +63,10 @@ function fmtUsdt(value) { return nf2.format(Number(value) || 0); }
 function riskPolicySummary(risk = {}, kind = 'ficticios') {
   const maxLosses = Number(risk.max_losing_trades_per_day ?? 5), losing = Number(risk.losing_trades_today || 0);
   const capital = Number(risk.capital_reference || 0), limitPct = Number(risk.daily_loss_limit_pct ?? 5);
+  const money = (value) => nfRisk.format(Number(value) || 0);
   if (!(capital > 0)) return `Hoy (UTC): ${losing}/${maxLosses} operaciones perdedoras · capital de referencia pendiente de conexión · tope diario ${nf2.format(limitPct)} % del capital.`;
   const flags = `${risk.loss_limit_reached ? ' · LÍMITE DE PÉRDIDA ALCANZADO' : ''}${risk.losing_trades_limit_reached ? ' · MÁXIMO DE OPERACIONES PERDEDORAS ALCANZADO' : ''}`;
-  return `Hoy (UTC): ${losing}/${maxLosses} operaciones perdedoras · pérdida diaria estimada ${fmtUsdt(risk.loss_used)} USDT ${kind} (${nf2.format(Number(risk.loss_pct_used || 0))} % del capital de referencia ${fmtUsdt(capital)} USDT) · tope ${nf2.format(limitPct)} % = ${fmtUsdt(risk.daily_loss_limit_usdt)} USDT · restante ${fmtUsdt(risk.remaining_loss_budget)} USDT${flags}.`;
+  return `Hoy (UTC): ${losing}/${maxLosses} operaciones perdedoras · pérdida diaria estimada ${money(risk.loss_used)} USDT ${kind} (${nf2.format(Number(risk.loss_pct_used || 0))} % del capital de referencia ${money(capital)} USDT) · tope ${nf2.format(limitPct)} % = ${money(risk.daily_loss_limit_usdt)} USDT · restante ${money(risk.remaining_loss_budget)} USDT${flags}.`;
 }
 
 function fmtTime(value) {
