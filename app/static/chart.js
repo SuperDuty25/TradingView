@@ -13,12 +13,12 @@
   const INDICATOR_NAMES = ['volume', 'ema20', 'ema50', 'ema200', 'sma200', 'bollinger', 'keltner', 'vwap', 'rsi', 'macd', 'stoch', 'atr'];
   const TOOL_POINTS = { cursor: 0, horizontal: 1, vertical: 1, trend: 2, ray: 2, rect: 2, fib: 2, measure: 2, channel: 3, position: 2 };
   const DB = {
-    initialized: false, chart: null, candle: null, volume: null, candles: [], markerPlugin: null,
+    initialized: false, chart: null, candle: null, volume: null, candles: [],
     symbol: 'BTCUSDT', timeframe: '15m', hasData: false, seq: 0,
     tool: 'cursor', pending: [], pointer: null, drawings: [], redo: [],
     overlays: [], mini: { rsi: null, macd: null, stoch: null, atr: null }, indicatorSeq: 0,
     timer: null, resizeObserver: null, indicators: new Set(['volume', 'ema20', 'ema50']), showTrades: true,
-    positionSig: null, feedProvider: null, pendingPositionFocus: false, tradeSig: null, tradeInputSig: null, tradeFocusDone: false, historyTrades: [], historyUnmapped: 0,
+    positionSig: null, feedProvider: null, pendingPositionFocus: false, tradeSig: null, tradeInputSig: null, tradeFocusDone: false, historyTrades: [], historyUnmapped: 0, activeTradeKey: null, railSig: null, detailSig: null,
   };
   const IND_KEY = 'desdibot_chart_indicators_v1';
   const TRADES_KEY = 'desdibot_chart_trades_v1';
@@ -171,7 +171,6 @@
     });
     DB.volume = chart.addSeries(L.HistogramSeries, { priceScaleId: 'volume', priceFormat: { type: 'volume' }, priceLineVisible: false, lastValueVisible: false });
     chart.priceScale('volume').applyOptions({ scaleMargins: { top: 0.82, bottom: 0 }, visible: false });
-    DB.markerPlugin = L.createSeriesMarkers(DB.candle, []);
 
     chart.subscribeCrosshairMove((param) => {
       if (!param || !param.time || !param.point) { updateReadout(DB.candles[DB.candles.length - 1]); return; }
@@ -180,6 +179,7 @@
     });
     chart.timeScale().subscribeVisibleLogicalRangeChange((range) => {
       scheduleDraw();
+      scheduleTradeRailPosition();
       if (!range) return;
       for (const key of MINI_PANES) {
         const mini = DB.mini[key];
@@ -199,6 +199,7 @@
       const h = $id(`${key}-chart`); if (h && h.clientWidth) mini.chart.applyOptions({ width: h.clientWidth, height: h.clientHeight });
     }
     scheduleDraw();
+    scheduleTradeRailPosition();
   }
 
   function updateReadout(bar) {
@@ -431,7 +432,7 @@
     renderTradeMarkers();
   }
 
-  /* ------------------------------------------------ historial de operaciones en las velas */
+  /* ------------------------------------------------ historial de operaciones fuera de las velas */
   function closedChartTrades() {
     if (typeof state === 'undefined' || !state || !DB.symbol) return [];
     const defs = [
@@ -477,20 +478,111 @@
     let start = Math.max(0, Math.min(item.index - Math.floor(span * 0.3), last - span + 1));
     DB.chart.timeScale().setVisibleLogicalRange({ from: start - 0.5, to: Math.min(last + 5, start + span) + 0.5 });
   }
+
+  const tradeEsc = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[char]));
+  const tradeIsEnglish = () => document.documentElement.lang === 'en';
+  function tradeSigned(value, suffix = '') {
+    const n = Number(value); if (!Number.isFinite(n)) return '—';
+    return `${n > 0 ? '+' : ''}${nf2.format(n)}${suffix}`;
+  }
+  function tradeDuration(ms) {
+    const secs = Math.max(0, Math.round(Number(ms || 0) / 1000)), hours = Math.floor(secs / 3600), minutes = Math.floor((secs % 3600) / 60), seconds = secs % 60;
+    if (hours >= 24) { const days = Math.floor(hours / 24); return `${days} d ${hours % 24} h ${minutes} min`; }
+    const parts = []; if (hours) parts.push(`${hours} h`); if (hours || minutes) parts.push(`${minutes} min`); if (!hours) parts.push(`${seconds} s`);
+    return parts.join(' ');
+  }
+  function tradeTime(ms) {
+    const date = new Date(Number(ms || 0)); if (!Number.isFinite(date.getTime())) return '—';
+    return new Intl.DateTimeFormat(tradeIsEnglish() ? 'en-US' : 'es-VE', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(date);
+  }
+  function tradeDetailHtml(item) {
+    const t = item.trade, en = tradeIsEnglish(), long = Number(t.side) > 0, sideClass = long ? 'long' : 'short', sideLabel = en ? (long ? 'LONG' : 'SHORT') : (long ? 'LARGO' : 'CORTO');
+    const pnl = Number(t.pnl), r = Number(t.r_multiple), base = String(t.symbol || '').split('-')[0] || '';
+    const pnlClass = pnl > 0 ? 'pos' : pnl < 0 ? 'neg' : '';
+    const quantity = new Intl.NumberFormat(en ? 'en-US' : 'es-VE', { maximumFractionDigits: 6 }).format(Number(t.qty) || 0);
+    const labels = en ? { kicker: 'CLOSED TRADE DETAIL', net: 'NET RESULT', entry: 'Entry', exit: 'Exit', stop: 'Stop Loss', take: 'Take Profit', qty: 'Base quantity', duration: 'Duration', entryTime: 'Entry · local time', exitTime: 'Exit · local time', reason: 'Close reason', evidence: 'CHART EVIDENCE', hint: 'Opens only when you choose it.' }
+      : { kicker: 'DETALLE DE LA OPERACIÓN CERRADA', net: 'RESULTADO NETO', entry: 'Entrada', exit: 'Salida', stop: 'Stop Loss', take: 'Take Profit', qty: 'Cantidad base', duration: 'Duración', entryTime: 'Entrada · hora local', exitTime: 'Salida · hora local', reason: 'Motivo de cierre', evidence: 'EVIDENCIA GRÁFICA', hint: 'Se abre solo cuando la eliges.' };
+    const cell = (label, value) => `<div><dt>${label}</dt><dd>${value}</dd></div>`;
+    const evidence = [];
+    if (typeof t.review_url === 'string' && /^\/api\/okx(?:-live)?\/reviews\/[A-Za-z0-9_.-]+$/.test(t.review_url)) {
+      const title = en ? `Close review · ${item.venue}` : `Revisión al cierre · ${item.venue}`;
+      const alt = en ? 'Post-close chart review of the trade' : 'Revisión gráfica posterior al cierre de la operación';
+      const eyebrow = en ? 'POST-CLOSE CAPTURE' : 'CAPTURA POSTERIOR AL CIERRE';
+      evidence.push(`<a class="trade-detail-link primary okx-snapshot-open okx-review-open" href="${tradeEsc(t.review_url)}" data-snapshot-title="${tradeEsc(title)}" data-snapshot-subtitle="${tradeEsc(`${sideLabel} · ${t.symbol} · ${tradeTime(t.entry_ts)}`)}" data-snapshot-alt="${tradeEsc(alt)}" data-snapshot-eyebrow="${tradeEsc(eyebrow)}">${en ? 'Close review' : 'Revisión al cierre'}</a>`);
+    }
+    if (typeof t.snapshot_url === 'string' && /^\/api\/okx(?:-live)?\/snapshots\/[A-Za-z0-9_.-]+$/.test(t.snapshot_url)) {
+      const title = en ? `Entry capture · ${item.venue}` : `Captura de entrada · ${item.venue}`;
+      const alt = en ? 'Immutable capture at entry' : 'Captura inmutable del momento de la entrada';
+      const eyebrow = en ? 'ENTRY CAPTURE · CLOSED TRADE' : 'CAPTURA DE ENTRADA · OPERACIÓN CERRADA';
+      evidence.push(`<a class="trade-detail-link okx-snapshot-open okx-entry-open" href="${tradeEsc(t.snapshot_url)}" data-snapshot-title="${tradeEsc(title)}" data-snapshot-subtitle="${tradeEsc(`${sideLabel} · ${t.symbol} · ${tradeTime(t.entry_ts)}`)}" data-snapshot-alt="${tradeEsc(alt)}" data-snapshot-eyebrow="${tradeEsc(eyebrow)}">${en ? 'Entry' : 'Entrada'}</a>`);
+    }
+    return `<article class="trade-detail-card">
+      <header class="trade-detail-head"><div class="trade-detail-title"><span class="eyebrow">${labels.kicker} · N.º ${item.index + 1}</span><h4><span class="trade-detail-side ${sideClass}">${sideLabel}</span><span>${tradeEsc(item.venue)} · ${tradeEsc(t.symbol || '—')}</span></h4></div>
+      <div class="trade-detail-result ${pnlClass}"><span>${labels.net}</span><strong>${tradeSigned(pnl, ' USDT')}</strong><b>${tradeSigned(r, ' R')}</b></div>
+      <button type="button" class="trade-detail-close" data-trade-detail-close aria-label="${en ? 'Close trade details' : 'Cerrar detalle de la operación'}">×</button></header>
+      <dl class="trade-detail-grid">
+        ${cell(labels.entry, nfPrice(t.entry_price))}${cell(labels.exit, nfPrice(t.exit_price))}${cell(labels.stop, nfPrice(t.stop_price))}${cell(labels.take, nfPrice(t.take_price))}
+        ${cell(labels.qty, `${quantity}${base ? ` ${tradeEsc(base)}` : ''}`)}${cell(labels.duration, tradeDuration(Number(t.exit_ts) - Number(t.entry_ts)))}
+        ${cell(labels.entryTime, tradeTime(t.entry_ts))}${cell(labels.exitTime, tradeTime(t.exit_ts))}${cell(labels.reason, tradeEsc(t.reason || '—'))}
+      </dl>
+      ${evidence.length ? `<footer class="trade-detail-evidence"><span><b>${labels.evidence}</b><small>${labels.hint}</small></span><div>${evidence.join('')}</div></footer>` : ''}
+    </article>`;
+  }
+  function syncTradeSelection() {
+    const detail = $id('trade-marker-detail'); if (!detail) return;
+    const item = DB.activeTradeKey ? DB.historyTrades.find((entry) => entry.key === DB.activeTradeKey) : null;
+    for (const button of document.querySelectorAll('#trade-marker-track .trade-marker')) {
+      const candidate = DB.historyTrades[Number(button.dataset.tradeIndex)], on = !!(item && candidate && candidate.key === item.key);
+      button.classList.toggle('active', on); button.setAttribute('aria-expanded', String(on));
+    }
+    if (!item) { DB.activeTradeKey = null; DB.detailSig = null; detail.hidden = true; detail.innerHTML = ''; return; }
+    const signature = JSON.stringify([item.key, item.venue, item.trade]);
+    if (detail.hidden || signature !== DB.detailSig) { detail.innerHTML = tradeDetailHtml(item); DB.detailSig = signature; }
+    detail.hidden = false;
+  }
+  function closeTradeDetail(restoreFocus = false) {
+    const key = DB.activeTradeKey; DB.activeTradeKey = null; syncTradeSelection();
+    if (restoreFocus && key) for (const button of document.querySelectorAll('#trade-marker-track .trade-marker')) { if (DB.historyTrades[Number(button.dataset.tradeIndex)]?.key === key) { button.focus({ preventScroll: true }); break; } }
+  }
+  function positionTradeMarkers() {
+    const chart = DB.chart, host = $id('price-chart'), track = $id('trade-marker-track'); if (!chart || !host || !track) return;
+    const buttons = [...track.querySelectorAll('.trade-marker')]; const lanes = [];
+    for (const button of buttons) {
+      const item = DB.historyTrades[Number(button.dataset.tradeIndex)]; if (!item) { button.hidden = true; continue; }
+      const coordinate = Number(chart.timeScale().timeToCoordinate(item.time)); const visible = Number.isFinite(coordinate) && coordinate >= 0 && coordinate <= host.clientWidth;
+      button.hidden = !visible; if (!visible) continue;
+      const x = Math.max(23, Math.min(Math.max(23, track.clientWidth - 23), coordinate)), width = button.offsetWidth || 46; let lane = 0;
+      while (lanes[lane] !== undefined && x - lanes[lane] < width + 7) lane += 1;
+      lanes[lane] = x; button.style.left = `${x}px`; button.style.top = `${lane * 32}px`;
+    }
+    track.style.height = `${Math.max(29, lanes.length * 32)}px`;
+  }
+  let tradeRailFrame = 0;
+  function scheduleTradeRailPosition() {
+    if (tradeRailFrame) return; tradeRailFrame = window.requestAnimationFrame(() => { tradeRailFrame = 0; positionTradeMarkers(); });
+  }
   function renderTradeMarkers() {
-    if (!DB.markerPlugin || !DB.candles.length) return;
-    const all = closedChartTrades(), mapped = [], markers = [], english = document.documentElement.lang === 'en';
+    const rail = $id('trade-marker-rail'), track = $id('trade-marker-track'), detail = $id('trade-marker-detail');
+    if (!rail || !track || !detail) return;
+    const all = closedChartTrades(), mapped = [], english = tradeIsEnglish();
     if (DB.showTrades) for (const item of all) {
       const index = chartTradeIndex(item.ts); if (index < 0) continue;
-      const t = item.trade, side = Number(t.side) > 0 ? 1 : -1, r = Number(t.r_multiple);
-      mapped.push({ ...item, index, time: DB.candles[index].time });
-      markers.push({
-        time: DB.candles[index].time, position: side > 0 ? 'belowBar' : 'aboveBar', shape: side > 0 ? 'arrowUp' : 'arrowDown',
-        color: side > 0 ? palette().up : palette().down, size: 2,
-        text: `${item.short} · ${side > 0 ? (english ? 'LONG' : 'LARGO') : (english ? 'SHORT' : 'CORTO')}${Number.isFinite(r) ? ` · ${r > 0 ? '+' : ''}${nf2.format(r)}R` : ''}`,
-      });
+      mapped.push({ ...item, index, number: mapped.length + 1, time: DB.candles[index].time });
     }
-    DB.historyTrades = mapped; DB.historyUnmapped = all.length - mapped.length; DB.markerPlugin.setMarkers(markers); updateChartHistoryUi();
+    DB.historyTrades = mapped; DB.historyUnmapped = all.length - mapped.length; updateChartHistoryUi();
+    if (!DB.showTrades) DB.activeTradeKey = null;
+    rail.hidden = !DB.showTrades || mapped.length === 0;
+    if (rail.hidden) { track.innerHTML = ''; track.style.height = ''; DB.railSig = null; DB.activeTradeKey = null; syncTradeSelection(); return; }
+    if (DB.activeTradeKey && !mapped.some((item) => item.key === DB.activeTradeKey)) DB.activeTradeKey = null;
+    const signature = JSON.stringify(mapped.map((item) => [item.key, item.index, item.time, item.venue, item.trade.side, item.trade.r_multiple, item.trade.pnl, item.trade.exit_price, item.trade.exit_ts, item.trade.reason, item.trade.review_url || '', item.trade.snapshot_url || '']));
+    if (signature !== DB.railSig) {
+      track.innerHTML = mapped.map((item, index) => {
+        const side = Number(item.trade.side) > 0 ? 'long' : 'short', sideLabel = english ? (side === 'long' ? 'long' : 'short') : (side === 'long' ? 'largo' : 'corto');
+        const aria = english ? `Trade ${item.number}: ${item.venue}, ${sideLabel}. View details.` : `Operación ${item.number}: ${item.venue}, ${sideLabel}. Ver detalle.`;
+        return `<button type="button" class="trade-marker ${side}" data-trade-index="${index}" aria-controls="trade-marker-detail" aria-expanded="false" aria-label="${tradeEsc(aria)}" title="${english ? 'View details' : 'Ver detalle'}"><span class="trade-marker-number">${item.number}</span><span class="trade-marker-direction" aria-hidden="true">${side === 'long' ? '▲' : '▼'}</span></button>`;
+      }).join(''); DB.railSig = signature;
+    }
+    syncTradeSelection(); scheduleTradeRailPosition();
     if (DB.showTrades && mapped.length && !DB.tradeFocusDone) {
       DB.tradeFocusDone = true;
       if (!activeChartPositions().length) focusLatestTrade(mapped[mapped.length - 1]);
@@ -758,6 +850,16 @@
       if (DB.historyTrades.length) focusLatestTrade(DB.historyTrades[DB.historyTrades.length - 1]);
       else toast('No hay una operación cerrada dentro del rango cargado.', 'info');
     });
+    $id('trade-marker-track').addEventListener('click', (event) => {
+      const button = event.target.closest('.trade-marker'); if (!button) return;
+      const item = DB.historyTrades[Number(button.dataset.tradeIndex)]; if (!item) return;
+      DB.activeTradeKey = DB.activeTradeKey === item.key ? null : item.key;
+      syncTradeSelection();
+    });
+    $id('trade-marker-detail').addEventListener('click', (event) => {
+      if (!event.target.closest('[data-trade-detail-close]')) return;
+      closeTradeDetail(true);
+    });
     $id('btn-indicators').addEventListener('click', (event) => {
       event.stopPropagation(); const menu = $id('indicator-menu'); const show = menu.hidden; menu.hidden = !show; $id('btn-indicators').setAttribute('aria-expanded', String(show));
     });
@@ -793,6 +895,7 @@
     svg.addEventListener('pointercancel', () => { DB.pointer = null; redrawDrawings(); });
     document.addEventListener('keydown', (event) => {
       if (event.key === 'Escape') {
+        if (DB.activeTradeKey) { closeTradeDetail(true); return; }
         if ($id('indicator-menu') && !$id('indicator-menu').hidden) { $id('indicator-menu').hidden = true; $id('btn-indicators').setAttribute('aria-expanded', 'false'); }
         const panel = document.querySelector('.chart-panel');
         if (panel && panel.classList.contains('is-expanded')) { toggleChartFullscreen(); return; }
@@ -824,7 +927,7 @@
     $id('chart-title-symbol').textContent = symbol; $id('chart-legend-symbol').textContent = `${symbol} · ${timeframe}`;
     $id('chart-live-price').textContent = '—'; setTool('cursor'); loadDrawings();
     DB.overlays.forEach((series) => { try { DB.chart.removeSeries(series); } catch (_) { /* nada */ } }); DB.overlays = [];
-    DB.candles = []; DB.candle.setData([]); DB.volume.setData([]); DB.markerPlugin.setMarkers([]); DB.historyTrades = []; DB.historyUnmapped = 0; updateChartHistoryUi();
+    DB.candles = []; DB.candle.setData([]); DB.volume.setData([]); DB.historyTrades = []; DB.historyUnmapped = 0; DB.activeTradeKey = null; DB.railSig = null; DB.detailSig = null; renderTradeMarkers(); updateChartHistoryUi();
     for (const key of MINI_PANES) destroyMini(key);
     for (const key of ['chart-o', 'chart-h', 'chart-l', 'chart-c', 'chart-change', 'chart-v']) $id(key).textContent = '—';
     setMessage(`Cargando ${symbol} · ${timeframe}…`); redrawDrawings();

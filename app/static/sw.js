@@ -1,5 +1,5 @@
 /* DesDiBot service worker: cachea solo el shell estático, nunca la API. */
-const CACHE = 'desdibot-shell-v50';
+const CACHE = 'desdibot-shell-v51';
 const ASSETS = [
   '/', '/en', '/index.html', '/styles.css', '/theme.css', '/testnet.css', '/account.css', '/chart-studio.css', '/theme-init.js', '/locale-init.js', '/i18n.js', '/i18n-en.js', '/app.js', '/chart.js', '/vendor/lightweight-charts.js', '/manifest.webmanifest',
   '/favicon.ico', '/brand/favicon-light.png', '/brand/favicon-dark.png',

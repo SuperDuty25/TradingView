@@ -15,7 +15,7 @@ def png_size(path: Path) -> tuple[int, int]:
 
 def test_theme_shell_assets_and_toggle_controls(client):
     html = client.get("/").text
-    for expected in ['data-theme="dark"', 'id="btn-theme"', 'id="btn-theme-auth"', 'id="theme-color-meta"', 'href="/theme.css?v=0.18.1"', 'src="/theme-init.js?v=0.18.1"', 'id="favicon"']:
+    for expected in ['data-theme="dark"', 'id="btn-theme"', 'id="btn-theme-auth"', 'id="theme-color-meta"', 'href="/theme.css?v=0.19.0"', 'src="/theme-init.js?v=0.19.0"', 'id="favicon"']:
         assert expected in html
     assert html.count('class="logo-for-light"') == 4 and html.count('class="logo-for-dark"') == 4
     for path in ["/styles.css", "/theme.css", "/theme-init.js", "/brand/favicon-light.png", "/brand/favicon-dark.png", "/brand/desdibot-wordmark-light.png", "/brand/desdibot-wordmark-dark.png", "/favicon.ico"]:
@@ -26,10 +26,10 @@ def test_theme_shell_assets_and_toggle_controls(client):
     css = client.get("/theme.css").text
     assert 'html[data-theme="light"] .theme-toggle .sun' in css and 'html[data-theme="dark"] .theme-toggle .moon' in css
     assert 'html[data-theme="light"] .chart-panel' in css and 'html[data-theme="light"] .real-panel' in css
-    assert "const CACHE = 'desdibot-shell-v50'" in client.get("/sw.js").text and '/chart-studio.css' in client.get("/sw.js").text
+    assert "const CACHE = 'desdibot-shell-v51'" in client.get("/sw.js").text and '/chart-studio.css' in client.get("/sw.js").text
     # cache-busting de app.js y testnet.css explícitamente
-    assert 'src="/app.js?v=0.18.1"' in html and 'href="/testnet.css?v=0.18.1"' in html
-    assert 'href="/account.css?v=0.18.1"' in html and 'href="/chart-studio.css?v=0.18.1"' in html and '/account.css' in client.get("/sw.js").text
+    assert 'src="/app.js?v=0.19.0"' in html and 'href="/testnet.css?v=0.19.0"' in html
+    assert 'href="/account.css?v=0.19.0"' in html and 'href="/chart-studio.css?v=0.19.0"' in html and '/account.css' in client.get("/sw.js").text
     assert "ignoreSearch: true" in client.get("/sw.js").text
     # Regresión v0.4.1: una respuesta 401 tardía no reinicia el acceso ni borra lo escrito.
     app_js = client.get("/app.js").text
@@ -155,7 +155,7 @@ def test_theme_shell_assets_and_toggle_controls(client):
 
 
 def test_chart_studio_mobile_viewer_active_menu_and_trade_history(client):
-    html = client.get("/").text; app_js = client.get("/app.js").text; chart_js = client.get("/chart.js").text; css = client.get("/chart-studio.css").text
+    html = client.get("/").text; app_js = client.get("/app.js").text; chart_js = client.get("/chart.js").text; css = client.get("/chart-studio.css").text; dictionary = client.get("/i18n-en.js").text
     # Visor dentro de la app: sin pestaña nueva, con cabecera fija y controles táctiles de zoom/cierre.
     assert 'id="snapshot-dialog"' in html and 'id="snapshot-close"' in html and 'id="snapshot-fit"' in html
     assert 'id="okx-snapshot-open" class="okx-snapshot-open">Ampliar captura</a>' in html
@@ -172,15 +172,21 @@ def test_chart_studio_mobile_viewer_active_menu_and_trade_history(client):
     testnet_css = client.get("/testnet.css").text
     assert ".pm-home { margin-bottom:6px; }" in testnet_css and ".pm-home { background:" not in testnet_css
     assert "@media (hover: none)" in css and ".pm-item:hover:not(.active)" in css
-    # Estudio: más capas técnicas, herramientas avanzadas e historial de entradas cerradas sobre las velas.
+    # Estudio: más capas técnicas, herramientas avanzadas e historial en franja propia fuera de las velas.
     for indicator in ('ema200', 'keltner', 'stoch', 'atr', 'chart-trade-markers'):
         assert f'data-indicator="{indicator}"' in html or f'id="{indicator}"' in html, indicator
     for tool in ('channel', 'ray', 'vertical', 'position', 'btn-draw-redo', 'btn-chart-fullscreen', 'btn-chart-jump'):
         assert f'data-chart-tool="{tool}"' in html or f'id="{tool}"' in html, tool
-    for needle in ['function atrValues', 'function keltner', 'function stochastic', 'function closedChartTrades', 'function renderTradeMarkers', 'createSeriesMarkers(DB.candle, [])', 'markerPlugin.setMarkers(markers)', "type === 'channel'", "type === 'position'", 'function redoDrawing', 'function focusLatestTrade']:
+    for needle in ['function atrValues', 'function keltner', 'function stochastic', 'function closedChartTrades', 'function renderTradeMarkers', 'function tradeDetailHtml', 'function syncTradeSelection', 'function positionTradeMarkers', 'timeToCoordinate(item.time)', 'data-trade-detail-close', 'aria-controls="trade-marker-detail"', "type === 'channel'", "type === 'position'", 'function redoDrawing', 'function focusLatestTrade']:
         assert needle in chart_js, needle
-    assert 'const CACHE = \'desdibot-shell-v50\'' in client.get("/sw.js").text and "'/chart-studio.css'" in client.get("/sw.js").text
-    dictionary = client.get("/i18n-en.js").text
+    assert 'createSeriesMarkers' not in chart_js and 'markerPlugin' not in chart_js
+    for needle in ('id="trade-marker-rail"', 'id="trade-marker-track"', 'id="trade-marker-detail"', 'Elige un marcador para ver el detalle'):
+        assert needle in html, needle
+    for selector in ('.trade-marker-rail', '.trade-marker-track', '.trade-marker.active', '.trade-detail-card', '.trade-detail-evidence', '.trade-detail-link.primary'):
+        assert selector in css, selector
+    for entry in ('"Elige un marcador para ver el detalle":"Choose a marker to see details"', '"Detalle de la operación cerrada":"Closed trade details"', '"Las operaciones cerradas se numeran en la franja bajo las velas.":"Closed trades are numbered in the strip below the candles."'):
+        assert entry in dictionary, entry
+    assert 'const CACHE = \'desdibot-shell-v51\'' in client.get("/sw.js").text and "'/chart-studio.css'" in client.get("/sw.js").text
     for entry in ('"Canal":"Channel"', '"Rayo":"Ray"', '"Riesgo/Beneficio":"Risk/Reward"', '"Estudio técnico":"Technical studio"', '"Cerrar captura":"Close capture"'):
         assert entry in dictionary, entry
     # Tras el cierre se ofrecen dos evidencias separadas: la entrada inmutable y la revisión con el desarrollo.
@@ -246,7 +252,7 @@ def test_english_locale_routes_assets_and_device_default(client):
         assert 'id="btn-lang-auth"' in response.text and 'id="btn-lang"' in response.text
     assert html.count('id="btn-lang-auth"') == 1 and html.count('id="btn-lang"') == 1
     assert html.count('class="lang-toggle') == 2
-    for expected in ['src="/locale-init.js?v=0.18.1"', 'src="/i18n-en.js?v=0.18.1"', 'src="/i18n.js?v=0.18.1"']:
+    for expected in ['src="/locale-init.js?v=0.19.0"', 'src="/i18n-en.js?v=0.19.0"', 'src="/i18n.js?v=0.19.0"']:
         assert expected in html, expected
     locale = client.get("/locale-init.js").text
     assert "navigator.language" in locale and "location.replace('/en'" in locale
@@ -260,6 +266,6 @@ def test_english_locale_routes_assets_and_device_default(client):
     sw = client.get("/sw.js").text
     for asset in ("/en", "/locale-init.js", "/i18n.js", "/i18n-en.js"):
         assert f"'{asset}'" in sw, asset
-    assert "const CACHE = 'desdibot-shell-v50'" in sw
+    assert "const CACHE = 'desdibot-shell-v51'" in sw
     assert 'id="btn-lang"' in html and 'id="btn-lang-auth"' in html
     assert 'lang-toggle' in client.get("/theme.css").text
