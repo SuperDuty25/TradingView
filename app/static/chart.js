@@ -34,13 +34,14 @@
     symbol: 'BTCUSDT', timeframe: '15m', hasData: false, seq: 0,
     tool: 'cursor', pending: [], pointer: null, drawings: [], redo: [],
     overlays: [], mini: { rsi: null, macd: null, stoch: null, atr: null }, indicatorSeq: 0,
-    timer: null, resizeObserver: null, indicators: new Set(['volume', 'ema20', 'ema50']), showTrades: true,
+    timer: null, countdownTimer: null, clockOffset: 0, resizeObserver: null, indicators: new Set(['volume', 'ema20', 'ema50']), showTrades: true,
     positionSig: null, feedProvider: null, pendingPositionFocus: false, tradeSig: null, tradeInputSig: null, tradeFocusDone: false, historyTrades: [], historyUnmapped: 0, activeTradeKey: null, railSig: null, detailSig: null,
   };
   const IND_KEY = 'desdibot_chart_indicators_v1';
   const TRADES_KEY = 'desdibot_chart_trades_v1';
   const PREF_KEY = 'desdibot_chart_preferences_v1';
   const DRAW_PREFIX = 'desdibot_chart_drawings_v1';
+  const TF_MS = { '1m': 60_000, '5m': 300_000, '15m': 900_000, '1h': 3_600_000, '4h': 14_400_000, '1d': 86_400_000 };
   const FIB_LEVELS = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1];
   const CHART_PALETTES = {
     dark: {
@@ -143,11 +144,13 @@
 
   function pause() {
     if (DB.timer) { window.clearInterval(DB.timer); DB.timer = null; }
+    if (DB.countdownTimer) { window.clearInterval(DB.countdownTimer); DB.countdownTimer = null; }
   }
 
   function resume() {
-    if (!DB.initialized || !DB.chart || DB.timer) return;
-    DB.timer = window.setInterval(() => refresh(), 3000);
+    if (!DB.initialized || !DB.chart) return;
+    if (!DB.timer) DB.timer = window.setInterval(() => refresh(), 3000);
+    if (!DB.countdownTimer) { tickCandleCountdown(); DB.countdownTimer = window.setInterval(tickCandleCountdown, 250); }
   }
 
   function chartBaseOptions(width, height, mini = false) {
@@ -232,6 +235,20 @@
     $id('chart-live-price').textContent = nfPrice(DB.candles[DB.candles.length - 1]?.close);
   }
 
+  function formatCountdown(remainingMs) {
+    const total = Math.max(0, Math.ceil(Number(remainingMs || 0) / 1000)), hours = Math.floor(total / 3600), minutes = Math.floor((total % 3600) / 60), seconds = total % 60;
+    return [hours, minutes, seconds].map((part) => String(part).padStart(2, '0')).join(':');
+  }
+  function tickCandleCountdown() {
+    const output = $id('candle-countdown-time'); if (!output) return;
+    const last = DB.candles[DB.candles.length - 1], duration = TF_MS[DB.timeframe];
+    if (!DB.hasData || !last || !duration) { if (output.textContent !== '--:--:--') output.textContent = '--:--:--'; return; }
+    const remaining = Math.min(duration, last.time * 1000 + duration - (Date.now() + (DB.clockOffset || 0)));
+    const text = formatCountdown(remaining);
+    if (output.textContent !== text) output.textContent = text;
+    const box = $id('candle-countdown'); if (box) box.dataset.urgent = String(remaining <= 60_000);
+  }
+
   async function refresh(force = false) {
     if (!DB.initialized || !DB.chart) return;
     if (!$id('auth-screen').hidden) return;
@@ -247,6 +264,7 @@
       if (seq !== DB.seq || data.symbol !== DB.symbol || data.interval !== DB.timeframe) return;
       DB.candles = data.candles || [];
       if (!DB.candles.length) throw new Error('No hay velas disponibles.');
+      const receivedAt = Date.now(); DB.clockOffset = Number(data.fetched_at || receivedAt) - receivedAt;
       DB.candle.setData(DB.candles.map((c) => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close })));
       const wasEmpty = !DB.hasData; DB.hasData = true;
       if (wasEmpty) { DB.chart.timeScale().fitContent(); DB.chart.timeScale().scrollToRealTime(); }
@@ -255,6 +273,7 @@
       setMessage('');
       renderIndicators();
       updateReadout(DB.candles[DB.candles.length - 1]);
+      tickCandleCountdown();
       if (DB.pendingPositionFocus && positionEntries.length) {
         try {
           const last = DB.candles.length - 1, maxBars = window.innerWidth < 700 ? 82 : 132;
@@ -944,6 +963,7 @@
     for (const button of document.querySelectorAll('[data-chart-tf]')) button.classList.toggle('active', button.dataset.chartTf === timeframe);
     $id('chart-title-symbol').textContent = symbol; $id('chart-legend-symbol').textContent = `${symbol} · ${timeframe}`;
     $id('chart-live-price').textContent = '—'; setTool('cursor'); loadDrawings();
+    $id('candle-countdown-time').textContent = '--:--:--';
     DB.overlays.forEach((series) => { try { DB.chart.removeSeries(series); } catch (_) { /* nada */ } }); DB.overlays = [];
     DB.candles = []; DB.candle.setData([]); DB.volume.setData([]); DB.historyTrades = []; DB.historyUnmapped = 0; DB.activeTradeKey = null; DB.railSig = null; DB.detailSig = null; renderTradeMarkers(); updateChartHistoryUi();
     for (const key of MINI_PANES) destroyMini(key);
