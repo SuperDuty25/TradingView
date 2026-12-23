@@ -4,7 +4,7 @@ from datetime import datetime, timezone, timedelta
 import math, re, threading
 from pathlib import Path
 from typing import Any
-from .config import DEFAULTS
+from .config import DEFAULTS, validate_config
 from .service import ServiceError
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -72,14 +72,19 @@ def run_backtest(payload: dict[str, Any]) -> dict[str, Any]:
         desde = max(desde, first); hasta = min(hasta, last + 1)
         if hasta - desde < 2 * 86400000: raise ServiceError("El rango debe abarcar al menos dos días dentro del dataset.", 422, "backtest_range_short")
         result = run(data, clean, since_ms=desde, until_ms=hasta)
+        # El laboratorio completa los campos que no están en su formulario con
+        # los valores con los que realmente ejecuta. Devolver solo `clean`
+        # haría creer que una migración posterior usa esos mismos parámetros
+        # cuando en realidad algunos habían quedado en el baseline del motor.
+        effective = validate_config({key: result["cfg"][key] for key in DEFAULTS})
         stats = dict(result["stats"]); n = stats.get("n", 0); days = (hasta - desde) / 86400000
         if n == 0:
-            return {"dataset": meta, "from": datetime.fromtimestamp(desde/1000, timezone.utc).date().isoformat(), "to": datetime.fromtimestamp((hasta-1)/1000, timezone.utc).date().isoformat(), "params": clean, "stats": {"n": 0}, "per_week": 0.0, "trades": [], "notice": "Sin operaciones en este rango con estos parámetros. Cambia temporalidades, filtros o fechas."}
+            return {"dataset": meta, "from": datetime.fromtimestamp(desde/1000, timezone.utc).date().isoformat(), "to": datetime.fromtimestamp((hasta-1)/1000, timezone.utc).date().isoformat(), "params": effective, "stats": {"n": 0}, "per_week": 0.0, "trades": [], "notice": "Sin operaciones en este rango con estos parámetros. Cambia temporalidades, filtros o fechas."}
         stats["per_week"] = round(n / days * 7, 2); stats["netoPct"] = round(stats["netoPct"], 2); stats["ddMax"] = round(stats["ddMax"], 2); stats["aciertos"] = round(stats["aciertos"], 1); stats["mediaR"] = round(stats["mediaR"], 3); stats["eeR"] = round(stats["eeR"], 4); stats["tStat"] = round(stats["tStat"], 2); stats["pf"] = round(stats["pf"], 2) if stats.get("pf") is not None else None
         out_trades = []
         for tr in result["trades"][-100:]:
             x = dict(tr); x["entry_time"] = datetime.fromtimestamp(x.pop("t_ent")/1000, timezone.utc).isoformat(); x["exit_time"] = datetime.fromtimestamp(x.pop("t_sal")/1000, timezone.utc).isoformat(); x["side_label"] = "LARGO" if x["dir"] > 0 else "CORTO"; x["pnl"] = round(x["pnl"], 2); x["R"] = round(x["R"], 3); out_trades.append(x)
-        return _json_safe({"dataset": meta, "from": datetime.fromtimestamp(desde/1000, timezone.utc).date().isoformat(), "to": datetime.fromtimestamp((hasta-1)/1000, timezone.utc).date().isoformat(), "params": clean, "stats": stats, "trades": out_trades, "trades_total": n, "notice": "Backtest sobre velas históricas spot de Binance como proxy; no equivale a OKX SWAP ni garantiza resultados futuros. Costes aplicados: tarifa taker 0,05 % por lado (OKX Demo verificada), tick 0,1 USDT y 1 tick adverso por lado en entrada y salidas a mercado, incluido el TP del OCO. El spread real varía y el funding no está incluido."})
+        return _json_safe({"dataset": meta, "from": datetime.fromtimestamp(desde/1000, timezone.utc).date().isoformat(), "to": datetime.fromtimestamp((hasta-1)/1000, timezone.utc).date().isoformat(), "params": effective, "stats": stats, "trades": out_trades, "trades_total": n, "notice": "Backtest sobre velas históricas spot de Binance como proxy; no equivale a OKX SWAP ni garantiza resultados futuros. Costes aplicados: tarifa taker 0,05 % por lado (OKX Demo verificada), tick 0,1 USDT y 1 tick adverso por lado en entrada y salidas a mercado, incluido el TP del OCO. El spread real varía y el funding no está incluido."})
     except ServiceError: raise
     except Exception as exc:
         msg = str(exc)

@@ -25,6 +25,7 @@ const state = {
   saveBusy: false, deferredPrompt: null, confirmResolver: null,
   fieldSpecs: new Map(), activitySeq: 0, authMode: 'login', booted: false, authReady: false, user: null, users: [], accessForced: false, resetUserId: null, realAccount: null, realBusy: false, okxReal: null, okxRealBusy: false,
   testnet: null, testnetBusy: false, testnetLoading: false, testnetTimer: null, backtestBusy: false, backtestDatasets: null,
+  lastBacktest: null, backtestApplyBusy: false, backtestAppliedVersion: null,
   okx: null, okxBusy: false, okxLoading: false, okxLive: null, okxLiveBusy: false, okxLiveLoading: false, okxVenue: 'demo', binanceVenue: 'bt', binanceLive: null, binanceLiveBusy: false, binanceLiveLoading: false, provider: 'okx',
 };
 const snapshotViewer = { zoom: 1, fit: 1, naturalWidth: 1200, naturalHeight: 720, trigger: null };
@@ -317,6 +318,7 @@ function applyState(data) {
   // no actualiza ese DOM antiguo en cada SSE.
   renderConfigMeta(data);
   if (state.view === 'activity') scheduleActivityReload();
+  syncBacktestApplyState();
 }
 
 function renderChrome(data) {
@@ -516,6 +518,7 @@ async function saveConfig() {
     toast(`Configuración v${response.version} guardada.`, 'success');
     if (response.pending_for_next_trade) toast('Hay una posición abierta: los cambios rigen desde la próxima operación.', 'info');
     applyState(await api('/api/state'));
+    syncBacktestApplyState();
   } catch (error) {
     state.saveBusy = false; renderParamValues(); refreshDraftUI();
     if (error.field) markInvalid(error.field, error.message); else toast(error.message, 'error');
@@ -1176,25 +1179,76 @@ function btConfigFromForm() {
   return {'htfTf': $('bt-htf-tf').value,'intLen': btNum('bt-int-len'),'htfLen': btNum('bt-htf-len'),'nSlots': btNum('bt-n-slots'),'maxUsos': btNum('bt-max-usos'),'maxEspera': btNum('bt-max-espera'),'scanMax': btNum('bt-scan-max'),'modoZona': $('bt-modo-zona').value,'toque': $('bt-toque').value,'dirOp': $('bt-dir').value,'modoTP': $('bt-modo-tp').value,'rr': btNum('bt-rr'),'minRR': btNum('bt-min-rr'),'slBuf': btNum('bt-sl-buf'),'maxHoras': btNum('bt-max-horas'),'apal': btNum('bt-apal'),'riesgoPct': btNum('bt-riesgo'),'capital': btNum('bt-capital'),'comision': btNum('bt-comision'),'slipTicks': btNum('bt-slip'),'reqSweep': $('bt-req-sweep').checked,'reqFvg': $('bt-req-fvg').checked,'soloChoch': $('bt-solo-choch').checked,'usarSesgo': $('bt-usar-sesgo').checked,'usarKZ': false,'usarBE': false};
 }
 function fmtNum(v, d = 2) { return v == null || !Number.isFinite(Number(v)) ? '—' : Number(v).toLocaleString('es-VE', {minimumFractionDigits: d, maximumFractionDigits: d}); }
+function btOperationalChangedKeys(tested, saved) {
+  if (!tested || !saved) return [];
+  const names = state.schema?.groups?.flatMap((group) => group.fields.map((field) => field.name)) || Object.keys(tested);
+  return names.filter((name) => name !== 'capital' && tested[name] !== saved[name]);
+}
+function syncBacktestApplyState() {
+  const tested = state.lastBacktest?.params;
+  const hint = $('bt-apply-hint'), button = $('bt-apply'), review = $('bt-go-config');
+  if (!hint || !button || !review) return;
+  if (!tested || !state.savedConfig) { button.disabled = true; review.hidden = true; return; }
+  const changed = btOperationalChangedKeys(tested, state.savedConfig), matched = changed.length === 0;
+  hint.textContent = matched
+    ? 'Estos parámetros operativos ya coinciden con la configuración activa.'
+    : 'Al guardar, estos parámetros reemplazarán los valores operativos actuales y quedarán disponibles para OKX y Binance, en Demo/Testnet o Cuenta Real. No se copia el capital inicial ni se arma ninguna cuenta.';
+  button.disabled = matched || state.backtestBusy || state.backtestApplyBusy;
+  button.textContent = matched
+    ? (state.backtestAppliedVersion ? 'Parámetros aplicados' : 'Sin cambios pendientes')
+    : (state.backtestApplyBusy ? 'Guardando parámetros…' : 'Aplicar a Parámetros');
+  review.hidden = !(matched && state.backtestAppliedVersion);
+}
+async function applyBacktestConfig() {
+  if (state.backtestApplyBusy || state.backtestBusy) return;
+  const tested = state.lastBacktest?.params;
+  if (!tested || !btOperationalChangedKeys(tested, state.savedConfig).length) return;
+  const unsaved = changedKeys().length > 0;
+  const message = unsaved
+    ? 'Se guardará una nueva versión de Parámetros y se descartarán tus cambios sin guardar del formulario. No se copia el capital inicial. No se arma ningún bot ni se envían órdenes.'
+    : 'Se guardará una nueva versión de Parámetros con los parámetros de este backtest. No se copia el capital inicial. No se arma ningún bot ni se envían órdenes.';
+  const ok = await askConfirm({ eyebrow: 'BACKTEST → PARÁMETROS', title: '¿Usar los parámetros de este backtest?', message, confirmLabel: 'Guardar en Parámetros' });
+  if (!ok) return;
+  state.backtestApplyBusy = true; btError(''); syncBacktestApplyState();
+  try {
+    const response = await api('/api/backtest/apply', { method: 'POST', body: { params: tested } });
+    state.backtestApplyBusy = false;
+    state.savedConfig = clone(response.config); state.draft = clone(response.config); state.savedVersion = response.version;
+    if (state.current) state.current.config = clone(response.config);
+    state.backtestAppliedVersion = response.applied ? response.version : null;
+    renderParamValues(); refreshDraftUI(); syncBacktestApplyState();
+    const active = Array.isArray(response.active_accounts) && response.active_accounts.length > 0;
+    $('bt-apply-status').textContent = response.applied
+      ? (active ? 'Parámetros aplicados. Las cuentas con actividad usarán la nueva versión en su próxima entrada; las posiciones abiertas conservan su configuración.' : 'Parámetros aplicados. Ya están disponibles para OKX y Binance, en Demo/Testnet o Cuenta Real.')
+      : 'Estos parámetros operativos ya coincidían con la configuración activa.';
+    toast(response.applied ? 'Parámetros del backtest guardados en Configuración.' : 'Tus parámetros operativos ya coincidían con la configuración activa.', response.applied ? 'success' : 'info');
+    applyState(await api('/api/state'));
+  } catch (error) {
+    state.backtestApplyBusy = false; syncBacktestApplyState();
+    btError(error.message); toast(error.message, 'error');
+  }
+}
 function renderBacktest(res) {
-  $('bt-results').hidden = false; const s = res.stats || {}; const n = Number(s.n || 0);
+  $('bt-results').hidden = false; state.lastBacktest = res; state.backtestAppliedVersion = null; $('bt-apply-status').textContent = '';
+  const s = res.stats || {}; const n = Number(s.n || 0);
   $('bt-result-eyebrow').textContent = res.dataset.label; $('bt-result-range').textContent = `${res.from} → ${res.to}`; $('bt-result-notice').textContent = res.notice || '';
   $('bt-m-n').textContent = String(n); $('bt-m-n-extra').textContent = n ? `≈ ${fmtNum(res.per_week, 1)} / semana` : '';
-  if (!n) { for (const id of ['bt-m-net','bt-m-pf','bt-m-win','bt-m-dd','bt-m-r','bt-m-t','bt-m-exits']) $(id).textContent = '—'; setTone($('bt-m-net'), 0); $('bt-trades-empty').hidden = false; $('bt-trades-body').innerHTML = ''; return; }
+  if (!n) { for (const id of ['bt-m-net','bt-m-pf','bt-m-win','bt-m-dd','bt-m-r','bt-m-t','bt-m-exits']) $(id).textContent = '—'; setTone($('bt-m-net'), 0); $('bt-trades-empty').hidden = false; $('bt-trades-body').innerHTML = ''; syncBacktestApplyState(); return; }
   $('bt-m-net').textContent = `${s.netoPct > 0 ? '+' : ''}${fmtNum(s.netoPct)}%`; setTone($('bt-m-net'), s.netoPct);
   $('bt-m-pf').textContent = s.pf == null ? '∞' : fmtNum(s.pf); $('bt-m-win').textContent = fmtNum(s.aciertos, 1); $('bt-m-dd').textContent = fmtNum(s.ddMax, 1); $('bt-m-r').textContent = `${s.mediaR > 0 ? '+' : ''}${fmtNum(s.mediaR, 3)}`; setTone($('bt-m-r'), s.mediaR); $('bt-m-t').textContent = fmtNum(s.tStat, 2); $('bt-m-exits').textContent = `${s.tp || 0} / ${s.sl || 0} / ${s.tiempo || 0}`;
   $('bt-trades-empty').hidden = res.trades.length > 0;
   $('bt-trades-body').innerHTML = res.trades.map((t) => `<tr><td>${escapeHtml(fmtTime(Date.parse(t.entry_time)))}</td><td>${escapeHtml(fmtTime(Date.parse(t.exit_time)))}</td><td><span class="trade-side ${t.dir > 0 ? 'long' : 'short'}">${escapeHtml(t.side_label)}</span></td><td>${fmtPrice(t.ent)}</td><td>${fmtPrice(t.sal)}</td><td>${fmtQty(t.qty)}</td><td>${escapeHtml(t.motivo)}</td><td class="${t.pnl > 0 ? 'pos' : t.pnl < 0 ? 'neg' : ''}">${signed(t.pnl)} USDT</td><td>${signed(t.R)}</td></tr>`).join('');
+  syncBacktestApplyState();
 }
 async function runBacktestFromUi(event) {
-  event.preventDefault(); if (state.backtestBusy) return; btError('');
+  event.preventDefault(); if (state.backtestBusy || state.backtestApplyBusy) return; btError('');
   const btn = $('bt-run'); if (!state.backtestDatasets) await loadBacktestOptions();
   const body = { dataset: $('bt-dataset').value, from: $('bt-from').value || null, to: $('bt-to').value || null, changes: btConfigFromForm() };
   if (!body.from || !body.to || body.from >= body.to) { btError('Elige un rango de fechas válido: desde debe ser anterior a hasta.'); return; }
-  state.backtestBusy = true; btn.disabled = true; btn.textContent = 'Ejecutando backtest…'; $('bt-status').textContent = 'Procesando velas históricas. Puede tardar unos segundos…';
+  state.backtestBusy = true; btn.disabled = true; btn.textContent = 'Ejecutando backtest…'; $('bt-status').textContent = 'Procesando velas históricas. Puede tardar unos segundos…'; syncBacktestApplyState();
   try { const res = await api('/api/backtest/run', { method: 'POST', body }); renderBacktest(res); $('bt-status').textContent = res.stats.n ? `Listo: ${res.stats.n} operaciones simuladas.` : 'Listo: sin operaciones con estos parámetros.'; toast('Backtest completado. No se modificó tu bot ni tu configuración.', 'success'); }
   catch (error) { btError(error.message); $('bt-status').textContent = 'El backtest no se completó.'; toast(error.message, 'error'); }
-  finally { state.backtestBusy = false; btn.disabled = false; btn.textContent = '▶ Ejecutar backtest'; }
+  finally { state.backtestBusy = false; btn.disabled = false; btn.textContent = '▶ Ejecutar backtest'; syncBacktestApplyState(); }
 }
 /* ---------------------------------------------------------------- tema claro / oscuro */
 function activeTheme() { return document.documentElement.dataset.theme === 'light' ? 'light' : 'dark'; }
@@ -1458,6 +1512,7 @@ function bindEvents() {
   $('btn-tn-disconnect').addEventListener('click', testnetDisconnect);
   $('tn-risk-form').addEventListener('submit', saveTestnetRisk);
   $('bt-form').addEventListener('submit', runBacktestFromUi);
+  $('bt-apply').addEventListener('click', applyBacktestConfig);
   $('bt-dataset').addEventListener('change', btDatasetChanged);
   $('bt-load-active').addEventListener('click', () => btFillFromConfig(state.savedConfig || state.current?.config?.config || {}));  $('okx-connect-form').addEventListener('submit', submitOkxConnection);
   $('btn-okx-refresh').addEventListener('click', okxRefresh);

@@ -83,7 +83,6 @@ html[data-theme="light"] .mode-chip.testnet-active { color: #fff; background: #0
   .tn-controls .btn { flex: 1 1 132px; }
   .tn-summary-grid strong { font-size: 16px; }
   .tn-danger-row .btn { width: 100%; }
-  .nav .nav-item[data-view="testnet"] span:not(.testnet-nav-dot) { font-size: 9.5px; }
 }
 
 /* OKX Demo Trading: proveedor activo, Binance queda como opción pausada */
@@ -182,11 +181,23 @@ html[data-theme="light"] .bt-grid input, html[data-theme="light"] .bt-grid selec
 .bt-metrics strong { font-size: 23px; }
 .bt-metrics small { font-size: 9px; }
 .bt-summary-panel #bt-result-notice { margin: 12px 18px 20px; }
+.bt-apply { display:flex; align-items:center; justify-content:space-between; gap:18px; margin:0 18px 20px; padding:16px 17px; border:1px solid rgba(102,239,209,.24); border-radius:13px; background:linear-gradient(110deg,rgba(53,214,164,.10),rgba(53,214,164,.025)); }
+html[data-theme="light"] .bt-apply { border-color:rgba(8,127,108,.24); background:linear-gradient(110deg,rgba(8,127,108,.08),rgba(8,127,108,.02)); }
+.bt-apply-copy { min-width:0; }
+.bt-apply-copy .eyebrow { margin:0; color:var(--mint); }
+html[data-theme="light"] .bt-apply-copy .eyebrow { color:#087f6c; }
+.bt-apply-copy h4 { margin:4px 0 7px; color:var(--text); font-size:15px; line-height:1.3; }
+.bt-apply-copy p { max-width:760px; margin:0; color:var(--muted); font-size:10.5px; line-height:1.65; }
+.bt-apply-actions { display:flex; flex:0 0 auto; flex-direction:column; gap:8px; }
+.bt-apply-actions .btn { min-width:210px; justify-content:center; text-align:center; }
+.bt-apply-actions [hidden] { display:none; }
+.bt-apply > .bt-status { flex-basis:100%; margin:0; }
+.bt-apply > .bt-status:empty { display:none; }
 .bt-trades-panel .panel-head { padding: 19px 22px 15px; }
 .bt-trades-panel table { min-width: 770px; }
 .nav-item[data-view="backtest"] .icon { color: var(--mint); }
 @media (max-width: 1100px) { .bt-grid.four { grid-template-columns: repeat(2, minmax(0, 1fr)); } .bt-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 700px) { .bt-grid.two, .bt-grid.four { grid-template-columns: 1fr; } .bt-form { padding: 16px; } .bt-form-panel .panel-head { align-items: flex-start; flex-wrap: wrap; } .bt-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } .bt-actions .btn { width: 100%; } .nav .nav-item { padding-left: 0; padding-right: 0; min-width: 0; } .nav .nav-item span { font-size: 7.5px; letter-spacing: -.01em; white-space: nowrap; } .nav .nav-item .icon { width: 16px; height: 16px; } }
+@media (max-width: 700px) { .bt-grid.two, .bt-grid.four { grid-template-columns: 1fr; } .bt-form { padding: 16px; } .bt-form-panel .panel-head { align-items: flex-start; flex-wrap: wrap; } .bt-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } .bt-actions .btn { width: 100%; } .bt-apply { flex-direction:column; align-items:stretch; margin:0 12px 16px; padding:14px; } .bt-apply-actions .btn { width:100%; min-width:0; } .nav .nav-item { padding-left: 0; padding-right: 0; min-width: 0; } .nav .nav-item span { font-size: 7.5px; letter-spacing: -.01em; white-space: nowrap; } .nav .nav-item .icon { width: 16px; height: 16px; } }
 /* Captura automática de entradas OKX (SVG generado en servidor) */
 .okx-snapshot { margin-top: 14px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: #08150f; }
 .okx-snapshot-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 13px 15px; background: rgba(8, 22, 17, .92); }
@@ -216,7 +227,7 @@ html[data-theme="light"] .bt-grid input, html[data-theme="light"] .bt-grid selec
 #okx-real-account-panel { display:none !important; }
 .venue-switch { display:inline-flex; gap:5px; padding:5px; margin:0 0 16px; border:1px solid var(--line); border-radius:13px; background:var(--panel-2); box-shadow:0 8px 24px rgba(0,0,0,.12); max-width:100%; overflow-x:auto; }
 .venue-tab { display:inline-flex; align-items:center; justify-content:center; gap:8px; appearance:none; border:1px solid transparent; background:transparent; color:var(--muted); padding:10px 17px; border-radius:9px; font:700 11px var(--font,inherit); cursor:pointer; white-space:nowrap; transition:all .2s ease; }
-.venue-tab:hover { color:var(--text); background:var(--panel-3); }
+.venue-tab:not(.active):hover { color:var(--text); background:var(--panel-3); }
 .venue-tab.active { color:#06251c; background:linear-gradient(135deg,#7af0d2,#31cfa8); border-color:rgba(255,255,255,.18); box-shadow:0 4px 14px rgba(49,207,168,.22); }
 .venue-tab.venue-real { color:var(--text); }
 .venue-tab.venue-real > span { display:inline-flex; align-items:center; padding:2px 6px; border:1px solid rgba(255,123,143,.34); border-radius:5px; background:rgba(255,111,137,.10); color:#ff9fb0; font:800 7px var(--mono); letter-spacing:.055em; line-height:1.25; }
@@ -385,8 +396,9 @@ html[data-theme="light"] .pm-icon.binance { color:#7a5100; }
 .pm-logo.okx { -webkit-mask-image:url('/brand/exchanges/okx.svg'); mask-image:url('/brand/exchanges/okx.svg'); }
 .pm-logo.binance { -webkit-mask-image:url('/brand/exchanges/binance.svg'); mask-image:url('/brand/exchanges/binance.svg'); }
 .nav-item .nav-exchange-logo { width:18px; height:18px; flex:0 0 18px; }
+.nav-item .nav-exchange-logo.okx { width:30px; height:18px; flex-basis:30px; margin:0 -6px; }
 .nav-item.active .nav-exchange-logo { background-color:var(--mint); }
-@media(max-width:700px){ .nav-item .nav-exchange-logo { width:15px; height:15px; flex-basis:15px; } }
+@media(max-width:700px){ .nav-item .nav-exchange-logo { width:15px; height:15px; flex-basis:15px; } .nav-item .nav-exchange-logo.okx { width:30px; height:15px; flex-basis:15px; margin:0; } }
 .pm-copy { flex:1; min-width:0; display:flex; flex-direction:column; gap:1px; }
 .pm-copy small { color:#a3c3b8; font-size:7.5px; font-weight:700; letter-spacing:.075em; line-height:1.25; }
 .pm-copy strong { font-size:11.5px; font-weight:700; }
@@ -540,7 +552,7 @@ html[data-theme="light"] .panel-menu-head small, html[data-theme="light"] .panel
 @media (max-width:700px) {
   .venue-switch { display:flex; align-items:stretch; width:100%; max-width:100%; gap:8px; padding:0; border:0; border-radius:0; background:transparent; box-shadow:none; overflow:visible; }
   .venue-tab { flex:1 1 0; min-width:0; padding:10px 9px; border:1px solid var(--line); border-radius:12px; background:var(--panel-2); white-space:normal; flex-wrap:wrap; gap:4px 6px; line-height:1.25; text-align:center; }
-  .venue-tab:hover { background:var(--panel-3); }
   .venue-tab.active { border-color:rgba(255,255,255,.18); }
   .venue-tab.venue-real > span { font-size:6.5px; padding:2px 5px; white-space:nowrap; }
+  .nav .nav-item > span:not(.nav-exchange-logo):not(.testnet-nav-dot) { font-size:7px; line-height:1.5; letter-spacing:0; }
 }

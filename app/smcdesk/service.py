@@ -420,7 +420,7 @@ class TradingService:
         self.publish()
         return self.snapshot()
 
-    async def update_config(self, changes: dict[str, Any]) -> dict[str, Any]:
+    async def update_config(self, changes: dict[str, Any], *, source: str = "panel") -> dict[str, Any]:
         if not isinstance(changes, dict):
             raise ConfigError("Los cambios deben ser un objeto de parámetros.")
         latest = self.store.latest_config_info()
@@ -441,9 +441,16 @@ class TradingService:
         changed_keys = sorted(k for k in merged if merged[k] != base[k])
         if not changed_keys:
             return self.config_public()
-        info = self.store.save_config(merged, "Cambios desde panel")
+        from_backtest = source == "backtest"
+        info = self.store.save_config(merged, "Migración desde backtest" if from_backtest else "Cambios desde panel")
         self.config_info = info
-        self._log("info", "config.updated", "Configuración guardada (v%d): %s." % (info["version"], ", ".join(changed_keys)), {"keys": changed_keys, "version": info["version"]})
+        log_data = {"keys": changed_keys, "version": info["version"]}
+        if from_backtest:
+            log_data["source"] = "backtest"
+            message = "Parámetros del backtest aplicados (v%d): %s." % (info["version"], ", ".join(changed_keys))
+        else:
+            message = "Configuración guardada (v%d): %s." % (info["version"], ", ".join(changed_keys))
+        self._log("info", "config.updated", message, log_data)
         self.publish()
         if market_change and self.auto_market:
             await self.restart_feed()

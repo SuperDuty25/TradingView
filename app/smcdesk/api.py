@@ -17,7 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from . import APP_NAME, __version__
 from . import auth
-from .config import ConfigError, public_schema
+from .config import ConfigError, public_schema, validate_config
 from .market import MarketError, chart_source_label, fetch_chart, fetch_klines
 from .backtest_service import datasets as backtest_datasets, run_backtest
 from .push import push_config_from_env, validate_subscription
@@ -76,6 +76,11 @@ class UpdateUserBody(BaseModel):
 class ConfigPatch(BaseModel):
     model_config = ConfigDict(extra="forbid")
     changes: dict[str, Any]
+
+
+class BacktestApplyBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    params: dict[str, Any]
 
 
 class ResetBody(BaseModel):
@@ -181,6 +186,28 @@ def create_app(
     okx_live = primary.okx_live
     binance_live = primary.binance_live
     okx_real_account = primary.okx_real_account
+
+    def _active_execution_accounts(ws: Workspace) -> list[str]:
+        """Cuentas con entradas armadas o una posición viva (sin el paper heredado)."""
+        out: list[str] = []
+        for label, svc in (
+            ("OKX - Demo", ws.okx),
+            ("Binance - Testnet", ws.testnet),
+            ("OKX - Cuenta Real", ws.okx_live),
+            ("Binance - Cuenta Real", ws.binance_live),
+        ):
+            if getattr(svc, "enabled", False) or getattr(svc, "position", None):
+                out.append(label)
+        return out
+
+    def _blocked_market_executors(ws: Workspace, changes: dict[str, Any]) -> list[str]:
+        """Bloquea cambios de mercado si alguna cuenta de exchange está en uso."""
+        base = ws.store.latest_config_info()["config"]
+        market_change = any(
+            key in ("symbol", "chartTf") and key in changes and changes[key] != base.get(key)
+            for key in changes
+        )
+        return _active_execution_accounts(ws) if market_change else []
     # Primera puesta en marcha en la nube: no se puede exigir que el primer setup venga de localhost.
     # El secreto se toma del entorno, se cifra con scrypt y se elimina de este proceso cuanto antes.
     bootstrap_password = os.environ.get("DESDIBOT_ADMIN_PASSWORD")
@@ -843,12 +870,44 @@ def create_app(
     @app.post("/api/backtest/run")
     async def post_backtest_run(body: dict[str, Any], _: dict[str, Any] = Depends(require_csrf)) -> dict[str, Any]:
         return await asyncio.to_thread(run_backtest, body)
+
+    @app.post("/api/backtest/apply")
+    async def post_backtest_apply(body: BacktestApplyBody, ws: Workspace = Depends(require_workspace_csrf)) -> dict[str, Any]:
+        try:
+            tested = validate_config(body.params)
+        except ConfigError as exc:
+            raise ServiceError(f"Los parámetros del backtest no son válidos: {exc.message}", 422, "invalid_backtest_params")
+        current = ws.store.latest_config_info()["config"]
+        capital_not_copied = float(tested["capital"]) != float(current["capital"])
+        # El capital inicial solo siembra la simulación. En OKX/Binance el
+        # tamaño usa el saldo real de la cuenta; el capital paper no se toca.
+        proposed = {**tested, "capital": current["capital"]}
+        changes = {key: value for key, value in proposed.items() if value != current[key]}
+        public = ws.service.config_public()
+        active = _active_execution_accounts(ws)
+        if not changes:
+            return {**public, "applied": False, "changed_keys": [], "capital_not_copied": capital_not_copied, "active_accounts": active}
+        blocked = _blocked_market_executors(ws, changes)
+        if blocked:
+            raise ServiceError(
+                "Para cambiar el par o la temporalidad hay que detener las entradas y cerrar la posición en " + ", ".join(blocked) + ".",
+                409,
+                "testnet_market_locked",
+            )
+        result = await ws.service.update_config(changes, source="backtest")
+        return {
+            **result,
+            "applied": True,
+            "changed_keys": sorted(changes),
+            "capital_not_copied": capital_not_copied,
+            "active_accounts": active,
+        }
+
     @app.patch("/api/config")
     async def patch_config(body: ConfigPatch, ws: Workspace = Depends(require_workspace_csrf)) -> dict[str, Any]:
-        if ws.testnet.enabled or ws.testnet.position or ws.okx.enabled or ws.okx.position:
-            base = ws.store.latest_config_info()["config"]
-            if any(k in ("symbol", "chartTf") and k in body.changes and body.changes[k] != base[k] for k in body.changes):
-                raise ServiceError("Para cambiar el par o la temporalidad hay que detener el exchange de pruebas y cerrar su posición.", 409, "testnet_market_locked")
+        blocked = _blocked_market_executors(ws, body.changes)
+        if blocked:
+            raise ServiceError("Para cambiar el par o la temporalidad hay que detener las entradas y cerrar la posición en " + ", ".join(blocked) + ".", 409, "testnet_market_locked")
         return await ws.service.update_config(body.changes)
 
     @app.get("/api/state")
