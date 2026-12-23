@@ -21,12 +21,12 @@
      .\.venv\Scripts\python.exe -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
      ```
      Pegarla en Railway como variable/secret. **No escribirla en GitHub ni en Capturas.**
-   - `DESDIBOT_ADMIN_PASSWORD`: contraseña del administrador `admin`, fuerte y de al menos 8 caracteres con letras y números. En el arranque crea `admin` si falta o sincroniza su hash scrypt; la variable se retira del entorno del proceso pero Railway la vuelve a inyectar en el siguiente arranque. Mientras esté configurada es autoritativa; si quieres que el cambio de clave desde el panel sea permanente, elimínala de Railway después de confirmar el acceso. Solo aplica a `admin`: los demás usuarios se crean y restablecen desde el panel.
+   - `DESDIBOT_ADMIN_PASSWORD`: contraseña inicial fuerte para la cuenta `admin` (mínimo 8 caracteres, letras y números). En el primer arranque crea `admin` si falta; después ya no sobrescribe la contraseña que se cambie desde el panel. Railway la vuelve a inyectar en cada arranque, pero el arranque la descarta si no se está ejecutando una recuperación explícita. Para recuperar admin: escribe una temporal nueva en esta variable y un token único en `DESDIBOT_ADMIN_PASSWORD_RESET`; se aplica una sola vez, obliga a cambiarla al entrar y el mismo token no se reutiliza. Solo aplica a `admin`: los demás usuarios se crean y restablecen desde el panel.
    - `SMC_DATA_DIR=/data` (opcional si el Volume expone `RAILWAY_VOLUME_MOUNT_PATH`; es más explícito).
    - `DESDIBOT_HOST=0.0.0.0` (opcional; el comando de inicio ya lo fija).
    - No configurar `PORT` manualmente: Railway lo inyecta.
 5. Dejar **una sola réplica**. El `railway.json` ya fija `numReplicas: 1`; no escalar mientras el bot esté armado. Varias réplicas podrían duplicar órdenes Demo.
-6. Abrir el dominio público HTTPS de Railway. El acceso del administrador es con usuario `admin` y la contraseña de `DESDIBOT_ADMIN_PASSWORD`. Desde **Administración de usuarios** (tarjeta de cuenta del lateral) puede crear las demás cuentas y asignarles una contraseña temporal.
+6. Abrir el dominio público HTTPS de Railway. En la primera puesta en marcha el acceso del administrador es con usuario `admin` y la contraseña de `DESDIBOT_ADMIN_PASSWORD`; si se cambia en el panel, ese cambio persiste. Desde **Administración de usuarios** (tarjeta de cuenta del lateral) puede crear las demás cuentas y asignarles una contraseña temporal.
 
 ## Después del despliegue
 
@@ -52,7 +52,7 @@
 ## Comprobaciones realizadas
 
 - Pruebas unitarias del baúl Fernet (cifrado/descifrado, manipulación, falta de clave, compatibilidad DPAPI).
-- Arranque con `PORT`, `DESDIBOT_VAULT_KEY` y `DESDIBOT_ADMIN_PASSWORD` en un directorio temporal.
+- Arranque con `PORT`, `DESDIBOT_VAULT_KEY` y `DESDIBOT_ADMIN_PASSWORD` en un directorio temporal. La recuperación de admin con `DESDIBOT_ADMIN_PASSWORD_RESET` se verifica en `tests/test_password_persistence.py`, incluido que el mismo token no se reaplique.
 - `/api/health` debe indicar backend de cifrado y volumen persistente.
 - El despliegue de Railway se verificó con `/api/health` (`version`, `vault: fernet_env`, `persistent_volume: true`, `cloud_ready: true`) y `/api/auth/status`; los cambios de `main` se publican en el servicio `desdibot`. Tras un cambio de versión, comprobar de nuevo `/api/health` y que el arranque no haya perdido el volume.
 - La actualización v0.14.0 añade columnas a `users` de forma aditiva y crea `/data/workspaces/` para los usuarios nuevos; el administrador y sus credenciales existentes en el volume se conservan. No borres el volume ni reemplaces la base para “migrar”.

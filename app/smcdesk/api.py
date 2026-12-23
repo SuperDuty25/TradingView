@@ -208,24 +208,33 @@ def create_app(
             for key in changes
         )
         return _active_execution_accounts(ws) if market_change else []
-    # Primera puesta en marcha en la nube: no se puede exigir que el primer setup venga de localhost.
-    # El secreto se toma del entorno, se cifra con scrypt y se elimina de este proceso cuanto antes.
-    bootstrap_password = os.environ.get("DESDIBOT_ADMIN_PASSWORD")
-    env_admin_password = bool(bootstrap_password)
-    if bootstrap_password:
-        # La variable de entorno es la fuente autoritativa para el acceso administrador.
-        # Railway la inyecta en cada arranque; así un cambio de secreto restablece el acceso sin tocar el volumen.
+    # Primera puesta en marcha en la nube: el secreto del entorno solo crea a
+    # `admin` si aún no existe. Después manda siempre el hash guardado; un
+    # reinicio no debe revertir una contraseña que se cambió en el panel.
+    # Para una recuperación deliberada se exige además un token de un solo uso:
+    # el valor de DESDIBOT_ADMIN_PASSWORD_RESET identifica ese restablecimiento
+    # y se guarda como hash para no volver a aplicarlo en arranques posteriores.
+    bootstrap_password = os.environ.pop("DESDIBOT_ADMIN_PASSWORD", None) or None
+    reset_token = os.environ.pop("DESDIBOT_ADMIN_PASSWORD_RESET", "") or ""
+    admin_user = store.get_user("admin")
+    if bootstrap_password and admin_user is None:
         auth.validate_password(bootstrap_password, bootstrap_password)
-        admin_user = store.get_user("admin")
-        if admin_user is None:
-            store.create_user("admin", auth.hash_password(bootstrap_password), role="admin")
-            store.add_log("info", "auth.bootstrap", "Acceso inicial creado desde variable de entorno segura; la contraseña se guarda con scrypt.")
-        else:
-            if not auth.verify_password(bootstrap_password, admin_user["password_hash"]):
-                store.set_user_password("admin", auth.hash_password(bootstrap_password))
-                store.add_log("info", "auth.password_env_reset", "Contraseña del administrador sincronizada desde variable de entorno segura de Railway.")
+        store.create_user("admin", auth.hash_password(bootstrap_password), role="admin")
+        store.add_log("info", "auth.bootstrap", "Acceso inicial creado desde variable de entorno segura; la contraseña se guarda con scrypt.")
+    elif bootstrap_password and admin_user is not None and reset_token:
+        token_hash = auth.token_hash(reset_token)
+        consumed = str(store.get_meta("admin_password_reset_token_hash") or "")
+        if not hmac.compare_digest(consumed, token_hash):
+            auth.validate_password(bootstrap_password, bootstrap_password)
+            store.update_user_password(
+                int(admin_user["id"]), auth.hash_password(bootstrap_password), must_change_password=True,
+            )
             store.update_user_access(int(admin_user["id"]), role="admin", active=True)
-        os.environ.pop("DESDIBOT_ADMIN_PASSWORD", None)
+            store.set_meta("admin_password_reset_token_hash", token_hash)
+            store.add_log(
+                "warning", "auth.password_env_reset",
+                "Contraseña de admin restablecida mediante recuperación explícita. Deberá cambiarla al entrar.",
+            )
     attempts: dict[str, list[float]] = {}
 
     @asynccontextmanager
@@ -405,7 +414,10 @@ def create_app(
             "username": session["username"] if session else None,
             "role": session["role"] if session else None,
             "must_change_password": bool(session["must_change_password"]) if session else False,
-            "password_managed_by_env": bool(env_admin_password and session and session["username"] == "admin"),
+            # Ya no hay contraseña administrada por entorno: los cambios del
+            # panel persisten en todos los arranques. Se conserva la clave por
+            # compatibilidad con clientes anteriores.
+            "password_managed_by_env": False,
             "csrf_token": session["csrf_token"] if session else None,
         }
 

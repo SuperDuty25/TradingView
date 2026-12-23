@@ -1,4 +1,4 @@
-# Usuarios y acceso en DesDiBot v0.15.1
+# Usuarios y acceso en DesDiBot
 
 ## Qué cambió
 
@@ -25,7 +25,7 @@ Solo un usuario con rol **administrador** ve la sección de usuarios:
 ### Reglas
 
 - **Usuario:** 3 a 32 caracteres; empieza y termina con letra o número; admite punto, guion y guion bajo. Se guarda en minúsculas y no distingue mayúsculas al entrar (`Ana.Trader` → `ana.trader`).
-- **Contraseña:** 10 a 128 caracteres, al menos una letra y un número. La nueva debe ser distinta de la temporal/actual.
+- **Contraseña:** 8 a 128 caracteres, al menos una letra y un número. La nueva debe ser distinta de la temporal/actual. La contraseña temporal solo permite iniciar el primer acceso: al entrar se debe elegir una definitiva diferente y la temporal deja de funcionar.
 - **Roles:** `Usuario` usa su espacio; `Administrador` puede crear cuentas, cambiar roles, restablecer claves y activar/desactivar. El administrador no puede quitarse su propio rol ni desactivarse; siempre debe quedar al menos un administrador activo.
 - **Restablecer clave:** en la fila del usuario pulsa **Restablecer clave**, escribe dos veces una temporal y guarda. Todas sus sesiones se cierran y deberá cambiarla al volver a entrar. No se puede ver la contraseña existente.
 - **Desactivar / Activar:** desactivar cierra sus sesiones y le impide entrar. Sus datos se conservan. La cuenta no se elimina desde la interfaz.
@@ -50,8 +50,10 @@ Solo un usuario con rol **administrador** ve la sección de usuarios:
 - Sesiones con token aleatorio en cookie `HttpOnly`, `SameSite=Strict`; `Secure` cuando hay HTTPS. CSRF por sesión.
 - Límite de intentos en memoria: hasta 5 fallos por usuario y 20 por IP en 60 segundos. El mensaje de error es genérico y no revela si acertó el usuario.
 - El primer acceso local solo se permite desde loopback/testclient. En la nube el administrador nace desde `DESDIBOT_ADMIN_PASSWORD`.
-- No hay registro público ni recuperación por email. Un administrador restablece la contraseña de otro. Si el único administrador olvida la suya, arranca con la variable de entorno `DESDIBOT_ADMIN_PASSWORD` definida (en Railway, esa variable del servicio); el arranque sincroniza su hash sin borrar la base.
-- En Railway, `DESDIBOT_ADMIN_PASSWORD` es autoritativa en cada arranque. Cambiar la contraseña de `admin` desde el panel funciona en la sesión, pero un reinicio la vuelve a sincronizar desde la variable; para un cambio permanente en la nube, cambia la variable.
+- No hay registro público ni recuperación por email. Un administrador restablece la contraseña de otro desde **Administración de usuarios**; la persona deberá cambiarla al entrar.
+- **Contraseña persistente (v0.30.1):** cambiar la contraseña desde el panel sí la conserva en reinicios y despliegues. `DESDIBOT_ADMIN_PASSWORD` solo crea la cuenta `admin` si todavía no existe. Si ya existe, esa variable por sí sola no modifica su contraseña.
+- **Recuperar admin:** define una contraseña temporal nueva (mínimo 8, letras y números) en `DESDIBOT_ADMIN_PASSWORD` y un token único que no se haya usado en `DESDIBOT_ADMIN_PASSWORD_RESET` (por ejemplo un UUID). Guardar las variables en Railway reinicia el servicio y aplica la recuperación una sola vez: revoca las sesiones de admin y obliga a cambiarla al entrar. El siguiente arranque con el mismo token no vuelve a cambiar la contraseña. Para otra recuperación utiliza un token distinto.
+- **No se puede leer la contraseña anterior:** solo se guarda su hash scrypt. Si se olvidó la definitiva de una cuenta, hay que restablecerla con el procedimiento anterior (admin) o desde Administración de usuarios (invitados).
 - El cifrado de credenciales de exchange sigue siendo DPAPI en Windows o Fernet con `DESDIBOT_VAULT_KEY` en la nube. Las credenciales de cada usuario viven cifradas en su propio archivo.
 
 ## Respaldo y alcance
